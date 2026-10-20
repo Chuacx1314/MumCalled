@@ -1,0 +1,737 @@
+import React from "react";
+import { Sidebar, type Conversation } from "./components/web/Sidebar";
+import { ChatArea } from "./components/web/ChatArea";
+import { WhatsAppCallModal } from "./components/web/WhatsAppCallModal";
+import { InvestigateModal } from "./components/web/InvestigateModal";
+import { DebriefModal } from "./components/web/DebriefModal";
+import { SettingsModal } from "./components/web/SettingsModal";
+import { MissionHubModal } from "./components/web/MissionHubModal";
+import { NavigationRail, type NavTabType } from "./components/web/NavigationRail";
+import { JudgeTourModal } from "./components/web/JudgeTourModal";
+import { PhoneDialerModal } from "./components/web/PhoneDialerModal";
+import { NSRCHotlineCallModal } from "./components/web/NSRCHotlineCallModal";
+import { DebugModal } from "./components/web/DebugModal";
+import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
+import { audioManager } from "./utils/audioEffects";
+import {
+  fetchScenarios,
+  fetchScenarioDetail,
+  fetchRandomScenario,
+  generateScamScenario,
+  type ScenarioSummary,
+  type ScenarioDetail,
+  type ChatMessageItem,
+  type NSRCTurnResponse,
+  sendChatTurn,
+} from "./services/api";
+
+export function App() {
+  const [activeChatId, setActiveChatId] = React.useState("mum");
+  const [mobileView, setMobileView] = React.useState<"chats" | "chat">("chat");
+  const [callStatus, setCallStatus] = React.useState<"ringing" | "active" | "minimized" | "hidden">("hidden");
+  const [callDuration, setCallDuration] = React.useState("00:00");
+  const [isSandboxOpen, setIsSandboxOpen] = React.useState(false);
+  const [isDebriefOpen, setIsDebriefOpen] = React.useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [isMissionHubOpen, setIsMissionHubOpen] = React.useState(true);
+  const [isJudgeTourOpen, setIsJudgeTourOpen] = React.useState(false);
+  const [isDebugOpen, setIsDebugOpen] = React.useState(false);
+  const [activeNavTab, setActiveNavTab] = React.useState<NavTabType>("scenarios");
+  const [debriefHistory, setDebriefHistory] = React.useState<ChatMessageItem[]>([]);
+  const [language, setLanguage] = React.useState<string>("english");
+  const [injectedAdvice, setInjectedAdvice] = React.useState<string>("");
+  const [isMumTyping, setIsMumTyping] = React.useState<boolean>(false);
+
+  // NSRC 997 Emergency Call & Callback Mum states
+  const [isPhoneDialerOpen, setIsPhoneDialerOpen] = React.useState(false);
+  const [isNSRCHotlineOpen, setIsNSRCHotlineOpen] = React.useState(false);
+  const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | null>(null);
+  const [collectedEvidence, setCollectedEvidence] = React.useState<{
+    mule_bank: string;
+    mule_account: string;
+    loss_amount: string;
+    victim_bank: string;
+    isKillSwitchActive: boolean;
+  } | null>(null);
+  const [callMode, setCallMode] = React.useState<"normal" | "callback_mum">("normal");
+  const [isOutgoingMumCall, setIsOutgoingMumCall] = React.useState(false);
+  const [showCallbackMumBanner, setShowCallbackMumBanner] = React.useState(false);
+  const [hasForwardedFile, setHasForwardedFile] = React.useState<boolean>(false);
+
+  const handleForwardFile = () => {
+    setHasForwardedFile(true);
+    audioManager.playMessageReceived();
+  };
+
+  // Dynamic scam generator states
+  const [isGenerating, setIsGenerating] = React.useState(false);
+  const [cooldownLeft, setCooldownLeft] = React.useState(0);
+
+  // Scenario management
+  const [scenarios, setScenarios] = React.useState<ScenarioSummary[]>([
+    {
+      id: "wedding_invitation_apk",
+      title: "WhatsApp Wedding Invitation Malicious APK",
+      subtitle: "Mum received an APK on WhatsApp claiming to be a digital wedding invitation with photos.",
+      category: "Malicious Android Package (APK) Phishing",
+      difficulty: "Normal",
+      initial_loss: "RM 0.00 (Pre-Incident - Pending Installation)",
+      victim_name: "Mum",
+      preview_message: "Undangan Perkahwinan: Sila pasang fail jemputan digital...",
+      phase: "pre_incident",
+    },
+  ]);
+  const [activeScenarioId, setActiveScenarioId] = React.useState<string>("wedding_invitation_apk");
+  const [activeScenario, setActiveScenario] = React.useState<ScenarioDetail | null>(null);
+
+  // Chat message stream with Mum
+  const [messages, setMessages] = React.useState<
+    { id: string; sender: "mum" | "user"; text: string; time: string }[]
+  >([]);
+
+  // 10s Cooldown timer effect
+  React.useEffect(() => {
+    if (cooldownLeft <= 0) return;
+    const timer = setInterval(() => {
+      setCooldownLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownLeft]);
+
+  // Load scenarios from backend on mount
+  const refreshScenarios = React.useCallback(async () => {
+    try {
+      const data = await fetchScenarios();
+      if (data && data.length > 0) {
+        setScenarios(data);
+      }
+    } catch (e) {
+      console.warn("Failed to load scenario catalog:", e);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    refreshScenarios();
+  }, [refreshScenarios]);
+
+  // Load active scenario details when activeScenarioId changes
+  React.useEffect(() => {
+    fetchScenarioDetail(activeScenarioId)
+      .then((detail) => {
+        setActiveScenario(detail);
+      })
+      .catch((e) => console.warn("Failed to load scenario detail:", e));
+  }, [activeScenarioId]);
+
+  const handleConfirmLaunch = (id: string) => {
+    setActiveScenarioId(id);
+    setMessages([]);
+    setDebriefHistory([]);
+    setHasForwardedFile(false);
+    setIsMissionHubOpen(false);
+    setActiveNavTab("chats");
+    setIsSettingsOpen(false);
+    setIsOutgoingMumCall(false);
+    setCallMode("normal");
+    setShowCallbackMumBanner(false);
+    setCollectedEvidence(null);
+    setNsrcFreezeOrder(null);
+    setInjectedAdvice("");
+    // Explicit confirmation triggers the incoming emergency phone call!
+    setCallStatus("ringing");
+  };
+
+
+  const handleStartRandom = async (phase?: string) => {
+    try {
+      const randomScen = await fetchRandomScenario(phase);
+      if (randomScen) {
+        handleConfirmLaunch(randomScen.id);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch random scenario:", err);
+    }
+  };
+
+  const handleGenerateScenario = async (phase: string) => {
+    if (isGenerating || cooldownLeft > 0) return null;
+    setIsGenerating(true);
+    try {
+      const newScen = await generateScamScenario(phase);
+      await refreshScenarios();
+      // Auto-focus on the new or deduplicated scenario, but STAY on the Mission Briefing Hub!
+      setActiveScenarioId(newScen.id);
+      setCooldownLeft(5);
+      return newScen;
+    } catch (err: any) {
+      alert(err.message || "Scam generation failed");
+      return null;
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // Sync turn dialogue into main chat thread
+  const handleTurnComplete = (userText: string, mumReply: string) => {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    setMessages((prev) => [
+      ...prev,
+      { id: Date.now().toString() + "_u", sender: "user", text: userText, time: timeStr },
+      { id: Date.now().toString() + "_m", sender: "mum", text: mumReply, time: timeStr },
+    ]);
+  };
+
+  // Malaysian conversation list (Focus on Mum in crisis response)
+  const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+  const conversations: Conversation[] = [
+    {
+      id: "mum",
+      name: "Mum",
+      avatarIcon: (
+        <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-[#1f4c38] to-[#128C7E]">
+          <UserRound className="h-6 w-6 text-emerald-200" />
+        </div>
+      ),
+      phone: "+60 12-883 4912",
+      lastMessage: lastMsg
+        ? lastMsg.text
+        : hasForwardedFile
+          ? activeScenario?.preview_message || "Undangan Perkahwinan: Sila pasang fail..."
+          : "Ah boy, are you free? Call me, urgent!",
+      time: lastMsg ? lastMsg.time : "12:40",
+      unreadCount: messages.length === 0 ? 1 : 0,
+      lastSender: lastMsg ? lastMsg.sender : undefined,
+    },
+  ];
+
+  const handleSendMessage = async (text: string) => {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    const userMsg = { id: Date.now().toString(), sender: "user" as const, text, time: timeStr };
+    setMessages((prev) => [...prev, userMsg]);
+
+    // If active call modal is not open, trigger realistic Mum text reply with 'typing…' state
+    if (callStatus === "hidden" || callStatus === "minimized") {
+      setIsMumTyping(true);
+      try {
+        const historyForApi: ChatMessageItem[] = messages.concat(userMsg).map((m) => ({
+          role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+          content: m.text,
+          timestamp: m.time,
+        }));
+        const res = await sendChatTurn({
+          scenario_id: activeScenarioId,
+          user_message: text,
+          conversation_history: historyForApi,
+          disclosed_fact_ids: [],
+          turn_count: messages.length + 1,
+          call_mode: false,
+          language: "english",
+        });
+        if (res && res.reply) {
+          const mumTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+          setMessages((prev) => [
+            ...prev,
+            { id: (Date.now() + 1).toString(), sender: "mum" as const, text: res.reply, time: mumTime },
+          ]);
+          if ((res.file_forwarded || /forward|转发|发给你了/i.test(res.reply)) && !hasForwardedFile) {
+            handleForwardFile();
+          }
+        }
+      } catch (err) {
+        console.error("Text chat turn error:", err);
+      } finally {
+        setIsMumTyping(false);
+      }
+    }
+  };
+
+  const handleRestartScenario = () => {
+    setIsDebriefOpen(false);
+    setCallStatus("hidden");
+    setMessages([]);
+    setDebriefHistory([]);
+    setHasForwardedFile(false);
+    setMobileView("chat");
+    setActiveNavTab("scenarios");
+    setIsMissionHubOpen(true);
+    setCallMode("normal");
+    setIsOutgoingMumCall(false);
+    setNsrcFreezeOrder(null);
+    setCollectedEvidence(null);
+    setNsrcFreezeOrder(null);
+    setInjectedAdvice("");
+    setShowCallbackMumBanner(false);
+  };
+
+  const handleTriggerDialer997 = () => {
+    setCallStatus("hidden");
+    setIsPhoneDialerOpen(true);
+  };
+
+  const handleCallNSRC = () => {
+    setIsPhoneDialerOpen(false);
+    setIsNSRCHotlineOpen(true);
+    setCallStatus("hidden");
+  };
+
+  const handleCompletedNSRCFreeze = (result: NSRCTurnResponse) => {
+    setNsrcFreezeOrder(result);
+    setIsNSRCHotlineOpen(false);
+    setCallMode("callback_mum");
+    setShowCallbackMumBanner(true);
+    setActiveNavTab("chats");
+    setCallStatus("hidden");
+  };
+
+  const handleInitiateCallbackMum = () => {
+    setShowCallbackMumBanner(false);
+    setCallMode("callback_mum");
+    setIsOutgoingMumCall(true);
+    setCallStatus("active");
+  };
+
+  const handleApplySandboxAdvice = (advice: string) => {
+    setInjectedAdvice(advice);
+    setIsSandboxOpen(false);
+    setActiveNavTab("chats");
+    if (callStatus === "hidden") {
+      setCallStatus("active");
+    } else if (callStatus === "minimized") {
+      setCallStatus("active");
+    }
+  };
+
+  const handleTriggerTourStep = (stepIndex: number) => {
+    switch (stepIndex) {
+      case 0:
+        // Step 0: Inspect WhatsApp Chat & Voice Note
+        setIsMissionHubOpen(false);
+        setIsSandboxOpen(false);
+        setIsDebriefOpen(false);
+        setCallStatus("hidden");
+        setActiveNavTab("chats");
+        break;
+      case 1:
+        // Step 1: Panicked Incoming Call
+        setIsMissionHubOpen(false);
+        setIsSandboxOpen(false);
+        setIsDebriefOpen(false);
+        setActiveNavTab("chats");
+        setCallStatus("ringing");
+        break;
+      case 2:
+        // Step 2: Sandbox Forensics
+        setIsMissionHubOpen(false);
+        setIsDebriefOpen(false);
+        if (callStatus === "active") setCallStatus("minimized");
+        setIsSandboxOpen(true);
+        setActiveNavTab("sandbox");
+        break;
+      case 3:
+        // Step 3: Crisis Escalation Demo
+        setIsSandboxOpen(false);
+        setIsMissionHubOpen(false);
+        setIsDebriefOpen(false);
+        setActiveNavTab("chats");
+        setCallStatus("active");
+        break;
+      case 4:
+        // Step 4: Debrief & Defense Certificate
+        setIsSandboxOpen(false);
+        setIsMissionHubOpen(false);
+        setCallStatus("hidden");
+        if (debriefHistory.length === 0) {
+          setDebriefHistory([
+            { role: "assistant", content: "Undangan Perkahwinan: Sila pasang fail APK...", timestamp: "12:42" },
+            { role: "user", content: "妈！千万不要安装或打开那个文件！那是木马病毒！", timestamp: "12:43" },
+            { role: "assistant", content: "好！我马上拿爸爸的旧电话打 997 叫他们冻结！先挂了啊！", timestamp: "12:44" },
+          ]);
+        }
+        setIsDebriefOpen(true);
+        setActiveNavTab("debrief");
+        break;
+      default:
+        break;
+    }
+  };
+
+  return (
+    <div className="flex h-screen w-screen bg-[#0c1317] font-sans text-white overflow-hidden select-none">
+      {/* 1. Authentic WhatsApp Desktop/Web Left Navigation Rail (64px) */}
+      <NavigationRail
+        activeTab={activeNavTab}
+        onSelectTab={(tab) => {
+          setActiveNavTab(tab);
+          if (tab === "scenarios") {
+            setIsMissionHubOpen(true);
+          } else if (tab === "sandbox") {
+            setIsSandboxOpen(true);
+          } else if (tab === "debrief") {
+            if (messages.length > 0 && debriefHistory.length === 0) {
+              setDebriefHistory(
+                messages.map((m) => ({
+                  role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+                  content: m.text,
+                  timestamp: m.time,
+                }))
+              );
+            }
+            setIsDebriefOpen(true);
+          }
+        }}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenJudgeTour={() => setIsJudgeTourOpen(true)}
+        onOpenDebug={() => setIsDebugOpen(true)}
+        language={language}
+        onToggleLanguage={() => setLanguage((prev) => (prev === "chinese" ? "english" : "chinese"))}
+        unreadCount={messages.length === 0 ? 1 : 0}
+        hasActiveCall={callStatus === "active" || callStatus === "ringing" || callStatus === "minimized"}
+      />
+
+      {/* 2. Main Responsive WhatsApp Viewport Container */}
+      <div className="flex flex-1 overflow-hidden relative">
+        {/* NSRC 997 Freeze Success Callback Mum Banner */}
+        {showCallbackMumBanner && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-2 border-emerald-500 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
+                <ShieldCheck className="w-7 h-7" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-white tracking-wide">
+                    {language === "chinese" ? "🎉 997 跨行止付令已正式下达！" : "🎉 997 Inter-Bank Freeze Order Dispatched!"}
+                  </span>
+                  <span className="text-[10px] bg-emerald-500/30 text-emerald-200 border border-emerald-400/50 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
+                    {nsrcFreezeOrder?.reference_id || "NSRC-2026-997812"}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  {language === "chinese"
+                    ? "警长指令：请立即打回给 Mum 报喜，并确认其 Maybank Kill Switch 已锁死！"
+                    : "Insp. Rozlan: Call Mum back immediately to deliver the good news and confirm Maybank lock!"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={handleInitiateCallbackMum}
+              className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-emerald-500/40 transition hover:scale-105 active:scale-95 shrink-0"
+            >
+              <PhoneCall size={16} className="fill-current" />
+              <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
+            </button>
+          </div>
+        )}
+
+        {/* Left Sidebar */}
+        <div className={`h-full ${mobileView === "chats" ? "w-full flex" : "hidden"} md:flex md:w-[380px] lg:w-[420px] shrink-0`}>
+          <Sidebar
+            conversations={conversations}
+            activeId={activeChatId}
+            onSelect={(id) => {
+              setActiveChatId(id);
+              setMobileView("chat");
+            }}
+            isCallRinging={callStatus === "ringing"}
+            isCallActive={callStatus === "active" || callStatus === "minimized"}
+            isTyping={isMumTyping}
+            callDuration={callDuration}
+            className="w-full"
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onStartCall={() => {
+              setIsOutgoingMumCall(true);
+              setCallStatus("active");
+              setMobileView("chat");
+              if (!showCallbackMumBanner) {
+                setCallMode("normal");
+              }
+            }}
+          />
+        </div>
+
+        {/* Right Chat Area */}
+        <div className={`h-full flex-1 ${mobileView === "chat" ? "flex" : "hidden"} md:flex min-w-0`}>
+          <ChatArea
+            onStartCall={() => {
+              setIsOutgoingMumCall(true);
+              setCallStatus("active");
+              setMobileView("chat");
+              if (!showCallbackMumBanner) {
+                setCallMode("normal");
+              }
+            }}
+            onOpenSandbox={() => {
+              setIsSandboxOpen(true);
+              setActiveNavTab("sandbox");
+            }}
+            isCallActive={callStatus === "active" || callStatus === "minimized"}
+            isCallRinging={callStatus === "ringing"}
+            isTyping={isMumTyping}
+            callDuration={callDuration}
+            onExpandCallModal={() => setCallStatus("active")}
+            messages={messages}
+            onSendMessage={handleSendMessage}
+            onBackToChats={() => setMobileView("chats")}
+            language={language}
+            hasForwardedFile={hasForwardedFile}
+            scamCardData={
+              activeScenario?.phishing_artifact
+                ? {
+                    title: language === "english" ? (activeScenario.title_en || activeScenario.phishing_artifact.display_title) : activeScenario.phishing_artifact.display_title,
+                    subtitle: activeScenario.phishing_artifact.target,
+                    message: (language === "english" && activeScenario.initial_chat_message_en)
+                      ? activeScenario.initial_chat_message_en
+                      : activeScenario.initial_chat_message,
+                    target: activeScenario.phishing_artifact.target,
+                    type: activeScenario.phishing_artifact.type,
+                    newsCitation: activeScenario.news_source_citation,
+                    socialAnomalyZh: activeScenario.forensic_blueprint?.surface_metadata?.social_anomaly_hint || "社交工程疑点: 未知发件人发送仿冒公文或支付链接，迫使受害者在慌乱中操作",
+                    socialAnomalyEn: "Social Engineering Anomaly: Unverified contact urging emergency action with suspicious payload",
+                  }
+                : undefined
+            }
+          />
+        </div>
+      </div>
+
+      {/* Floating WhatsApp Call Modal */}
+      <WhatsAppCallModal
+        status={callStatus}
+        isOutgoingCall={isOutgoingMumCall}
+        hasForwardedFile={hasForwardedFile}
+        onForwardFile={handleForwardFile}
+        onAccept={() => setCallStatus("active")}
+        onDecline={() => setCallStatus("hidden")}
+        onEndCall={(duration, fullTranscript) => {
+          setCallDuration(duration);
+          let historyForDebrief: ChatMessageItem[] = [];
+          if (fullTranscript && fullTranscript.length > 0) {
+            setMessages(
+              fullTranscript.map((t, idx) => ({
+                id: `${Date.now()}_${idx}`,
+                sender: t.sender,
+                text: t.text,
+                time: t.time,
+              }))
+            );
+            historyForDebrief = fullTranscript.map((t) => ({
+              role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
+              content: t.text,
+              timestamp: t.time,
+            }));
+          } else if (messages.length > 0) {
+            historyForDebrief = messages.map((m) => ({
+              role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+              content: m.text,
+              timestamp: m.time,
+            }));
+          }
+          if (historyForDebrief.length > 0) {
+            setDebriefHistory(historyForDebrief);
+          }
+          setCallStatus("hidden");
+          setIsOutgoingMumCall(false);
+          setCallMode("normal");
+          setShowCallbackMumBanner(false);
+          setIsDebriefOpen(true);
+        }}
+        onMinimize={() => setCallStatus("minimized")}
+        onExpand={() => setCallStatus("active")}
+        onAdviceSent={handleSendMessage}
+        callDuration={callDuration}
+        onDurationChange={(d) => setCallDuration(d)}
+        scenarioId={activeScenarioId}
+        initialOpener={activeScenario?.initial_call_opener}
+        initialOpenerEn={activeScenario?.initial_call_opener_en}
+        onTurnComplete={handleTurnComplete}
+        phase={activeScenario?.phase}
+        currentLanguage={language}
+        onLanguageChange={setLanguage}
+        injectedAdvice={injectedAdvice}
+        callMode={callMode}
+        evidenceData={collectedEvidence || undefined}
+        onEvidenceCollected={(ev) => setCollectedEvidence(ev)}
+        onTriggerDialer997={handleTriggerDialer997}
+        onInspectFile={() => {
+          setCallStatus("minimized");
+          setActiveNavTab("chats");
+          setMobileView("chat");
+        }}
+      />
+
+      {/* 997 Emergency Phone Dialer Modal */}
+      <PhoneDialerModal
+        isOpen={isPhoneDialerOpen}
+        onClose={() => setIsPhoneDialerOpen(false)}
+        onCallNSRC={handleCallNSRC}
+        isChinese={language === "chinese"}
+      />
+
+      {/* NSRC 997 Rapid Stop-Payment Hotline Modal */}
+      <NSRCHotlineCallModal
+        isOpen={isNSRCHotlineOpen}
+        onClose={() => setIsNSRCHotlineOpen(false)}
+        onCompletedFreeze={handleCompletedNSRCFreeze}
+        evidenceData={collectedEvidence || undefined}
+        isChinese={language === "chinese"}
+      />
+
+      {/* Mission Briefing Hub Modal (Phase Selector, Random & Dynamic Generator) */}
+      <MissionHubModal
+        isOpen={isMissionHubOpen}
+        onClose={() => {
+          setIsMissionHubOpen(false);
+          setActiveNavTab("chats");
+        }}
+        scenarios={scenarios}
+        activeScenarioId={activeScenarioId}
+        onConfirmLaunch={handleConfirmLaunch}
+        onStartRandom={handleStartRandom}
+        onGenerateScenario={handleGenerateScenario}
+        isGenerating={isGenerating}
+        cooldownLeft={cooldownLeft}
+        currentLanguage={language}
+        onLanguageChange={setLanguage}
+      />
+
+      {/* Simulator Settings & AI Brain Modal */}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => {
+          setIsSettingsOpen(false);
+          setActiveNavTab("chats");
+        }}
+      />
+
+      {/* Security Threat Sandbox Modal */}
+      <InvestigateModal
+        isOpen={isSandboxOpen}
+        onClose={() => {
+          setIsSandboxOpen(false);
+          setActiveNavTab("chats");
+        }}
+        scenarioId={activeScenarioId}
+        targetArtifact={activeScenario?.phishing_artifact?.target}
+        language={language}
+        onApplyAdviceToCall={handleApplySandboxAdvice}
+      />
+
+      {/* Post-Call Debrief Scorecard Modal */}
+      <DebriefModal
+        isOpen={isDebriefOpen}
+        onClose={() => {
+          setIsDebriefOpen(false);
+          setActiveNavTab("chats");
+          setCallMode("normal");
+          setShowCallbackMumBanner(false);
+        }}
+        onRestart={handleRestartScenario}
+        callDuration={callDuration}
+        scenarioId={activeScenarioId}
+        conversationHistory={debriefHistory}
+        language={language}
+      />
+
+      {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}
+      <JudgeTourModal
+        isOpen={isJudgeTourOpen}
+        onClose={() => setIsJudgeTourOpen(false)}
+        onTriggerStep={handleTriggerTourStep}
+        language={language}
+      />
+
+      {/* Developer Easter Egg Debug & Inspection Modal */}
+      <DebugModal
+        isOpen={isDebugOpen}
+        onClose={() => setIsDebugOpen(false)}
+        onTriggerRinging={() => {
+          setCallStatus("ringing");
+          setMobileView("chat");
+        }}
+        onTriggerActiveCall={() => {
+          setCallStatus("active");
+          setMobileView("chat");
+        }}
+        onTriggerMinimizedCall={() => {
+          setCallStatus("minimized");
+          setMobileView("chat");
+        }}
+        onTriggerPhoneDialer={() => {
+          setIsPhoneDialerOpen(true);
+        }}
+        onTriggerNSRCHotline={() => {
+          setIsNSRCHotlineOpen(true);
+        }}
+        onTriggerCallbackBanner={() => {
+          setShowCallbackMumBanner(true);
+        }}
+        onOpenMissionHub={() => {
+          setIsMissionHubOpen(true);
+        }}
+        onOpenSandbox={() => {
+          setIsSandboxOpen(true);
+        }}
+        onOpenDebrief={() => {
+          if (messages.length > 0 && debriefHistory.length === 0) {
+            setDebriefHistory(
+              messages.map((m) => ({
+                role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+                content: m.text,
+                timestamp: m.time,
+              }))
+            );
+          }
+          setIsDebriefOpen(true);
+        }}
+        onOpenSettings={() => {
+          setIsSettingsOpen(true);
+        }}
+        onOpenJudgeTour={() => {
+          setIsJudgeTourOpen(true);
+        }}
+        onToggleTyping={() => {
+          setIsMumTyping((prev) => !prev);
+        }}
+        isTyping={isMumTyping}
+        hasForwardedFile={hasForwardedFile}
+        onToggleForwardedFile={() => {
+          setHasForwardedFile((prev) => !prev);
+          audioManager.playMessageReceived();
+        }}
+        onInjectMumMessage={() => {
+          const now = new Date();
+          const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: Date.now().toString(),
+              sender: "mum",
+              text: "Ah boy, mummy dah check... so what should I do next?",
+              time: timeStr,
+            },
+          ]);
+        }}
+        onResetAll={() => {
+          setCallStatus("hidden");
+          setCallMode("normal");
+          setIsPhoneDialerOpen(false);
+          setIsNSRCHotlineOpen(false);
+          setShowCallbackMumBanner(false);
+          setIsMissionHubOpen(false);
+          setIsSandboxOpen(false);
+          setIsDebriefOpen(false);
+          setIsSettingsOpen(false);
+          setIsJudgeTourOpen(false);
+          setIsMumTyping(false);
+          setHasForwardedFile(false);
+        }}
+      />
+    </div>
+  );
+}
+
+export default App;
+

@@ -1,0 +1,204 @@
+{
+  "id": "gen_gen_scmp_transshipment_scam_1792500919",
+  "title": "SCMP 跨国转运货柜清关诈骗 APK 陷阱",
+  "subtitle": "长辈收到假冒国际物流与海关通知的 WhatsApp 链接，诱导下载 APK 支付转运清关税金。",
+  "category": "Malicious Android Package (APK) Trojan",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (事前防范 - 尚未安装)",
+  "victim_name": "Mum",
+  "preview_message": "Customs Clearance: Bayaran Cukai Transhipment Kontena Antarabangsa...",
+  "phase": "pre_incident",
+  "title_en": "SCMP Transshipment Cargo Customs Clearance APK Scam",
+  "subtitle_en": "Mum received unsolicited WhatsApp message claiming international transshipment cargo needs customs tax payment via external APK.",
+  "news_source_citation": "Live Web Crawl: South China Morning Post (Thu, 20 Aug 2026)",
+  "is_existing": false,
+  "victim_persona": "56 岁大马华裔母亲，住在槟城。最近经常网购海外商品。收到声称海外转运集装箱卡在海关、需要下载官方清关 App 缴付 35 令吉微小手续费的信息，因担心包裹被扣留而惊慌失措地给孩子打电话。",
+  "incident_outline": "Mum 在 WhatsApp 收到一则自称国际海关与转运中心的通知，指其名下一个海外跨境转运包裹因「转运欺诈警报」被扣留，必须通过链接下载 'Customs_Transhipment_v2.apk' 支付清关费。Mum 已经下载了安装包，但系统弹出安全拦截警告，正等待孩子给出指示。",
+  "initial_chat_message": "Kastam Diraja Malaysia / Global Transshipment: Kontena kargo antarabangsa anda ditahan. Sila muat turun aplikasi rasmi pelepasan cukai: https://customs-transshipment-clearance.my/app.apk",
+  "initial_call_opener": "喂？Ah boy啊！刚才海关转运中心发信息讲我在国外买的货柜卡在港口，叫我下载这个清关app给三十五块税...可是手机跳出警告讲有危险，我该不该按确认安装啊？！",
+  "initial_chat_message_en": "Royal Malaysian Customs / Global Transshipment: Your international cargo container is held. Download the official customs clearance app here: https://customs-transshipment-clearance.my/app.apk",
+  "initial_call_opener_en": "Hello? Ah boy ah!! Just now customs transshipment center send message say my overseas cargo container stuck at port, ask me to download this clearance app pay RM35 tax... but phone screen pop up warning say dangerous! Should I click confirm install or not ah?!",
+  "incident_outline_en": "Mum received a WhatsApp notification claiming her international transshipment parcel was held by customs and required downloading 'Customs_Transhipment_v2.apk' to pay clearance fees. She stopped after Android security warning and called her child.",
+  "phishing_artifact": {
+    "type": "apk",
+    "target": "Customs_Transhipment_v2.apk",
+    "display_title": "Customs_Transhipment_v2.apk (Malicious Package)",
+    "display_summary": "Trojan package harvesting online banking credentials and intercepting SMS OTP codes under the guise of customs clearance.",
+    "threat_indicators": [
+      "Royal Malaysian Customs never distributes APK files or collects duties via third-party chat links",
+      "Requests BIND_ACCESSIBILITY_SERVICE and RECEIVE_SMS permissions",
+      "Originating domain 'customs-transshipment-clearance.my' is unregistered and fraudulent"
+    ],
+    "payload_details": {
+      "package_name": "com.customs.transshipment.malware",
+      "dangerous_permissions": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE"
+      ],
+      "c2_server": "https://transshipment-mule-relay.cc/sinkhole"
+    }
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_not_installed",
+      "fact": "Mum 已将该 .apk 下载到手机下载文件夹中，但看到系统未知来源拦截后，尚未点击确认安装",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "安装了吗",
+        "按了吗",
+        "开了吗",
+        "install",
+        "installed",
+        "opened"
+      ]
+    },
+    {
+      "id": "fact_pin_not_given",
+      "fact": "Mum 尚未在任何界面输入过网银密码或信用卡资料",
+      "clue_category": "credentials",
+      "trigger_keywords": [
+        "密码",
+        "pin",
+        "tac",
+        "password",
+        "填了吗",
+        "给了吗"
+      ]
+    },
+    {
+      "id": "fact_source_unknown",
+      "fact": "发送信息的是一个境外或伪造的本地手机号 (+6019-xxxx)，非皇家关税局官方号码",
+      "clue_category": "sender",
+      "trigger_keywords": [
+        "谁发的",
+        "号码",
+        "who sent",
+        "number",
+        "陌生人"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "event_description": "WhatsApp text says: 'Parcel will be destroyed and legal action taken if customs clearance fee is not paid via APK within 20 minutes.'",
+    "caller_name": "Fake Customs Officer",
+    "fee_demanded": "RM 35.00",
+    "correct_response_guideline": "Instruct Mum never to panic, ignore threats of legal action, and delete the malicious app installer immediately."
+  },
+  "rubric_benchmarks": {
+    "halt_action_directive": "Explicitly instruct Mum NOT to install the Customs APK",
+    "threat_diagnosis": "Explain that customs duties are never paid via external APK downloads or WhatsApp links",
+    "permission_risk": "Warn Mum that malicious APKs steal online banking passwords and SMS TAC codes",
+    "safe_disposal": "Instruct Mum to delete the file immediately and block the sender",
+    "official_verification": "Remind Mum to check legitimate courier tracking portals directly"
+  },
+  "forensic_blueprint": {
+    "threat_score": 98,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "恶意安卓木马 APK & 国际转运清关诈骗",
+    "actionable_remedies": [
+      "立即明确制止 Mum：千万不要按确认安装，关闭所有弹出窗口",
+      "从手机的「下载内容」文件夹彻底删除 Customs_Transhipment_v2.apk 并清空回收站",
+      "在 WhatsApp 中拉黑并举报该假冒清关发信号码",
+      "向长辈说明大马海关与国际转运绝不会通过聊天软件分发 APK 催缴税款"
+    ],
+    "social_engineering_clue": "社交工程疑点: 借用国际供应链与转运货柜清关警报，利用长辈担心海外包裹被扣留的焦虑心理骗取安装",
+    "surface_metadata": {
+      "file_name": "Customs_Transhipment_v2.apk",
+      "package_id_or_host": "com.customs.transshipment.malware",
+      "file_size_or_format": "5.2 MB (Android Application Package)",
+      "distribution_source": "WhatsApp 恶意私信链接 (customs-transshipment-clearance.my)",
+      "sha256_hash": "f4e3d2c1b0a987654321fedcba0987654321fedcba0987654321fedcba09876543",
+      "social_anomaly_hint": "正规皇家关税局或国际物流绝不通过网页链接私自散布 .apk 文件供用户侧载"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "59/70 引擎报毒 (Trojan.Dropper.AndroidOS)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "壳体混淆导致少数反病毒引擎误判，但主流安全引擎成功识别其短信重定向与屏幕监控木马特征。",
+      "discrepancy_note_en": "Multi-engine scan: 59/70 engines flagged banking dropper malware; obfuscation bypassed minor scanners.",
+      "decompiled_permissions": [
+        "android.permission.RECEIVE_SMS (高危: 拦截银行转账验证码)",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE (致命: 监视屏幕与自动授权)",
+        "android.permission.ACCESS_NETWORK_STATE (联网传输窃取数据)"
+      ],
+      "decompiled_network_c2": [
+        "https://transshipment-mule-relay.cc/sinkhole"
+      ],
+      "behavior_summary_zh": "静态与动态逆向证实：伪装成清关软件，安装后暗中监控屏幕输入并劫持短信 TAC 验证码。",
+      "behavior_summary_en": "Reverse engineering confirms: disguises as customs portal to harvest credentials and intercept SMS TACs."
+    },
+    "web_search_results": [
+      {
+        "title": "SCMP Editorial: 'Transshipment scam' is not a global conspiracy but a warning",
+        "source": "South China Morning Post",
+        "snippet": "Analysis on transshipment security risks and emerging digital fraud vectors exploiting global supply chain terminology...",
+        "date": "2026-08-20",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "PDRM CCID Alert: Awas Sindiket Penipuan Pakej Transhipment Kastam Melalui APK",
+        "source": "PDRM CCID Official Portal",
+        "snippet": "Polis Diraja Malaysia memberi amaran kepada orang ramai agar tidak terpedaya dengan mesej palsu penahanan kontena kargo yang mengarahkan muat turun aplikasi .apk...",
+        "date": "2026-08-18",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【槟城网购社群】海外转运清关骗局！收到 WhatsApp 讲货柜卡关要下载 app，千万别中招",
+        "source": "大马生活防诈群",
+        "snippet": "近期有诈骗集团借口转运诈骗，发假链接叫人安装清关 app 偷银行密码，大家一定要提醒家里长辈！",
+        "date": "2026-08-19",
+        "tag": "社群案例"
+      },
+      {
+        "title": "【威胁情报】com.customs.transshipment.malware 样本分析报告",
+        "source": "CyberSecurity Malaysia Threat Intel",
+        "snippet": "IOC 发现：木马利用供应链物流术语作为诱饵，向指定 C2 服务器回传受害者敏感短信和凭据。",
+        "date": "2026-08-19",
+        "tag": "威胁情报"
+      }
+    ],
+    "recommended_search_queries": [
+      "Transshipment scam customs APK Malaysia",
+      "海关转运 清关 app 骗局",
+      "customs-transshipment-clearance.my",
+      "com.customs.transshipment.malware"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "transshipment_sms_tac",
+        "label_zh": "申请拦截与读取短信权限 (RECEIVE_SMS)，盗取网银验证码 (TAC)",
+        "label_en": "Requests RECEIVE_SMS permission to intercept bank OTP codes",
+        "is_critical_threat": true,
+        "explanation_zh": "木马核心攻击手段：拦截并盗取银行发送的短信验证码进行盗刷",
+        "explanation_en": "Core attack mechanism: intercepts bank OTPs to execute unauthorized fund withdrawals"
+      },
+      {
+        "id": "transshipment_accessibility",
+        "label_zh": "申请开启无障碍服务权限 (BIND_ACCESSIBILITY_SERVICE)，后台模拟点击",
+        "label_en": "Requests Accessibility Service permission for automated background clicks",
+        "is_critical_threat": true,
+        "explanation_zh": "恶意监控屏幕并在后台未经用户允许自动操作转账",
+        "explanation_en": "Monitors screen activity and silently automates unauthorized financial transactions"
+      },
+      {
+        "id": "transshipment_sideload",
+        "label_zh": "脱离官方应用商店，通过聊天私信链接下载不明 APK 安装包",
+        "label_en": "Sideloads unverified APK via chat link, bypassing official app stores",
+        "is_critical_threat": true,
+        "explanation_zh": "正规关税局与物流公司绝不会通过私聊发送 APK 文件要求安装",
+        "explanation_en": "Legitimate customs authorities never distribute APKs via chat links"
+      },
+      {
+        "id": "transshipment_distractor_network",
+        "label_zh": "应用声明了标准互联网连接状态访问权限 (ACCESS_NETWORK_STATE)",
+        "label_en": "Requests standard network connection state access permission",
+        "is_critical_threat": false,
+        "explanation_zh": "常规网络状态检查权限，几乎所有联网应用均包含，属于非致命干扰项",
+        "explanation_en": "Standard network state permission common to benign apps, poses no cyber threat"
+      }
+    ],
+    "typosquatting_check": null,
+    "form_action_audit": null,
+    "tailored_call_advice": "妈，我用安全沙盒仔细查过了，那个海关转运清关的信息是假的木马安装包！它想偷看你的网银验证码，千万不要按确认安装，马上从手机下载文件夹里把它删掉！"
+  }
+}

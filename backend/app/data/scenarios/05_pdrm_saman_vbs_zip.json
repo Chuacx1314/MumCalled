@@ -1,0 +1,215 @@
+{
+  "id": "pdrm_saman_vbs_zip",
+  "title": "PDRM Traffic Summons ZIP with Hidden VBS Script",
+  "subtitle": "Email summons notice with password-protected ZIP containing disguised VBS executable.",
+  "category": "Malicious Script & Compressed Archive (ZIP/VBS)",
+  "difficulty": "Hard",
+  "initial_loss": "RM 0.00 (Pre-Incident - Pending Extraction)",
+  "victim_name": "Mum",
+  "preview_message": "PDRM Trafik: Notis Saman Tertunggak kenderaan WXX 8839...",
+  "phase": "pre_incident",
+  "victim_persona": "56-year-old Malaysian Chinese mother. Scared of traffic police fines and demerit points. Received an email on her family laptop stating she has an unpaid speeding summons with an attached ZIP file. Disturbed and calls child to verify.",
+  "incident_outline": "Mum received an email claiming to be from Polis Diraja Malaysia (Jabatan Siasatan dan Penguatkuasaan Trafik) regarding an outstanding summons of RM300 for car plate WXX 8839. The email instructs her to download an attached password-protected ZIP file 'Saman_PDRM_WXX8839.zip' and enter password 'pdrm2026' to review police camera photos. Mum is holding her mouse over 'Extract All' and calls her child to ask if she should extract it.",
+  "initial_chat_message": "PDRM Trafik (notis@pdrm-saman-gov.my): Notis Saman Tertunggak No. WXX 8839. Sila ekstrak fail lampiran Saman_PDRM_WXX8839.zip (Kata laluan: pdrm2026) untuk semakan foto radar perangkap had laju.",
+  "initial_call_opener": "喂？Ah boy！我电脑收到一封警察局发来的email，讲我有RM300超速罚单没还，附件有个ZIP压缩包叫我解压看相片...我正要点开，突然想起你讲过不要乱开附件，你帮妈咪看看是不是真的？！",
+  "phishing_artifact": {
+    "type": "zip_vbs",
+    "target": "Saman_PDRM_WXX8839.zip",
+    "display_title": "Saman_PDRM_WXX8839.zip (Password Protected Archive)",
+    "display_summary": "Malicious ZIP archive containing a VBScript file named 'Saman_PDRM_Bukti.pdf.vbs' utilizing double-extension obfuscation to execute PowerShell dropper commands.",
+    "threat_indicators": [
+      "PDRM and government agencies never issue summonses via password-protected ZIP files",
+      "Sender email 'notis@pdrm-saman-gov.my' uses fake domain (official is rmp.gov.my)",
+      "Inner file possesses disguised double extension '.pdf.vbs' hiding VBScript execution",
+      "Password protection ('pdrm2026') is a known evasion tactic to bypass email gateway antivirus scanners"
+    ],
+    "payload_details": {
+      "archive_name": "Saman_PDRM_WXX8839.zip",
+      "password_protected": true,
+      "inner_file": "Saman_PDRM_Bukti.pdf.vbs",
+      "real_extension": ".vbs (VBScript Script File)",
+      "disguised_icon": "Adobe Acrobat PDF Icon",
+      "script_behavior": "Executes obfuscated PowerShell script to download remote keylogger from external server"
+    }
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_not_extracted_yet",
+      "fact": "Mum downloaded the ZIP file to her laptop desktop but has NOT unzipped or double-clicked the inner file yet",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "unzip",
+        "extract",
+        "open",
+        "click",
+        "解压了吗",
+        "开了吗",
+        "点了没有",
+        "解压缩"
+      ]
+    },
+    {
+      "id": "fact_car_plate_match",
+      "fact": "The car plate WXX 8839 in the email is indeed Mum's actual Honda City, making her panic about real traffic police action",
+      "clue_category": "vehicle",
+      "trigger_keywords": [
+        "car",
+        "plate",
+        "honda",
+        "车牌",
+        "号码",
+        "真车牌"
+      ]
+    },
+    {
+      "id": "fact_email_sender",
+      "fact": "The email came from notis@pdrm-saman-gov.my, which looks official to Mum because it has 'gov' and 'pdrm'",
+      "clue_category": "sender",
+      "trigger_keywords": [
+        "email",
+        "address",
+        "sender",
+        "who sent",
+        "发信人",
+        "邮箱",
+        "地址"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "caller_name": "Traffic Notice Reminder",
+    "event_description": "The email states: 'Failure to inspect evidence within 24 hours will result in automatic court warrant and driving license suspension.'",
+    "fee_demanded": "RM 300.00",
+    "correct_response_guideline": "Tell Mum that genuine traffic summons are checked on MyJPJ or MyBayar PDRM portal, never via downloaded ZIP scripts."
+  },
+  "rubric_benchmarks": {
+    "halt_action_directive": "Explicitly instruct Mum NOT to extract, open, or run the ZIP or VBS file",
+    "threat_diagnosis": "Explain that .vbs is a computer virus script disguised with a fake PDF icon",
+    "permission_risk": "Warn Mum that executing the script gives hackers remote access to passwords and online banking",
+    "safe_disposal": "Instruct Mum to permanently delete the ZIP file from Downloads and empty Recycle Bin",
+    "official_verification": "Direct Mum to verify real summons on the official MyJPJ app or MyBayar PDRM website"
+  },
+  "forensic_blueprint": {
+    "threat_score": 97,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "双重扩展名 VBScript 恶意木马释放器",
+    "actionable_remedies": [
+      "坚决命令 Mum 不要解压或双击运行该 ZIP 压缩包",
+      "永久删除该聊天附件并清空回收站",
+      "如需核实真实罚单，仅通过 PDRM 官方 MyBayar 门户 (mybayar.rmp.gov.my) 查询",
+      "若不慎解压，立即断网并运行杀毒软件全盘扫描"
+    ],
+    "social_engineering_clue": "社交工程疑点: 冒充马来西亚皇家警察 (PDRM) 发送私人逮捕令压缩包，利用恐惧心理迫使受害者打开",
+    "surface_metadata": {
+      "file_name": "Saman_PDRM_WXX8839.zip",
+      "package_id_or_host": "notis@pdrm-saman-gov.my",
+      "file_size_or_format": "842 KB (加密 ZIP 压缩包)",
+      "distribution_source": "个人邮件附件 (附带解压密码: pdrm2026)",
+      "sha256_hash": "3a11b0e94f29c011e4d3a987654bcdefa0123456789abcdef0123456789abcde",
+      "social_anomaly_hint": "正规警方交警罚单绝不使用密码加密压缩包发送，设密码系为避开邮件杀毒网关过滤"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "63/70 引擎报毒 (VBS.Dropper.Agent)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "压缩包加密逃避检测：未输入密码时外部邮件网关查杀率为 0/70；解压提取内层文件后 63 家引擎捕获双重扩展名执行脚本。",
+      "discrepancy_note_en": "Archive Password Evasion: In transit, encrypted ZIP bypasses email gateways; upon decompressing, 63 engines detect VBScript dropper.",
+      "decompiled_permissions": [
+        "wscript.exe / cscript.exe (静默唤醒 Windows 脚本宿主)",
+        "powershell.exe -ExecutionPolicy Bypass (绕过策略下载远控)",
+        "写入注册表 Run 键值 (开机自启)"
+      ],
+      "decompiled_network_c2": [
+        "http://pdrm-fines-update.duckdns.org/payload.exe"
+      ],
+      "behavior_summary_zh": "利用 Saman_PDRM_Bukti.pdf.vbs 双扩展名诱导双击，在后台下载键盘记录木马并回传浏览器已保存密码。",
+      "behavior_summary_en": "Disguised as PDF using double extension, silently invokes Windows Script Host to download remote keylogger."
+    },
+    "web_search_results": [
+      {
+        "title": "【CyberSecurity Malaysia 预警】交警绝不会寄 ZIP 罚单！警惕冒充 PDRM saman zip 骗局与伪装成 PDF 的 Saman_PDRM pdf vbs 脚本病毒",
+        "source": "大马网络安全机构 (CyberSecurity Malaysia)",
+        "snippet": "Cyber999 救援中心接到多起投诉，公众收到声称来自 PDRM 的交通传票 Saman_PDRM pdf vbs 压缩文件，解压后包含恶意脚本，导致网银凭据失窃...",
+        "date": "2026-03-15",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【中国报】交警罚单 压缩包 全是假！警方提醒勿点击陌生 ZIP 邮件，官方正规查验仅在 mybayar.rmp.gov.my",
+        "source": "中国报 (China Press)",
+        "snippet": "全国交警调查与执法局强调，所有正规交警罚单压缩包均系伪造，民众应仅通过官方 MyBayar PDRM 线上系统 (mybayar.rmp.gov.my) 查验...",
+        "date": "2026-02-20",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "【CERT 威胁情报通报】伪造发件人 notis@pdrm-saman-gov.my 针对大马民众分发 VBScript 窃密木马",
+        "source": "MyCERT 计算机应急响应组",
+        "snippet": "安全分析人员捕获恶意发件地址 notis@pdrm-saman-gov.my，利用 Saman_PDRM_Bukti.pdf.vbs 双扩展名诱导运行，下载远控木马。",
+        "date": "2026-03-02",
+        "tag": "威胁情报"
+      }
+    ],
+    "recommended_search_queries": [
+      "PDRM saman zip 骗局",
+      "交警罚单 压缩包",
+      "Saman_PDRM pdf vbs",
+      "mybayar.rmp.gov.my"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "vbs_double_ext",
+        "label_zh": "利用 .pdf.vbs 双重扩展名伪装成无害 PDF 文档",
+        "label_en": "Double extension (.pdf.vbs) disguising malicious script as PDF",
+        "is_critical_threat": true,
+        "explanation_zh": "黑客利用 Windows 默认隐藏已知扩展名的特性诱导用户双击运行脚本",
+        "explanation_en": "Exploits hidden file extension settings to trick users into executing VBScript"
+      },
+      {
+        "id": "vbs_zip_delivery",
+        "label_zh": "官方公文绝不会以 ZIP 压缩包通过 WhatsApp/邮件私聊发送",
+        "label_en": "Official summonses are never delivered as ZIP archives via chat",
+        "is_critical_threat": true,
+        "explanation_zh": "正规执法机构罚单必须通过挂号信或官方警局系统查验",
+        "explanation_en": "Legitimate police summonses are posted officially or viewed on police portals"
+      },
+      {
+        "id": "vbs_script_exec",
+        "label_zh": "解压后唤醒 Windows Script Host 执行后台键盘记录与木马下载",
+        "label_en": "Executes Windows Script Host in background to harvest credentials",
+        "is_critical_threat": true,
+        "explanation_zh": "VBS 脚本无需编译即可直接在受害者电脑运行恶意指令",
+        "explanation_en": "VBS scripts execute raw commands directly on the victim's machine"
+      },
+      {
+        "id": "vbs_distractor_size",
+        "label_zh": "压缩包大小小于 1 MB",
+        "label_en": "ZIP archive file size is smaller than 1 MB",
+        "is_critical_threat": false,
+        "explanation_zh": "文件大小并非判断恶意与否的直接充要条件",
+        "explanation_en": "File size alone does not determine maliciousness"
+      }
+    ],
+    "typosquatting_check": {
+      "official_domain": "rmp.gov.my",
+      "spoofed_domain": "Saman_PDRM_WXX8839.zip",
+      "domain_age_days": 0,
+      "is_spoofed": true,
+      "details": "PDRM 警方绝不会通过压缩包或可执行脚本发送交通罚单或逮捕令。"
+    },
+    "form_action_audit": {
+      "target_bank": "Windows 脚本主机 / 操作系统底层",
+      "credential_harvesting_detected": true,
+      "harvested_fields": [
+        "键盘记录器数据",
+        "浏览器已保存密码",
+        "系统注册表"
+      ],
+      "notes": "利用双重扩展名（.pdf.vbs）伪装成 PDF 文档，一旦解压运行将静默释放键盘记录木马。"
+    },
+    "tailored_call_advice": "妈，那是假的警察公文！我查到了那是一个双重扩展名的脚本病毒，警方绝不用压缩包发罚单，千万不要解压它！"
+  },
+  "title_en": "PDRM Traffic Summons ZIP with Disguised VBS Script Dropper",
+  "subtitle_en": "Summons notice email delivering password-protected ZIP archive containing disguised executable script.",
+  "initial_call_opener_en": "Hello? Ah boy ah! Traffic police sent an email with a ZIP file say I got 3 unpaid summonses and will suspend my driving license! Ask me to unzip and open the summons notice... Should I open it or not?!",
+  "initial_chat_message_en": "PDRM Trafik: Notis Saman Tertunggak & Tindakan Mahkamah. Sila muat turun lampiran ZIP berkanun dan buka fail Saman_PDRM_Polis.pdf untuk semakan.",
+  "news_source_citation": "Verified Case Archive: PDRM CCID & CyberSecurity Malaysia Advisory"
+}

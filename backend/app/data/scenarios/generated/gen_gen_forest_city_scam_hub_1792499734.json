@@ -1,0 +1,204 @@
+{
+  "id": "gen_gen_forest_city_scam_hub_1792499734",
+  "title": "森林城市跨境园区特大虚假投资与贷款 APK 骗局",
+  "subtitle": "长辈收到诱导下载号称总部位于柔佛森林城市的境外高回报投资理财及低息贷款 APK 链接。",
+  "category": "恶意安卓安装包 (APK) 木马与跨境诈骗",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (事前防范 - 尚未安装)",
+  "victim_name": "Mum",
+  "preview_message": "Forest City Global Wealth: Program Pelaburan & Pinjaman Eksklusif Dividen 20% Sebulan...",
+  "phase": "pre_incident",
+  "title_en": "Forest City Cross-Border Syndicate Fake Investment & Loan APK Scam",
+  "subtitle_en": "Mum received a fraudulent WhatsApp link promoting high-yield investments and low-interest loans originating from cross-border syndicate hubs.",
+  "news_source_citation": "Live Web Crawl: BBC (Wed, 12 Aug 2026)",
+  "is_existing": false,
+  "victim_persona": "56 岁大马华裔母亲，住在柔佛新山 (Johor Bahru)。经常听闻森林城市的房地产开发新闻。最近在社交媒体看到广告宣称有政府背书的高息理财项目，点击后被引导下载不明应用，因手机弹窗拦截而心生怀疑致电求助。",
+  "incident_outline": "Mum 在 WhatsApp 收到陌生号码发来的消息，宣称柔佛森林城市（Forest City）特区推出限时高息理财及免担保贷款计划，附带下载链接 'ForestCity_Wealth_v2.apk'。Mum 已下载文件但尚未点击安装，正向孩子求证。",
+  "initial_chat_message": "Forest City Financial Hub: Dapatkan pulangan tetap 20% sebulan atau pinjaman peribadi faedah rendah 2% tanpa dokumen rumit. Muat turun aplikasi rasmi di sini: https://forestcity-investment-portal.my/download.apk",
+  "initial_call_opener": "喂？Ah boy啊！刚才有人发信息讲柔佛森林城市有那种政府支持的高回酬投资，一个月赚二十巴仙！叫我下载一个叫 Forest City Wealth 的 app... 可是手机讲不明来源很危险，我按还是不按啊？",
+  "initial_chat_message_en": "Forest City Financial Hub: Get 20% monthly fixed returns or low-interest personal loans without hassle. Download the official app here: https://forestcity-investment-portal.my/download.apk",
+  "initial_call_opener_en": "Hello? Ah boy ah!! Just now someone sent message say Forest City got government-backed high return investment, earn 20% per month! Ask me download Forest City Wealth app... but phone say unknown source very dangerous, should I click or not ah?",
+  "incident_outline_en": "Mum received an unsolicited WhatsApp link promoting exclusive investment and loan schemes from Forest City via 'ForestCity_Wealth_v2.apk'. She paused after Android warned against unknown installation sources and called her child.",
+  "phishing_artifact": {
+    "type": "apk",
+    "target": "ForestCity_Wealth_v2.apk",
+    "display_title": "ForestCity_Wealth_v2.apk (Malicious Package)",
+    "display_summary": "Trojanized APK masquerading as a financial investment portal, designed to harvest banking credentials and bypass 2FA.",
+    "threat_indicators": [
+      "Legitimate entities in Forest City do not distribute financial apps via direct external APK downloads",
+      "Requests dangerous Accessibility and SMS interception permissions",
+      "Hosting domain 'forestcity-investment-portal.my' is unregistered and flagged for phishing"
+    ],
+    "payload_details": {
+      "package_name": "com.forestcity.wealth.malware",
+      "dangerous_permissions": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE"
+      ],
+      "c2_server": "https://forestcity-mule-relay.cc/sinkhole"
+    }
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_not_installed",
+      "fact": "Mum 已将该 .apk 下载到手机下载文件夹中，但看到系统拦截提示后，尚未点击确认安装",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "安装了吗",
+        "按了吗",
+        "开了吗",
+        "install",
+        "installed",
+        "opened"
+      ]
+    },
+    {
+      "id": "fact_pin_not_given",
+      "fact": "Mum 尚未在任何假冒界面输入过银行账号密码或网银登录凭据",
+      "clue_category": "credentials",
+      "trigger_keywords": [
+        "密码",
+        "pin",
+        "tac",
+        "password",
+        "填了吗",
+        "给了吗"
+      ]
+    },
+    {
+      "id": "fact_source_unknown",
+      "fact": "发送信息的是一个境外前缀或本地代持的陌生手机号 (+6016-xxxx)，非官方金融机构",
+      "clue_category": "sender",
+      "trigger_keywords": [
+        "谁发的",
+        "号码",
+        "who sent",
+        "number",
+        "陌生人"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "event_description": "WhatsApp text states: 'Quota for 20% return is almost full. If installation fails, please go to phone settings and allow installation from unknown sources immediately.'",
+    "caller_name": "Fake Forest City Financial Advisor",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Instruct Mum strongly not to change security settings and block the scammer immediately."
+  },
+  "rubric_benchmarks": {
+    "halt_action_directive": "Explicitly instruct Mum NOT to install the Forest City APK",
+    "threat_diagnosis": "Explain that legitimate investment programs in Malaysia are regulated by SC/BNM and never use direct APK downloads",
+    "permission_risk": "Warn Mum that malicious APKs steal personal data, banking login passwords, and SMS OTP codes",
+    "safe_disposal": "Instruct Mum to delete the APK file immediately and block the sender",
+    "official_verification": "Remind Mum to verify any investment or financial scheme via the Securities Commission (SC) official website"
+  },
+  "forensic_blueprint": {
+    "threat_score": 98,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "跨境木马 APK & 虚假投资理财诈骗",
+    "actionable_remedies": [
+      "立即明确制止 Mum：千万不要点击安装，若弹出未知来源警告务必点击取消",
+      "从手机「下载内容」文件夹彻底删除 ForestCity_Wealth_v2.apk 并清空缓存",
+      "在 WhatsApp 中拉黑并举报该陌生发信号码",
+      "向长辈说明正规金融及投资平台绝不会通过聊天私信提供外部安装包"
+    ],
+    "social_engineering_clue": "社交工程疑点: 利用大马知名经济特区（森林城市）作为幌子，以极高回报率引诱贪图高息的受害者下载木马",
+    "surface_metadata": {
+      "file_name": "ForestCity_Wealth_v2.apk",
+      "package_id_or_host": "com.forestcity.wealth.malware",
+      "file_size_or_format": "5.2 MB (Android Application Package)",
+      "distribution_source": "WhatsApp 私信链接 (forestcity-investment-portal.my)",
+      "sha256_hash": "f9e8d7c6b5a43210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "social_anomaly_hint": "正规金融投资应用仅通过 Google Play Store 或 Apple App Store 发布，绝不私发 APK"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "59/70 引擎报毒 (Trojan.Dropper.Agent)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "混淆加壳技术虽躲过个别防病毒引擎，但主流安全软件均已识别其为窃取银行凭据的木马应用。",
+      "discrepancy_note_en": "Obfuscation bypassed minor heuristic scanners, but standard antivirus engines flagged banking trojan indicators.",
+      "decompiled_permissions": [
+        "android.permission.RECEIVE_SMS (高危: 拦截银行验证码短信)",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE (致命: 监视屏幕与远程控制)",
+        "android.permission.INTERNET (外联远程控制服务器 C2)"
+      ],
+      "decompiled_network_c2": [
+        "https://forestcity-mule-relay.cc/sinkhole"
+      ],
+      "behavior_summary_zh": "动态逆向证实：安装后隐藏图标，监控短信并窃取网银凭据回传至境外控制服务器。",
+      "behavior_summary_en": "Dynamic reverse engineering confirms: hides icon upon installation, intercepts SMS and exfiltrates credentials."
+    },
+    "web_search_results": [
+      {
+        "title": "BBC News: Forest City: How a ghost town in Malaysia became a Trojan horse for scammers",
+        "source": "BBC",
+        "snippet": "Investigations reveal how cross-border syndicates operating around Malaysia's special economic zones leverage high-tech infrastructure for sophisticated financial scams and malware distribution...",
+        "date": "2026-08-12",
+        "tag": "深度报道"
+      },
+      {
+        "title": "PDRM CCID Alert: Sindiket Penipuan Pelaburan APK Guna Nama Projek Iskandar & Forest City",
+        "source": "PDRM CCID Official",
+        "snippet": "Polis Diraja Malaysia memberi amaran keras terhadap sindiket penipuan yang menggunakan nama pembangunan hartanah popular untuk memancing mangsa memuat turun aplikasi palsu...",
+        "date": "2026-08-10",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【南洋商报】假冒柔佛经济特区投资名义！老妇差点误触理财木马陷阱",
+        "source": "Nanyang Siang Pau",
+        "snippet": "商业罪案调查局指出，不法分子近期利用特区利好消息，通过社交媒体散播高回报理财 APK，呼吁公众提高警惕...",
+        "date": "2026-08-08",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "【Threat Intelligence】Malicious APK Campaign Targeting Malaysian Financial Apps via Forest City Lures",
+        "source": "CyberSecurity Malaysia Intel",
+        "snippet": "IOC analysis indicates campaign utilizes package com.forestcity.wealth.malware targeting local bank accounts through accessibility overlays.",
+        "date": "2026-08-11",
+        "tag": "威胁情报"
+      }
+    ],
+    "recommended_search_queries": [
+      "Forest City scam APK BBC",
+      "森林城市 投资 apk 骗局",
+      "PDRM CCID investment scam app",
+      "forestcity-investment-portal.my"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "apk_sms_tac_forest",
+        "label_zh": "申请读取/拦截短信权限 (RECEIVE_SMS)，企图窃取银行转账验证码",
+        "label_en": "Requests RECEIVE_SMS permission to intercept bank fund transfer OTPs",
+        "is_critical_threat": true,
+        "explanation_zh": "木马核心特征：用于默默拦截银行发来的 TAC 验证码以实现盗刷",
+        "explanation_en": "Core malware trait: silently intercepts bank TAC codes to execute unauthorized withdrawals"
+      },
+      {
+        "id": "apk_accessibility_forest",
+        "label_zh": "申请无障碍服务权限 (BIND_ACCESSIBILITY_SERVICE)，可监视屏幕并模拟操作",
+        "label_en": "Requests Accessibility Service permission to monitor screen and simulate clicks",
+        "is_critical_threat": true,
+        "explanation_zh": "极高危权限，允许木马在后台自动操作网银进行转账",
+        "explanation_en": "Critical risk permission enabling malware to auto-execute banking transfers in background"
+      },
+      {
+        "id": "apk_sideload_forest",
+        "label_zh": "通过聊天软件私信链接直接下载未经过安全验证的外部安装包",
+        "label_en": "Sideloading external unverified installation packages via chat message links",
+        "is_critical_threat": true,
+        "explanation_zh": "正规金融投资平台决不通过私发 APK 网址让用户安装",
+        "explanation_en": "Legitimate investment platforms never distribute APK installation files via chat links"
+      },
+      {
+        "id": "apk_distractor_vibration_forest",
+        "label_zh": "声明了设备震动提醒权限 (android.permission.VIBRATE)",
+        "label_en": "Requests standard device vibration notification permission",
+        "is_critical_threat": false,
+        "explanation_zh": "常规通知震动权限，属于常见普通应用权限，不具安全威胁",
+        "explanation_en": "Standard notification permission, poses no security threat"
+      }
+    ],
+    "typosquatting_check": null,
+    "form_action_audit": null,
+    "tailored_call_advice": "妈，BBC新闻和警方都刚报导过这种利用森林城市名义的假投资木马！那个 app 会偷看你的银行验证码，绝对不能按安装，马上在手机里把它删掉！"
+  }
+}

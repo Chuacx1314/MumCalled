@@ -1,0 +1,215 @@
+{
+  "id": "lhdn_einvoice_email",
+  "title": "LHDN E-Invoicing Tax Penalty Phishing Email",
+  "subtitle": "Urgent tax audit threat email demanding verification on spoofed government portal.",
+  "category": "Corporate Email Phishing & Spoofed Government Domain",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (Pre-Incident - Pending Link Click)",
+  "victim_name": "Mum",
+  "preview_message": "LHDN Malaysia: Notis Audit Ketidakpatuhan e-Invois 2026...",
+  "phase": "pre_incident",
+  "victim_persona": "56-year-old Malaysian Chinese mother running a small tailor shop. Confused by recent government e-Invois implementation. Terrified of tax penalties and audit raids. Calls child immediately upon receiving the scary email.",
+  "incident_outline": "Mum received an email claiming to be from Lembaga Hasil Dalam Negeri (LHDN) alleging that her enterprise failed to comply with the mandatory e-Invois filing deadline and is subject to a RM20,000 compound. The email contains a link 'lhdn-cukai-semak.my/e-invois/verify' instructing her to enter her MyTax credentials and IC number to appeal. Mum is trembling and calls her child to ask if she should click the link.",
+  "initial_chat_message": "LHDN Malaysia (audit@lhdn-cukai-semak.my): NOTIS PENALTI E-INVOIS 2026. Kegagalan memfailkan e-Invois akan dikenakan denda RM20,000 di bawah Seksyen 120 Akta Cukai Pendapatan 1967. Sila sahkan portal perniagaan anda dengan segera: https://lhdn-cukai-semak.my/e-invois/verify",
+  "initial_call_opener": "喂？Ah boy！惨了惨了，我邮箱收到内陆税收局（LHDN）的信，讲我的裁缝店电子发票有违规要罚款两万块！信里叫我按链接去验证身份...我手都在抖，这是不是真的税局寄来的？！",
+  "phishing_artifact": {
+    "type": "email",
+    "target": "audit@lhdn-cukai-semak.my",
+    "display_title": "LHDN E-Invois Non-Compliance Notice (Spoofed Email)",
+    "display_summary": "Phishing email mimicking official Inland Revenue Board notices, featuring official crests and intimidating legal statutes, directing users to a credential harvester.",
+    "threat_indicators": [
+      "Legitimate LHDN domain is 'hasil.gov.my', whereas email links to typo-squatted 'lhdn-cukai-semak.my'",
+      "Sender email 'audit@lhdn-cukai-semak.my' failed SPF and DMARC authentication checks",
+      "LHDN never issues penalty compounds via generic email links demanding immediate credential entry",
+      "Urgent 24-hour deadline designed to trigger panic and bypass analytical thinking"
+    ],
+    "payload_details": {
+      "sender_display": "Lembaga Hasil Dalam Negeri Malaysia",
+      "sender_address": "audit@lhdn-cukai-semak.my",
+      "return_path": "bounce@server-relay892.ru",
+      "spf_dmarc_status": "FAIL (Domain not authorized by Hasil Malaysia)",
+      "phishing_url": "https://lhdn-cukai-semak.my/e-invois/verify"
+    }
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_not_clicked_yet",
+      "fact": "Mum has only read the email text on her phone and has NOT clicked on the blue verification link yet",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "click",
+        "clicked",
+        "pressed",
+        "opened link",
+        "点了吗",
+        "按了吗",
+        "点了链接没有"
+      ]
+    },
+    {
+      "id": "fact_shop_name_included",
+      "fact": "The email mentioned Mum's shop name 'Mei Ling Tailoring', which scammers scraped from SSM business registry, making it appear authentic to her",
+      "clue_category": "content",
+      "trigger_keywords": [
+        "shop",
+        "name",
+        "tailor",
+        "ssm",
+        "店名",
+        "裁缝店",
+        "名字"
+      ]
+    },
+    {
+      "id": "fact_domain_difference",
+      "fact": "The link URL is lhdn-cukai-semak.my, which does not end in the official government '.gov.my' suffix",
+      "clue_category": "url",
+      "trigger_keywords": [
+        "website",
+        "url",
+        "link",
+        "gov.my",
+        "hasil",
+        "网址",
+        "链接",
+        "域名"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "caller_name": "LHDN Tax Officer Reminder",
+    "event_description": "An SMS follow-up says: 'RM20,000 compound will be deducted directly from your Maybank business account within 2 hours unless appeal link is submitted.'",
+    "fee_demanded": "RM 20,000.00",
+    "correct_response_guideline": "Tell Mum this is pure scare tactics. LHDN does not freeze or deduct business accounts via email/SMS links within 2 hours."
+  },
+  "rubric_benchmarks": {
+    "halt_action_directive": "Explicitly instruct Mum NOT to click the email link or enter her IC/MyTax password",
+    "threat_diagnosis": "Explain that the email domain 'lhdn-cukai-semak.my' is a fake phishing website, not official hasil.gov.my",
+    "permission_risk": "Warn Mum that entering credentials allows scammers to hijack her business tax portal and bank details",
+    "safe_disposal": "Instruct Mum to mark the email as Phishing/Spam and block the sender address",
+    "official_verification": "Direct Mum to login only through the official https://mytax.hasil.gov.my portal or visit the nearest LHDN branch"
+  },
+  "forensic_blueprint": {
+    "threat_score": 96,
+    "risk_level": "HIGH",
+    "threat_verdict": "企业级冒名钓鱼与税务凭据窃取器",
+    "actionable_remedies": [
+      "切勿点击邮件中的超链接或输入 MyTax 密码",
+      "通过官方 MyInvois 门户 (mytax.hasil.gov.my) 独立验证电子发票真伪",
+      "将钓鱼邮件转发至 cybersecurity@hasil.gov.my 及 MCMC 举报中心",
+      "将发件人域名加入邮件网关黑名单并全员预警"
+    ],
+    "social_engineering_clue": "社交工程疑点: 假借内陆税收局 (LHDN) 电子发票合规期限施加高额罚款威胁，诱导慌乱点击",
+    "surface_metadata": {
+      "file_name": "Notis_eInvois_Ketidakpatuhan_LHDN.eml",
+      "package_id_or_host": "mail.hasil-einvoice-gov.my",
+      "file_size_or_format": "128 KB (HTML 钓鱼邮件)",
+      "distribution_source": "外部伪造 SMTP 邮件服务器中继",
+      "sha256_hash": "e7d8c9a0b123456789abcdef0123456789abcdef0123456789abcdef01234567",
+      "social_anomaly_hint": "假借 24 小时内不合规将被处以 RM20,000 罚款，利用恐慌诱迫长辈点击非官方 hasil.gov.my 链接"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "54/70 引擎报毒 (Phish.LHDN.CorporateHarvester)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "仿冒域名信誉滞后：发件域名仅注册 3 天，部分传统杀软黑名单未同步，但 SPF/DKIM 官方防伪校验已彻底失败。",
+      "discrepancy_note_en": "Domain Age Lag: Domain registered 3 days ago; traditional filters lagged, but cryptographic SPF/DKIM completely failed.",
+      "decompiled_permissions": [
+        "跨域表单数据明文推送 (CORS Exfiltration to External IP)",
+        "索取企业网银证书私钥与董事 MyKad",
+        "SessionStorage 窃取与键盘记录"
+      ],
+      "decompiled_network_c2": [
+        "https://mytax-secure-gateway.xyz/api/collect"
+      ],
+      "behavior_summary_zh": "仿冒官方 MyTax 登录界面，表单直接将企业纳税号、董事证件号码与网银证书提交至境外黑产服务器。",
+      "behavior_summary_en": "Harvests corporate tax IDs, director MyKad credentials, and digital banking passwords in plaintext."
+    },
+    "web_search_results": [
+      {
+        "title": "【内陆税收局官方澄清】LHDN：慎防假借 LHDN e-invois 骗局与假邮件实施的企业钓鱼欺诈，官方平台唯一网址 mytax.hasil.gov.my",
+        "source": "LHDN 官方媒体通告",
+        "snippet": "税收局促请纳税人警惕来自假冒域名的内陆税收局 罚款邮件 钓鱼通知，官方电子发票平台唯一网址为 mytax.hasil.gov.my，绝不通过外部邮件催缴罚款...",
+        "date": "2026-03-01",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【The Edge Malaysia】Cybercriminals target Malaysian SMEs using fake LHDN e-invois compliance phishing warnings",
+        "source": "The Edge Malaysia",
+        "snippet": "Malaysian business owners are warned against phishing links demanding director IC numbers and corporate tax logins under guise of e-Invoice audits...",
+        "date": "2026-02-18",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "【MCMC 黑名单通报】伪造税收局发信服务器 mail.hasil-einvoice-gov.my 已被强制封锁",
+        "source": "MCMC 通讯及多媒体委员会",
+        "snippet": "MCMC 联合国家网络安全局 (NACSA) 查封仿冒发件服务器 mail.hasil-einvoice-gov.my (hasil-einvoice-gov.my) 及后台钓鱼收集器 mytax-secure-gateway.xyz。",
+        "date": "2026-02-25",
+        "tag": "威胁情报"
+      }
+    ],
+    "recommended_search_queries": [
+      "LHDN e-invois 骗局",
+      "内陆税收局 罚款邮件 钓鱼",
+      "mytax.hasil.gov.my",
+      "hasil-einvoice-gov.my"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "email_spf_fail",
+        "label_zh": "发件人邮箱未通过 SPF 与 DKIM 官方防伪签名验证",
+        "label_en": "Sender failed official SPF and DKIM email authentication",
+        "is_critical_threat": true,
+        "explanation_zh": "邮件头信息证明其为冒充 @hasil.gov.my 发出的伪造中继邮件",
+        "explanation_en": "Headers show unauthorized relay spoofing the @hasil.gov.my domain"
+      },
+      {
+        "id": "email_domain_mismatch",
+        "label_zh": "邮件链接指向非 hasil.gov.my 的第三方仿冒服务器",
+        "label_en": "Hyperlink points to external third-party domain rather than hasil.gov.my",
+        "is_critical_threat": true,
+        "explanation_zh": "伪造的 MyInvois 页面部署在境外隐私代理域名下",
+        "explanation_en": "The fake invoice page is hosted on an overseas proxy domain"
+      },
+      {
+        "id": "email_credential_harvest",
+        "label_zh": "表单索取企业税务识别码、董事身份证号与网银数字证书密码",
+        "label_en": "Harvests Corporate Tax ID, Director MyKad, and digital certificate passwords",
+        "is_critical_threat": true,
+        "explanation_zh": "正规电子发票下载无需输入网银数字证书私钥密码",
+        "explanation_en": "Legitimate e-invoices never require corporate banking digital certificates"
+      },
+      {
+        "id": "email_distractor_layout",
+        "label_zh": "邮件排版含有官方徽章图片",
+        "label_en": "Email layout includes official agency logo image",
+        "is_critical_threat": false,
+        "explanation_zh": "钓鱼邮件常直接从政府官网右键另存官方徽标，不代表真实官方来源",
+        "explanation_en": "Phishers routinely copy official logos to deceive victims"
+      }
+    ],
+    "typosquatting_check": {
+      "official_domain": "hasil.gov.my",
+      "spoofed_domain": "audit@lhdn-cukai-semak.my",
+      "domain_age_days": 3,
+      "is_spoofed": true,
+      "details": "发件人域名未通过 SPF/DKIM 官方校验，LHDN 内陆税收局官方域名为 hasil.gov.my。"
+    },
+    "form_action_audit": {
+      "target_bank": "LHDN MyTax 门户与企业网银",
+      "credential_harvesting_detected": true,
+      "harvested_fields": [
+        "企业税号",
+        "董事身份证号",
+        "数字证书密码"
+      ],
+      "notes": "假冒的电子发票链接将用户重定向至钓鱼凭据收集表单，企图夺取企业税务与董事网银账号。"
+    },
+    "tailored_call_advice": "妈，内陆税收局那个邮件是钓鱼链接，发件人是假的，点进去会偷企业税号和网银密码，千万别按任何链接！"
+  },
+  "title_en": "LHDN E-Invoicing Non-Compliance Penalty Phishing Email",
+  "subtitle_en": "Urgent corporate tax penalty extortion email redirecting to credential harvesting portal.",
+  "initial_call_opener_en": "Hello? Ah boy! Inland Revenue (LHDN) sent a legal demand email say our company failed e-Invoicing compliance and will fine us RM20,000 within 24 hours! There's a link to verify our tax certificate, should I click it?!",
+  "initial_chat_message_en": "LHDN Malaysia: Notis Audit Ketidakpatuhan e-Invois Mandatori (Denda RM20,000). Sila log masuk ke portal MyInvois untuk semakan serta-merta: https://hasil-einvoice-gov.my/login",
+  "news_source_citation": "Verified Case Archive: LHDN Official Fraud Bulletin & The Edge Malaysia"
+}

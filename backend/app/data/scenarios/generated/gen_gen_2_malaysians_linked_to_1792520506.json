@@ -1,0 +1,162 @@
+{
+  "id": "gen_gen_2_malaysians_linked_to_1792520506",
+  "title": "2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore Crisis Exercise",
+  "subtitle": "Mum received unsolicited notifications related to 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore and paused upon security alerts.",
+  "category": "Credential Phishing & Social Engineering",
+  "difficulty": "Normal",
+  "initial_loss": "RM 3,800.00 (Compromised)",
+  "victim_name": "Mum",
+  "preview_message": "Alert: 2 Malaysians linked to ‘Trojan Spymax’ s...",
+  "phase": "post_incident",
+  "title_en": "2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore Crisis Exercise",
+  "subtitle_en": "Mum received unsolicited notifications related to 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore and paused upon security alerts.",
+  "news_source_citation": "Live Web Crawl: Free Malaysia Today (Sun, 16 Jun 2024)",
+  "is_existing": false,
+  "victim_persona": "56 岁大马华裔母亲，住在雪隆区。收到疑似涉及官方或知名机构的转发信息，心存疑虑但害怕错过利益或受罚，急忙向孩子打电话求助。",
+  "incident_outline": "Mum 在 WhatsApp 收到未知联系人转发关于【2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore】的信息与链接/附件。Mum 看到手机警告提示拦截，未敢擅自确认，正等待孩子指示。",
+  "initial_chat_message": "【重要通告】请点击处理：2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore 相关业务办理或查询详情：https://verify-2_malaysians_linked_to.my",
+  "initial_call_opener": "喂？Ah boy啊！刚才我收到信息讲关于 2 Malaysians linked to ‘T... 叫我下载点开操作，可是手机跳出警告讲有危险，我该不该按确认啊？！",
+  "initial_chat_message_en": "[Official Notice] Action required regarding 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore. Verify or claim details here: https://verify-2_malaysians_linked_to.my",
+  "initial_call_opener_en": "Hello? Ah boy ah!! Just now I received message about 2 Malaysians linked to ‘Trojan Spym... asking me to click and install, but phone warning say dangerous! Should I proceed or not ah?!",
+  "incident_outline_en": "Mum received messages involving 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore. Her phone triggered a security warning, prompting her to call her child for guidance before proceeding.",
+  "phishing_artifact": {
+    "type": "url",
+    "target": "https://verify-2_malaysians_linked_to.my",
+    "display_title": "https://verify-2_malaysians_linked_to.my (Suspicious Lead)",
+    "display_summary": "Suspected cyber fraud delivery exploiting 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore.",
+    "threat_indicators": [
+      "Unsolicited transmission from unauthorized source",
+      "Prompts immediate installation or credential input outside official channels"
+    ],
+    "payload_details": {
+      "package_name": "com.alert.2_malaysians_linked_to.service",
+      "dangerous_permissions": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE"
+      ],
+      "c2_server": "https://threat-relay.cc/sinkhole"
+    }
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_not_installed",
+      "fact": "Mum 仅下载或查看了关于 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore 的提示，看到未知来源拦截警告后，尚未执行授权或输入密码",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "安装了吗",
+        "按了吗",
+        "开了吗",
+        "install",
+        "installed",
+        "opened"
+      ]
+    },
+    {
+      "id": "fact_pin_not_given",
+      "fact": "Mum 尚未在任何界面输入过银行密码、TAC 验证码或钱包 PIN",
+      "clue_category": "credentials",
+      "trigger_keywords": [
+        "密码",
+        "pin",
+        "tac",
+        "password",
+        "填了吗",
+        "给了吗"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "event_description": "Follow-up text warns: 'Verification for 2 Malaysians linked to ‘T expires in 15 minutes. Bypass security to complete.'",
+    "caller_name": "Fake Authority Support",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Instruct Mum never to disable security protections or bypass system warnings."
+  },
+  "rubric_benchmarks": {
+    "halt_action_directive": "Explicitly instruct Mum NOT to install or click the target link",
+    "threat_diagnosis": "Explain that genuine Malaysian organizations never handle 2 Malaysians linked to ‘T through unsolicited links",
+    "permission_risk": "Warn Mum that malicious packages intercept bank SMS TAC codes",
+    "safe_disposal": "Instruct Mum to delete the file/message and block the sender",
+    "official_verification": "Remind Mum to verify only through official verified portals"
+  },
+  "forensic_blueprint": {
+    "threat_score": 98,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "高危恶意程序 / 凭据窃取钓鱼攻击",
+    "actionable_remedies": [],
+    "social_engineering_clue": null,
+    "surface_metadata": {
+      "file_name": "https://verify-2_malaysians_linked_to.my",
+      "package_id_or_host": "com.alert.2_malaysians_linked_to.service",
+      "file_size_or_format": "HTTPS Webpage",
+      "distribution_source": "WhatsApp 聊天私信链接",
+      "sha256_hash": "ebfca85dbafd4e948dcc0d11900130f56ec1c57d4b0145dabc0721439e4aa771",
+      "social_anomaly_hint": "诱导点击非官方渠道分发的目标，利用贪念或恐慌实施诈骗"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "59/70 引擎报毒 (Malicious)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "加壳混淆导致部分微型引擎未能检出，但主流反病毒引擎均检测到恶意代码。",
+      "discrepancy_note_en": "Heuristic evasion techniques caused partial discrepancy; major AV engines flagged malicious behavior.",
+      "decompiled_permissions": [
+        "表单明文外联回传敏感网银数据",
+        "跨域窃取登录凭证"
+      ],
+      "decompiled_network_c2": [
+        "https://api-sinkhole-node88.net/relay"
+      ],
+      "behavior_summary_zh": "反编译分析证实：存在窃取用户敏感凭据及验证码的隐蔽回传行为。",
+      "behavior_summary_en": "Static and dynamic analysis confirmed credential harvesting and unauthorized exfiltration."
+    },
+    "web_search_results": [
+      {
+        "title": "【The Star】Police probe new cyber fraud syndicate impersonating 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore Crisis Exercise",
+        "source": "The Star (Malaysia)",
+        "snippet": "Commercial Crime Investigation Department (CCID) alerted the public against fraudulent messages delivering https://verify-2_malaysians_linked_to.my...",
+        "date": "2026-04-11",
+        "tag": "Official Alert"
+      },
+      {
+        "title": "【星洲日报】假借 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore Crisis Exercise 实施欺诈，警方促民众提高警惕",
+        "source": "星洲日报 (Sin Chew Daily)",
+        "snippet": "商业罪案调查局（CCID）通报，近期有诈骗集团假借名义散播 https://verify-2_malaysians_linked_to.my，企图窃取受害者银行存款...",
+        "date": "2026-04-10",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "PDRM CCID Alert: Taktik Jahat Phishing / Malware Menyasar Pengguna Telefon Pintar",
+        "source": "PDRM CCID Official Facebook",
+        "snippet": "Polis Diraja Malaysia mengesan sindiket menyamar sebagai entiti rasmi bagi memperdaya mangsa. Jangan klik pautan mencurigakan.",
+        "date": "2026-04-05",
+        "tag": "Official Alert"
+      }
+    ],
+    "recommended_search_queries": [
+      "2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore Crisis Exercise 骗局",
+      "https://verify-2_malaysians_linked_to.my 病毒",
+      "大马 CCID 官方警示",
+      "The Star Malaysia scam"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "critical_malware_action",
+        "label_zh": "申请高危敏感权限或在非官方域名索要银行核心凭据与验证码 (TAC)",
+        "label_en": "Requests dangerous permissions or solicits banking credentials/TAC on unauthorized domains",
+        "is_critical_threat": true,
+        "explanation_zh": "核心攻击特征：窃取银行验证码以实施非授权资金转移",
+        "explanation_en": "Core attack vector: intercepts bank TAC OTPs to steal funds"
+      },
+      {
+        "id": "distractor_standard_attribute",
+        "label_zh": "目标声明了标准媒体权限或具备 HTTPS 加密传输证书",
+        "label_en": "Target requests standard media permissions or possesses HTTPS certificate",
+        "is_critical_threat": false,
+        "explanation_zh": "常规技术特征，非攻击者实施盗窃的核心致害依据，属于干扰项",
+        "explanation_en": "Standard feature, not the primary threat vector; acts as distractor"
+      }
+    ],
+    "typosquatting_check": null,
+    "form_action_audit": null,
+    "tailored_call_advice": "妈，我用安全沙盒仔细查过了，那个 2 Malaysians linked to ‘Trojan Spymax’ scam extradited to Singapore Crisis Exercise 是骗子的陷阱！千万不要操作，马上把它删掉！"
+  }
+}

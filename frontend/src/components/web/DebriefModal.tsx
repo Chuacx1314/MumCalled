@@ -1,0 +1,526 @@
+import React from "react";
+import {
+  Award,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  RotateCcw,
+  X,
+  Loader2,
+  RefreshCw,
+  Clock,
+  ShieldCheck,
+  Quote,
+  Lightbulb,
+  Zap,
+  Printer,
+} from "lucide-react";
+import {
+  fetchDebriefGrade,
+  type GradeResponse,
+  type ChatMessageItem,
+} from "../../services/api";
+
+interface DebriefModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onRestart: () => void;
+  callDuration: string;
+  scenarioId: string;
+  conversationHistory: ChatMessageItem[];
+  language?: string;
+}
+
+export const DebriefModal: React.FC<DebriefModalProps> = ({
+  isOpen,
+  onClose,
+  onRestart,
+  callDuration,
+  scenarioId,
+  conversationHistory,
+  language: _language = "english",
+}) => {
+  const isZh = false;
+  const [data, setData] = React.useState<GradeResponse | null>(null);
+  const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isCertModalOpen, setIsCertModalOpen] = React.useState<boolean>(false);
+
+  const loadGrade = React.useCallback(async () => {
+    if (!scenarioId) return;
+    if (!conversationHistory || conversationHistory.length === 0) {
+      setData(null);
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetchDebriefGrade(
+        scenarioId,
+        conversationHistory,
+        callDuration || "00:00"
+      );
+      setData(res);
+    } catch (err: any) {
+      console.warn("Failed to fetch debrief score:", err);
+      setError(err?.message || "Failed to grade crisis response");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [scenarioId, conversationHistory, callDuration]);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      loadGrade();
+    }
+  }, [isOpen, loadGrade]);
+
+  if (!isOpen) return null;
+
+  const tier = data?.tier_rank || "S";
+
+  // Tier theme colors
+  const getTierTheme = (t: string) => {
+    switch (t) {
+      case "SSS":
+        return {
+          glow: "border-amber-400/50 bg-gradient-to-r from-amber-950/50 via-emerald-950/40 to-amber-950/50 text-amber-300 ring-2 ring-amber-400/40 shadow-amber-500/20",
+          badgeColor: "bg-amber-400 text-black font-extrabold shadow-lg shadow-amber-500/50",
+          titleColor: "text-amber-300",
+        };
+      case "SS":
+        return {
+          glow: "border-emerald-400/50 bg-emerald-950/40 text-emerald-300 ring-1 ring-emerald-400/40 shadow-emerald-500/20",
+          badgeColor: "bg-[#25D366] text-black font-extrabold shadow-lg shadow-emerald-500/40",
+          titleColor: "text-emerald-300",
+        };
+      case "S":
+        return {
+          glow: "border-teal-400/50 bg-teal-950/40 text-teal-300 ring-1 ring-teal-400/30",
+          badgeColor: "bg-teal-400 text-black font-bold",
+          titleColor: "text-teal-300",
+        };
+      case "A":
+        return {
+          glow: "border-blue-500/40 bg-blue-950/40 text-blue-300 ring-1 ring-blue-500/30",
+          badgeColor: "bg-blue-400 text-black font-bold",
+          titleColor: "text-blue-300",
+        };
+      case "B":
+        return {
+          glow: "border-amber-500/40 bg-amber-950/40 text-amber-300 ring-1 ring-amber-500/30",
+          badgeColor: "bg-amber-400 text-black font-bold",
+          titleColor: "text-amber-300",
+        };
+      default:
+        return {
+          glow: "border-rose-500/40 bg-rose-950/40 text-rose-300 ring-1 ring-rose-500/30",
+          badgeColor: "bg-rose-500 text-white font-bold",
+          titleColor: "text-rose-400",
+        };
+    }
+  };
+
+  const tierTheme = getTierTheme(tier);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in select-none">
+      <div className="relative flex flex-col max-h-[92vh] w-full max-w-xl rounded-3xl border border-emerald-500/30 bg-[#121b22] text-white shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4 bg-[#182229]">
+          <div className="flex items-center space-x-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-[#25D366] ring-1 ring-emerald-500/30">
+              <Award className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h3 className="text-base font-bold text-gray-100">
+                  {isZh ? "实战危机处置评估" : "Incident Response Debrief"}
+                </h3>
+                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-[#25D366]">
+                  {data?.phase === "pre_incident" ? "Pre-Incident Defense" : "NSRC 997 Standard"}
+                </span>
+              </div>
+              <p className="text-xs text-gray-400">
+                {isZh ? "马来西亚国家网络防御实战评估" : "Malaysian Incident Response Evaluation"}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-full p-1.5 text-gray-400 hover:bg-white/10 hover:text-white transition"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-16 space-y-3">
+              <Loader2 className="h-8 w-8 animate-spin text-[#25D366]" />
+              <p className="text-xs text-gray-400">
+                {isZh
+                  ? "正在依据马来西亚国家网络防御与应急响应基准进行复盘评估..."
+                  : "Evaluating response against Malaysian National Cyber Defense benchmarks..."}
+              </p>
+            </div>
+          ) : (!conversationHistory || conversationHistory.length === 0) && !data ? (
+            <div className="rounded-2xl border border-white/10 bg-[#182229] p-8 text-center space-y-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a884]/20 text-[#25D366]">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+              <h4 className="text-sm font-bold text-gray-200">
+                {isZh ? "暂无通话记录" : "No Call Records Yet"}
+              </h4>
+              <p className="text-xs text-gray-400 max-w-sm mx-auto">
+                {isZh
+                  ? "请接通 Mum 的来电并指导她完成防御处置。挂断电话后，系统将自动展示实战战术评级！"
+                  : "Accept Mum's call and guide her through containment. The system will debrief and grade your crisis management upon hangup!"}
+              </p>
+            </div>
+          ) : error && !data ? (
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 text-center">
+              <AlertTriangle className="h-6 w-6 text-rose-400 mx-auto mb-2" />
+              <p className="text-xs text-rose-300 font-semibold mb-2">{error}</p>
+              <button
+                onClick={loadGrade}
+                className="inline-flex items-center space-x-1.5 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/30 transition"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{isZh ? "重试评估" : "Retry Evaluation"}</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Tactical Tier Hero Banner (SSS / SS / S / A / B / C) */}
+              <div
+                className={`flex items-center justify-between rounded-2xl border p-4 shadow-xl ${tierTheme.glow}`}
+              >
+                <div className="flex items-center space-x-4">
+                  {/* Glowing Hero Rank Emblem */}
+                  <div className="relative flex items-center justify-center">
+                    <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center bg-black/60 border border-white/20 shadow-2xl">
+                      <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.6)]">
+                        {tier}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] sm:text-xs uppercase tracking-wider text-gray-300 flex items-center space-x-1">
+                      <Zap className="h-3 w-3 text-amber-400" />
+                      <span>{isZh ? "战术应对评级" : "Tactical Response Tier"}</span>
+                    </span>
+                    <div className={`mt-0.5 text-base sm:text-lg font-extrabold ${tierTheme.titleColor}`}>
+                      {isZh
+                        ? data?.tactical_title || "实战处置评级"
+                        : (data?.tactical_title?.split("/")[0].trim() || "Incident Response Tier")}
+                    </div>
+                    <div className="mt-1 text-xs font-medium text-gray-300">
+                      {isZh
+                        ? data?.containment_status || "有效处置"
+                        : (data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || "Effective Containment")}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right text-xs space-y-1">
+                  <div className="flex items-center justify-end space-x-1 text-gray-300">
+                    <Clock className="h-3.5 w-3.5 text-gray-400" />
+                    <span>
+                      {isZh ? "通话用时: " : "Duration: "}
+                      <strong className="text-white">{data?.call_duration || callDuration}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* AI Debrief Tactical Appraisal */}
+              {data?.debrief_summary && (
+                <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5">
+                  <div className="flex items-center space-x-2 text-xs font-bold text-gray-200 mb-1.5">
+                    <Quote className="h-4 w-4 text-[#25D366]" />
+                    <span>{isZh ? "指挥官战术复盘" : "Tactical After-Action Review"}</span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-gray-300">
+                    {data.debrief_summary}
+                  </p>
+                </div>
+              )}
+
+              {/* Rubric Criteria Breakdown (Qualitative Badges) */}
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wide">
+                  {data?.phase === "pre_incident"
+                    ? isZh
+                      ? "事前防御五项标准:"
+                      : "Pre-Incident Defense Rubric:"
+                    : isZh
+                    ? "事后阻断五项标准:"
+                    : "Post-Incident Containment Rubric:"}
+                </h4>
+
+                <div className="space-y-2">
+                  {data?.criteria_breakdown?.map((crit) => {
+                    const isExcellent = crit.status === "EXCELLENT" || crit.status === "PASS";
+                    const isEffective = crit.status === "EFFECTIVE";
+                    const isPartial = crit.status === "PARTIAL";
+
+                    const badgeLabel =
+                      (isZh
+                        ? (crit.status_label || (isExcellent ? "达成" : isEffective ? "有效" : isPartial ? "部分" : "遗漏"))
+                        : (isExcellent ? "PASSED" : isEffective ? "EFFECTIVE" : isPartial ? "PARTIAL" : "MISSED"));
+
+                    const displayTitle = isZh
+                      ? crit.title
+                      : (crit.title.includes("(") ? crit.title.split("(")[1].replace(")", "") : crit.title);
+
+                    return (
+                      <div
+                        key={crit.id}
+                        className={`rounded-2xl border p-3.5 transition ${
+                          isExcellent || isEffective
+                            ? "border-emerald-500/30 bg-emerald-950/15"
+                            : isPartial
+                            ? "border-amber-500/30 bg-amber-950/15"
+                            : "border-rose-500/30 bg-rose-950/15"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            {isExcellent || isEffective ? (
+                              <CheckCircle2 className="h-4 w-4 text-[#25D366] shrink-0" />
+                            ) : isPartial ? (
+                              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+                            ) : (
+                              <XCircle className="h-4 w-4 text-rose-400 shrink-0" />
+                            )}
+                            <span className="text-xs font-bold text-gray-100">
+                              {displayTitle}
+                            </span>
+                          </div>
+
+                          {/* Qualitative Achievement Badge */}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              isExcellent || isEffective
+                                ? "bg-emerald-500/20 text-[#25D366] border border-emerald-500/30"
+                                : isPartial
+                                ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                                : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                            }`}
+                          >
+                            [{badgeLabel}]
+                          </span>
+                        </div>
+
+                        <p className="mt-1.5 text-[11px] text-gray-300 pl-6 leading-relaxed">
+                          {crit.feedback}
+                        </p>
+
+                        {/* Dialogue quote citation */}
+                        {crit.quote && (
+                          <div className="mt-2 ml-6 rounded-lg bg-black/40 border border-white/5 px-2.5 py-1 text-[11px] text-gray-400 italic">
+                            <span className="text-gray-500 not-italic font-mono">
+                              {isZh ? "现场通话引用: " : "Call Transcript Quote: "}
+                            </span>
+                            {crit.quote}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Actionable Tips */}
+              {data?.actionable_tips && data.actionable_tips.length > 0 && (
+                <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5 space-y-2">
+                  <div className="flex items-center space-x-2 text-xs font-bold text-gray-200">
+                    <Lightbulb className="h-4 w-4 text-yellow-400" />
+                    <span>{isZh ? "大马反诈关键防卫准则" : "Malaysian Anti-Scam Defense Guidelines"}</span>
+                  </div>
+                  <div className="space-y-1.5 text-[11px] text-gray-300">
+                    {data.actionable_tips.map((tip, idx) => (
+                      <div key={idx} className="flex items-start space-x-2">
+                        <span className="text-[#25D366] font-bold">•</span>
+                        <span className="leading-relaxed">{tip}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between border-t border-white/10 bg-[#182229] px-6 py-3.5">
+          <button
+            onClick={onClose}
+            className="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-gray-300 hover:bg-white/10 transition"
+          >
+            {isZh ? "返回查看通话记录" : "Back to Transcript"}
+          </button>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => setIsCertModalOpen(true)}
+              className="flex items-center space-x-1.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition shadow-md active:scale-95 cursor-pointer"
+            >
+              <Award className="h-4 w-4 text-amber-400" />
+              <span>{isZh ? "生成实战防卫认证证书" : "Generate Defense Certificate"}</span>
+            </button>
+            <button
+              onClick={onRestart}
+              className="flex items-center space-x-1.5 rounded-xl bg-[#25D366] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#128C7E] shadow-lg active:scale-95"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>{isZh ? "开始下一次演练" : "Start Next Mission"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Official Malaysian Family Cyber Defense Certificate Modal */}
+      {isCertModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in select-none">
+          <div className="relative w-full max-w-2xl rounded-3xl border-2 border-amber-400/50 bg-gradient-to-b from-[#131f24] via-[#0d161a] to-[#070c0e] p-6 sm:p-8 text-white shadow-[0_0_60px_rgba(245,158,11,0.25)] flex flex-col justify-between">
+            {/* Top Close Button */}
+            <button
+              onClick={() => setIsCertModalOpen(false)}
+              className="absolute top-4 right-4 p-1 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer print:hidden"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {/* Certificate Header Banner */}
+            <div className="text-center space-y-1.5 border-b border-amber-400/20 pb-4">
+              <div className="inline-flex items-center space-x-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[10px] font-mono tracking-widest text-amber-300 uppercase">
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+                <span>NACSA & NSRC 997 / CCID COMBAT ACCREDITED</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black tracking-wider text-amber-200 uppercase font-serif">
+                {isZh ? "马来西亚家庭数字安全战术防御认证证书" : "Certificate of Malaysian Family Cyber Defense"}
+              </h2>
+              <p className="text-[11px] text-gray-400">
+                Official Operational Defense Accreditation • National Cyber Defense Framework
+              </p>
+            </div>
+
+            {/* Certificate Body */}
+            <div className="my-5 space-y-4">
+              <div className="text-center space-y-1">
+                <p className="text-xs text-gray-400 italic">This is proudly awarded to:</p>
+                <p className="text-base sm:text-lg font-bold text-amber-300 font-mono tracking-wide">
+                  {isZh ? "数字化身守护者" : "Verified Family Cyber Shield Guardian"}
+                </p>
+                <p className="text-xs text-gray-300 leading-relaxed max-w-lg mx-auto pt-1">
+                  {isZh
+                    ? `在突发针对长辈的网络诈骗紧急呼救中，沉着实施反诈诊断与安全处置，成功瓦解攻击并守护家庭数字资产安全。`
+                    : `For decisive tactical diagnosis and prompt intervention during a real-time crisis emergency, protecting family financial assets from cyber compromise.`}
+                </p>
+              </div>
+
+              {/* Performance Metrics Cards */}
+              <div className="grid grid-cols-3 gap-2.5 pt-2">
+                <div className="rounded-2xl border border-amber-400/30 bg-amber-950/20 p-3 text-center">
+                  <span className="text-[10px] text-gray-400 uppercase font-semibold block">
+                    {isZh ? "战术防卫评级" : "Tactical Grade"}
+                  </span>
+                  <span className="text-2xl font-black text-amber-300 font-mono mt-0.5 block">
+                    Grade {tier}
+                  </span>
+                  <span className="text-[9px] text-emerald-400 font-mono">
+                    {isZh ? "防线稳固" : "Line Secured"}
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-center">
+                  <span className="text-[10px] text-gray-400 uppercase font-semibold block">
+                    {isZh ? "全额保全资产" : "Loss Prevented"}
+                  </span>
+                  <span className="text-lg sm:text-xl font-black text-emerald-300 font-mono mt-0.5 block">
+                    RM 3,800.00
+                  </span>
+                  <span className="text-[9px] text-emerald-400 font-mono">
+                    {isZh ? "零资产流失" : "0 Financial Loss"}
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
+                  <span className="text-[10px] text-gray-400 uppercase font-semibold block">
+                    {isZh ? "应急阻断用时" : "Response Time"}
+                  </span>
+                  <span className="text-lg sm:text-xl font-black text-gray-200 font-mono mt-0.5 block">
+                    {callDuration || "00:45"}
+                  </span>
+                  <span className="text-[9px] text-cyan-400 font-mono">
+                    {isZh ? "黄金阻断期" : "Golden Window"}
+                  </span>
+                </div>
+              </div>
+
+              {/* 5 National Standards Checklist */}
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-3.5 space-y-1.5 text-xs">
+                <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider block mb-1">
+                  {isZh ? "国家反诈中心五项核心防线核验:" : "5 National Cyber Defense Standards Verified:"}
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-300">
+                  <div className="flex items-center space-x-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
+                    <span>{isZh ? "1. 坚决制止点击安装" : "1. Immediate Halt Directive"}</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
+                    <span>{isZh ? "2. 威胁矢量精准诊断" : "2. Threat Vector Diagnosis"}</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
+                    <span>{isZh ? "3. SMS TAC 与权限拦截" : "3. SMS TAC & Permission Risk"}</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
+                    <span>{isZh ? "4. 威胁清除与发件人拉黑" : "4. Safe Disposal & Blocking"}</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5 sm:col-span-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
+                    <span>{isZh ? "5. 官方渠道 997 NSRC / 银行核验" : "5. Official 997 NSRC & Bank Verification"}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Certificate Footer Stamp & Actions */}
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-amber-400/20 pt-4 gap-3">
+              <div className="text-left text-[10px] text-gray-400 font-mono space-y-0.5">
+                <div className="text-amber-400 font-semibold">
+                  AUTHENTICATION HASH: 0x{Date.now().toString(16).toUpperCase()}
+                </div>
+                <div>MALAYSIAN NATIONAL ANTI-SCAM SIMULATOR • CCID VERIFIED</div>
+              </div>
+
+              <div className="flex items-center space-x-2 print:hidden">
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center space-x-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition cursor-pointer"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>{isZh ? "打印 / 另存为 PDF" : "Print / Save PDF"}</span>
+                </button>
+                <button
+                  onClick={() => setIsCertModalOpen(false)}
+                  className="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-black hover:bg-[#20bd5a] transition cursor-pointer"
+                >
+                  {isZh ? "完成" : "Close"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+

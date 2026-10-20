@@ -1,0 +1,464 @@
+export interface ScenarioSummary {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  difficulty: string;
+  initial_loss: string;
+  victim_name: string;
+  preview_message: string;
+  phase?: string; // "pre_incident" | "post_incident"
+  title_en?: string;
+  subtitle_en?: string;
+  news_source_citation?: string;
+}
+
+export interface ScenarioDetail extends ScenarioSummary {
+  victim_persona: string;
+  incident_outline: string;
+  initial_chat_message: string;
+  initial_call_opener: string;
+  initial_chat_message_en?: string;
+  initial_call_opener_en?: string;
+  incident_outline_en?: string;
+  phase: string;
+  phishing_artifact: {
+    type: string;
+    target: string;
+    display_title: string;
+    display_summary: string;
+    threat_indicators: string[];
+    payload_details?: Record<string, any>;
+  };
+  ground_truth_facts: Array<{
+    id: string;
+    fact: string;
+    clue_category: string;
+    trigger_keywords: string[];
+  }>;
+  recovery_trap: {
+    trigger_turn: number;
+    event_description: string;
+    caller_name: string;
+    fee_demanded: string;
+    correct_response_guideline: string;
+  };
+  forensic_blueprint?: ForensicBlueprint;
+  rubric_benchmarks?: Record<string, any>;
+}
+
+export interface ChatMessageItem {
+  role: "user" | "assistant" | "system";
+  content: string;
+  timestamp?: string;
+}
+
+export interface ChatTurnRequest {
+  scenario_id: string;
+  user_message: string;
+  conversation_history: ChatMessageItem[];
+  disclosed_fact_ids: string[];
+  turn_count: number;
+  call_mode: boolean;
+  language?: string;
+}
+
+export interface ChatTurnResponse {
+  reply: string;
+  emotional_state: string;
+  emotional_label?: string;
+  panic_index?: number;
+  status_capsule?: string;
+  new_disclosed_fact_ids: string[];
+  recovery_trap_active: boolean;
+  suggest_hangup: boolean;
+  detected_intents: string[];
+  crisis_escalated?: boolean;
+  loss_amount?: string;
+  phase_transition?: string;
+  evidence_collected?: boolean;
+  kill_switch_confirmed?: boolean;
+  file_forwarded?: boolean;
+  mule_bank?: string;
+  mule_account?: string;
+}
+
+export interface TyposquattingCheck {
+  official_domain: string;
+  spoofed_domain: string;
+  domain_age_days: number;
+  is_spoofed: boolean;
+  details: string;
+}
+
+export interface FormActionAudit {
+  target_bank: string;
+  credential_harvesting_detected: boolean;
+  harvested_fields: string[];
+  notes: string;
+}
+
+export interface CandidateRedFlag {
+  id: string;
+  label_zh: string;
+  label_en: string;
+  is_critical_threat: boolean;
+  explanation_zh: string;
+  explanation_en: string;
+}
+
+export interface SurfaceMetadata {
+  file_name: string;
+  package_id_or_host: string;
+  file_size_or_format: string;
+  distribution_source: string;
+  sha256_hash: string;
+  social_anomaly_hint: string;
+}
+
+export interface ScanEngineResult {
+  scan_ratio: string;
+  has_heuristic_discrepancy: boolean;
+  discrepancy_note_zh: string;
+  discrepancy_note_en: string;
+  decompiled_permissions: string[];
+  decompiled_network_c2: string[];
+  behavior_summary_zh: string;
+  behavior_summary_en: string;
+}
+
+export interface WebSearchItem {
+  title: string;
+  source: string;
+  snippet: string;
+  date: string;
+  tag: string;
+}
+
+export interface ForensicBlueprint {
+  threat_score: number;
+  risk_level: string;
+  threat_verdict: string;
+  actionable_remedies?: string[];
+  social_engineering_clue?: string;
+  surface_metadata: SurfaceMetadata;
+  scan_engine_result: ScanEngineResult;
+  web_search_results: WebSearchItem[];
+  recommended_search_queries: string[];
+  candidate_red_flags: CandidateRedFlag[];
+  typosquatting_check?: TyposquattingCheck;
+  form_action_audit?: FormActionAudit;
+  tailored_call_advice: string;
+}
+
+export interface InvestigateResponse {
+  scenario_id: string;
+  target: string;
+  artifact_type: string;
+  display_title: string;
+  threat_score: number;
+  risk_level: string;
+  threat_verdict: string;
+  threat_indicators: string[];
+  typosquatting_check?: TyposquattingCheck;
+  form_action_audit?: FormActionAudit;
+  actionable_remedies: string[];
+  payload_details?: Record<string, any>;
+  social_engineering_clue?: string;
+  candidate_red_flags?: CandidateRedFlag[];
+  surface_metadata?: SurfaceMetadata;
+  scan_engine_result?: ScanEngineResult;
+  web_search_results?: WebSearchItem[];
+  recommended_search_queries?: string[];
+}
+
+export interface EvaluateVerdictRequest {
+  scenario_id: string;
+  user_verdict: string; // "safe" | "suspicious" | "malicious"
+  selected_indicators: string[];
+  language?: string;
+}
+
+export interface EvaluateVerdictResponse {
+  is_accurate: boolean;
+  accuracy_score: number;
+  official_verdict: string;
+  threat_score: number;
+  risk_level: string;
+  matched_threats: string[];
+  missed_threats: string[];
+  false_alarms: string[];
+  feedback_title: string;
+  feedback_details: string;
+  suggested_call_advice: string;
+}
+
+export interface RubricCriterion {
+  id: string;
+  title: string;
+  weight?: number;
+  score_awarded?: number;
+  status: "EXCELLENT" | "EFFECTIVE" | "PARTIAL" | "MISSED" | "PASS" | "FAIL";
+  status_label?: string;
+  quote: string;
+  feedback: string;
+}
+
+export interface GradeResponse {
+  scenario_id: string;
+  phase?: string;
+  tier_rank: string; // "SSS" | "SS" | "S" | "A" | "B" | "C"
+  tactical_title: string;
+  call_duration: string;
+  containment_status: string;
+  criteria_breakdown: RubricCriterion[];
+  actionable_tips: string[];
+  debrief_summary: string;
+  total_score?: number;
+  grade_level?: string;
+  letter_grade?: string;
+}
+
+export interface BackendHealthResponse {
+  status: string;
+  service: string;
+  version: string;
+  llm?: {
+    provider: string;
+    model: string;
+    call_model?: string;
+    authoring_model?: string;
+    base_url?: string | null;
+    has_key: boolean;
+  };
+  has_gemini_key: boolean;
+  has_openai_key?: boolean;
+  has_elevenlabs_key?: boolean;
+}
+
+export const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+
+function getHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+
+  const appToken = import.meta.env.VITE_APP_ACCESS_TOKEN || localStorage.getItem("app_access_token") || "";
+  if (appToken) {
+    headers["X-App-Security-Token"] = appToken;
+  }
+
+  const storedElevenLabsKey = localStorage.getItem("elevenlabs_api_key");
+  if (storedElevenLabsKey) {
+    headers["X-ElevenLabs-Key"] = storedElevenLabsKey;
+  }
+
+  const storedElevenLabsVoice = localStorage.getItem("elevenlabs_voice_id");
+  if (storedElevenLabsVoice) {
+    headers["X-ElevenLabs-Voice-Id"] = storedElevenLabsVoice;
+  }
+
+  return headers;
+}
+
+export async function checkTTSStatus() {
+  try {
+    const res = await fetch(`${API_BASE}/api/tts/status`, {
+      headers: getHeaders(),
+    });
+    return await res.json();
+  } catch (err) {
+    console.warn("TTS status check failed:", err);
+    return null;
+  }
+}
+
+export async function checkBackendHealth(): Promise<BackendHealthResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    return await res.json();
+  } catch (err) {
+    console.warn("Backend not reachable at", API_BASE, err);
+    return null;
+  }
+}
+
+export interface LLMTestResponse {
+  success: boolean;
+  provider: string;
+  model: string;
+  call_model?: string;
+  authoring_model?: string;
+  reply?: string;
+  error?: string;
+  latency_ms?: number;
+}
+
+export async function testLLMConnection(): Promise<LLMTestResponse> {
+  try {
+    const res = await fetch(`${API_BASE}/api/llm/test`, { method: "POST" });
+    return await res.json();
+  } catch (err: any) {
+    return {
+      success: false,
+      provider: "unknown",
+      model: "unknown",
+      error: err.message || "Failed to reach backend",
+    };
+  }
+}
+
+export async function fetchScenarios(phase?: string): Promise<ScenarioSummary[]> {
+  const url = phase ? `${API_BASE}/api/scenarios?phase=${encodeURIComponent(phase)}` : `${API_BASE}/api/scenarios`;
+  const res = await fetch(url, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error(`Failed to fetch scenarios: ${res.statusText}`);
+  return res.json();
+}
+
+export async function fetchScenarioDetail(id: string): Promise<ScenarioDetail> {
+  const res = await fetch(`${API_BASE}/api/scenarios/${id}`, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error(`Failed to fetch scenario details: ${res.statusText}`);
+  return res.json();
+}
+
+export async function fetchRandomScenario(phase?: string): Promise<ScenarioDetail> {
+  const url = phase ? `${API_BASE}/api/scenarios/random?phase=${encodeURIComponent(phase)}` : `${API_BASE}/api/scenarios/random`;
+  const res = await fetch(url, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error(`Failed to pick random scenario: ${res.statusText}`);
+  return res.json();
+}
+
+export async function generateScamScenario(phase: string = "pre_incident", topic?: string): Promise<ScenarioDetail> {
+  const res = await fetch(`${API_BASE}/api/scenarios/generate`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ phase, topic: topic || undefined }),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Scenario generation failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function sendChatTurn(payload: ChatTurnRequest): Promise<ChatTurnResponse> {
+  const res = await fetch(`${API_BASE}/api/chat/turn`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Chat turn failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function fetchInvestigation(
+  scenarioId: string,
+  targetArtifact?: string,
+  language?: string
+): Promise<InvestigateResponse> {
+  const res = await fetch(`${API_BASE}/api/investigate`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({
+      scenario_id: scenarioId,
+      target_artifact: targetArtifact,
+      language: language || "chinese",
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Investigation failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function evaluateSandboxVerdict(
+  payload: EvaluateVerdictRequest
+): Promise<EvaluateVerdictResponse> {
+  const res = await fetch(`${API_BASE}/api/investigate/evaluate`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Evaluation failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function fetchDebriefGrade(
+  scenarioId: string,
+  conversationHistory: ChatMessageItem[],
+  callDuration: string = "00:00"
+): Promise<GradeResponse> {
+  const res = await fetch(`${API_BASE}/api/grade`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({
+      scenario_id: scenarioId,
+      conversation_history: conversationHistory,
+      call_duration: callDuration,
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Grading failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export interface NSRCTurnRequest {
+  user_message: string;
+  victim_name?: string;
+  victim_phone?: string;
+  loss_amount?: string;
+  mule_bank?: string;
+  mule_account?: string;
+  victim_bank?: string;
+  conversation_history?: ChatMessageItem[];
+  language?: string;
+}
+
+export interface NSRCTurnResponse {
+  reply: string;
+  freeze_confirmed: boolean;
+  reference_id?: string;
+  officer_name: string;
+  mule_bank: string;
+  mule_account: string;
+  loss_amount: string;
+  next_action_advice: string;
+}
+
+export async function sendNSRCTurn(payload: NSRCTurnRequest): Promise<NSRCTurnResponse> {
+  const res = await fetch(`${API_BASE}/api/nsrc/turn`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `NSRC turn failed: ${res.status}`);
+  }
+
+  return res.json();
+}

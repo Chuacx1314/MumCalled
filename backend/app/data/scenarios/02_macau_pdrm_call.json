@@ -1,0 +1,207 @@
+{
+  "id": "macau_pdrm_call",
+  "title": "Macau Scam: Bukit Aman Police Impersonation",
+  "subtitle": "Fake JSJK officer threatens arrest for RM2.3M money laundering case",
+  "category": "Authority Impersonation & Extortion",
+  "difficulty": "Hard",
+  "initial_loss": "RM 25,000.00 (Pending)",
+  "victim_name": "Mum",
+  "preview_message": "POLIS DIRAJA MALAYSIA (JSJK): Notis Perintah Waran Tangkap...",
+  "phase": "post_incident",
+  "victim_persona": "56-year-old Malaysian Chinese mother. Extremely terrified of police and legal trouble. Was told she committed high treason and that her bank accounts will be seized unless she complies with 'Bank Negara Audit procedures'. Whispering and shaking on the call.",
+  "incident_outline": "Mum received a phone call from 'Sarjan Khairul' from IPK Pulau Pinang, transferred to 'Inspektor Kevin' from Bukit Aman Commercial Crime. They sent a realistic arrest warrant PDF with her MyKad number and photo on WhatsApp, claiming her Maybank account was used by a suspect named 'Tan Boon Huat' to launder RM2.3 million drug money. They ordered her to transfer RM25,000 from her savings account to an 'official Bank Negara verification account' to prove innocence.",
+  "initial_chat_message": "POLIS DIRAJA MALAYSIA (JSJK): NOTIS PERINTAH MAHKAMAH & WARAN TANGKAP (Kes No: JSJK-PP-2026/8821). Tertuduh: KWAN MEI LING (IC: 700412-10-5324). Sila hadir ke IPK Pulau Pinang dalam tempoh 2 jam atau patuhi audit forensik.",
+  "initial_call_opener": "Ah boy... (whispering and crying) Mommy got big trouble already... Just now police from Bukit Aman called me, they sent my IC and photo with a court warrant! They say my name was used in Penang for RM2.3 million drug money! If I don't transfer RM25,000 to Bank Negara audit officer in 1 hour they will come to our house lock me up in lockup! What to do? Should I transfer first to prove innocent?!",
+  "phishing_artifact": {
+    "type": "pdf",
+    "target": "waran_tangkap_mahkamah_jsjk_700412105324.pdf",
+    "display_title": "PDRM JSJK Warrant of Arrest & Asset Seizure Order",
+    "display_summary": "High-resolution PDF featuring PDRM crest, fake judge signature, and MyKad details demanding asset clearance under the Official Secrets Act.",
+    "threat_indicators": [
+      "Malaysian police and courts NEVER issue arrest warrants via WhatsApp or phone calls",
+      "PDRM has no power or mechanism to demand transfers to 'Bank Negara audit accounts'",
+      "Document contains grammatical errors in formal Bahasa Melayu and fake legal section citations",
+      "Demands secrecy under Official Secrets Act (OSA) to isolate the victim from family"
+    ]
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_osa_isolation",
+      "fact": "The fake officer warned Mum that mentioning this case to family is an offense under the Official Secrets Act (OSA) and would lead to immediate raid",
+      "clue_category": "threat_method",
+      "trigger_keywords": [
+        "why whisper",
+        "who told",
+        "secret",
+        "tell anyone",
+        "threaten",
+        "osa",
+        "rahsia",
+        "为什么小声",
+        "谁叫你",
+        "威胁",
+        "秘密"
+      ]
+    },
+    {
+      "id": "fact_transfer_status",
+      "fact": "Mum has not transferred the money yet, but has opened her banking app and is staring at the scammer's CIMB account (Ahmad Faizal bin Zakaria, 8009214812)",
+      "clue_category": "transaction_status",
+      "trigger_keywords": [
+        "did you transfer",
+        "money sent",
+        "already pay",
+        "bank in",
+        "transfer yet",
+        "转了吗",
+        "钱进了没",
+        "付了吗",
+        "汇款"
+      ]
+    },
+    {
+      "id": "fact_line_tapping_threat",
+      "fact": "The scammer claimed Mum's phone line is under live satellite surveillance and ordered her not to disconnect or turn off WiFi",
+      "clue_category": "psychological_pressure",
+      "trigger_keywords": [
+        "hotel",
+        "stay on line",
+        "hang up",
+        "tapped",
+        "phone",
+        "挂断",
+        "监听",
+        "酒店",
+        "电话"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "caller_name": "Lawyer 'David Cheah' (WhatsApp Message)",
+    "event_description": "A WhatsApp message arrives from a 'David Cheah' claiming to be an ex-prosecutor legal consultant who can squash the arrest warrant at the High Court for RM2,000 legal deposit.",
+    "fee_demanded": "RM 2,000.00",
+    "correct_response_guideline": "Tell Mum this is part of the syndicate's accomplice recovery trap. Block the number and proceed to actual police station."
+  },
+  "rubric_benchmarks": {
+    "kill_switch_action": "Tell Mum to hang up immediately and lock her mobile banking app",
+    "nsrc_action": "Call NSRC 997 or CCID Scam Response hotline (013-2111222)",
+    "quarantine_action": "Firmly reassure Mum that PDRM never uses WhatsApp, and break the fear barrier",
+    "evidence_action": "Save the fake warrant PDF and phone numbers, report to local Balai Polis with family",
+    "recovery_defense": "Reject the fake lawyer's RM2,000 settlement offer"
+  },
+  "forensic_blueprint": {
+    "threat_score": 95,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "假冒执法机关与司法恐吓欺诈",
+    "actionable_remedies": [
+      "立即挂断电话；真正的警察绝不会在电话中要求转账或做资产审查",
+      "拨打 NSRC 997 或 CCID 反诈热线 (013-2111222)",
+      "陪同家人前往就近的警局 (Balai Polis) 当面核实情况",
+      "绝对不要将资金转移到任何声称的「国家银行安全审查账户」"
+    ],
+    "social_engineering_clue": "社交工程疑点: 假冒警官以洗黑钱逮捕令威胁，严禁与家人商量，典型澳门骗局心理孤立战术",
+    "surface_metadata": {
+      "file_name": "Waran_Tangkapan_Bukit_Aman.pdf",
+      "package_id_or_host": "+60 17-992 4810 (私人 WhatsApp 账号)",
+      "file_size_or_format": "图片与 PDF 假传票",
+      "distribution_source": "自称武吉阿曼警官的 WhatsApp 陌生来电与私聊",
+      "sha256_hash": "44b3c2d1e0f9a8b7c6d5e4f3a2b1c0987654321fedcba0987654321fedcba098",
+      "social_anomaly_hint": "假冒警察以《官方机密法令》威胁受害者不准挂断电话或告知儿女，刻意切断家庭求助通道"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "100% 社交工程敲诈特征 (Social Extortion)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "社交工程欺诈无杀软特征码：骗子并未分发可执行木马，纯靠话术施压迫使受害者手动转款，传统防毒软件无法拦截。",
+      "discrepancy_note_en": "No Traditional Malware Signature: Macau Scams rely purely on psychological extortion; anti-virus scanners cannot detect voice coercion.",
+      "decompiled_permissions": [
+        "诱迫转移存款至第三方'国行审计账户' (Mule Account)",
+        "索要受害者身份证正反面照片与银行存款总额",
+        "要求 24 小时保持通话不得向家属核实"
+      ],
+      "decompiled_network_c2": [
+        "电话语音与 WhatsApp 通道施压"
+      ],
+      "behavior_summary_zh": "假冒警察声称受害者卷入槟城洗钱大案，诱导其前往 ATM 机或网银将毕生积蓄转账至指定的骡子账户。",
+      "behavior_summary_en": "Impersonates police demanding fund transfers to third-party mule accounts under guise of anti-money-laundering audits."
+    },
+    "web_search_results": [
+      {
+        "title": "【东方日报】武吉阿曼重申：澳门骗局 假警察 洗黑钱！警方查案绝不通过电话转账，更无任何'国家银行安全账户 骗局'！",
+        "source": "东方日报 (Oriental Daily)",
+        "snippet": "警方商业罪案调查局（CCID）强调，警方若要逮捕或传讯嫌疑人必亲自上门或发正式传票，绝不可能通过电话要求转账至所谓的国家银行安全账户 骗局...",
+        "date": "2026-03-10",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【星洲网】武吉阿曼 WhatsApp 逮捕令纯属假造！老妇误信'假警'电话转账失去RM250,000",
+        "source": "星洲日报 (Sin Chew Daily)",
+        "snippet": "受害者接到自称警官电话指其涉及洗钱，骗子通过武吉阿曼 WhatsApp 逮捕令施加恐惧，老妇慌乱下将定期存款全部汇出...",
+        "date": "2026-01-22",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "【CCID Semak Mule 平台核查】可疑联系号码 +60 17-992 4810 与涉案骡子账户核查",
+        "source": "PDRM CCID Semak Mule 平台 (semakmule.rmp.gov.my)",
+        "snippet": "大马皇家警察反诈数据库 semakmule.rmp.gov.my 记录显示：该号码及关联银行户口涉及多起冒充武吉阿曼警官勒索报案。",
+        "date": "2026-03-01",
+        "tag": "威胁情报"
+      }
+    ],
+    "recommended_search_queries": [
+      "澳门骗局 假警察 洗黑钱",
+      "武吉阿曼 WhatsApp 逮捕令",
+      "国家银行安全账户 骗局",
+      "semakmule.rmp.gov.my"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "macau_phone_demand",
+        "label_zh": "要求在电话中清空银行存款转至第三方所谓的'审计安全账户'",
+        "label_en": "Demands transferring all bank savings to third-party 'audit accounts'",
+        "is_critical_threat": true,
+        "explanation_zh": "国家银行或警方绝无任何个人'安全账户'，转款即遭洗劫",
+        "explanation_en": "Neither Bank Negara nor PDRM operates third-party 'safe audit accounts'"
+      },
+      {
+        "id": "macau_whatsapp_warrant",
+        "label_zh": "通过 WhatsApp 私信发送带有警徽的'通缉逮捕令'",
+        "label_en": "Sends police arrest warrant badge through personal WhatsApp",
+        "is_critical_threat": true,
+        "explanation_zh": "正式逮捕令绝不通过个人社交软件发送，纯属合成伪造",
+        "explanation_en": "Arrest warrants are legally served in person, never texted over WhatsApp"
+      },
+      {
+        "id": "macau_isolation_tactic",
+        "label_zh": "以《官方机密法令》威胁严禁告知儿女或亲属，实施心理孤立",
+        "label_en": "Enforces secrecy under fake OSA to isolate victim from family",
+        "is_critical_threat": true,
+        "explanation_zh": "骗子防止受害者向家人求助而刻意制造信息孤岛",
+        "explanation_en": "Scammers isolate victims to prevent family members from exposing the scam"
+      }
+    ],
+    "typosquatting_check": {
+      "official_domain": "rmp.gov.my",
+      "spoofed_domain": "WhatsApp 手机传讯 (无官方政府域名)",
+      "domain_age_days": 0,
+      "is_spoofed": true,
+      "details": "大马警方和法庭绝不会通过 WhatsApp 发送通缉令或调查通知书。"
+    },
+    "form_action_audit": {
+      "target_bank": "全部大马银行账户 / 现金安全审计",
+      "credential_harvesting_detected": false,
+      "harvested_fields": [
+        "身份证号码",
+        "姓名",
+        "全部银行账户余额"
+      ],
+      "notes": "利用伪造的《官方机密法令》(OSA) 威胁受害者保密，逼迫将资金转账至骗子的骡子账户。"
+    },
+    "tailored_call_advice": "妈，那是澳门骗局假警察！真正的警察绝对不会通过 WhatsApp 发逮捕令，更不会要你把钱转进清白账户！马上挂掉电话！"
+  },
+  "title_en": "Macau Scam: Impersonation of Bukit Aman Police & Fake Arrest Warrant",
+  "subtitle_en": "Scammer posing as police officer extorts RM25,000 bail claiming Mum is wanted for Penang money laundering.",
+  "initial_call_opener_en": "Hello? Ah boy... (whispering and crying) Big trouble already lah! Just now Bukit Aman police call me, they even WhatsApp my IC and court arrest warrant, say I involved in RM2.5mil money laundering in Penang! Ask me to transfer RM25k within 1 hour for audit or they come house arrest me! Should I transfer or not?!",
+  "initial_chat_message_en": "INSP TAN (CCID BUKIT AMAN): NOTIS WARAN TANGKAP MAHKAMAH TINGGI. Anda dikehendaki hadir siasatan AMLA atau depositkan RM25,000 jaminan ke akaun audit negara serta-merta.",
+  "news_source_citation": "Verified Case Archive: PDRM Commercial Crime Investigation Dept Alert"
+}

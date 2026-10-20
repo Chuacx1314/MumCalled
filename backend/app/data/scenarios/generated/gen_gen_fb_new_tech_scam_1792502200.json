@@ -1,0 +1,204 @@
+{
+  "id": "gen_gen_fb_new_tech_scam_1792502200",
+  "title": "Facebook 虚假防诈人工智能与官方合作贴文陷阱",
+  "subtitle": "长辈在 Facebook 看到冒充政府与新科技反诈合作的赞助贴文，被引导点击诱导性钓鱼网址。",
+  "category": "Credential Harvesting Phishing URL",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (事前防范 - 尚未输入资料)",
+  "victim_name": "Mum",
+  "preview_message": "Sponsored: Kerjasama baharu teknologi anti-scam PDRM & BNM untuk perlindungan akaun...",
+  "phase": "pre_incident",
+  "title_en": "Fake Facebook Anti-Scam AI & Official Partnership Sponsored Ad Scam",
+  "subtitle_en": "Mum saw a sponsored Facebook post impersonating government and tech partnerships, leading to a phishing URL.",
+  "news_source_citation": "Live Web Crawl: Facebook (Wed, 11 Mar 2026)",
+  "is_existing": false,
+  "victim_persona": "56 岁大马华裔母亲，住在梳邦再也 (Subang Jaya)。平时经常滑 Facebook 看新闻和养生视频。看到大马警方和银行推行新反诈科技保护存款的赞助广告信以为真，点击链接后跳出登入页面要求验证账号，感到可疑便打电话给孩子。",
+  "incident_outline": "Mum 在 Facebook 看到一则冒充 PDRM 和 BNM 联合推出全新防诈 AI 保护工具的赞助广告，点击了附带的钓鱼网址。网页要求她输入网络银行账号及密码以进行'身份验证与反诈绑定'，Mum 正在犹豫是否要输入，赶快拨通电话询问孩子。",
+  "initial_chat_message": "Sponsored Post: PDRM & BNM memperkenalkan teknologi anti-scam baharu untuk melindungi akaun bank rakyat Malaysia daripada scammer. Semak kelayakan perlindungan dan sahkan akaun anda di sini: https://bnm-gov-antiscam-tech.my/verify",
+  "initial_call_opener": "喂？Ah boy啊！我在Facebook看到警察局同Bank Negara合作推出新的防诈科技讲要保护我们的户口...叫我点链接去验证密码。这个网页可信咩？我还要填资料进去吗？！",
+  "initial_chat_message_en": "Sponsored Post: PDRM & BNM introduce new anti-scam technology to protect Malaysian bank accounts from scammers. Check protection eligibility and verify your account here: https://bnm-gov-antiscam-tech.my/verify",
+  "initial_call_opener_en": "Hello? Ah boy ah!! I saw on Facebook that PDRM and Bank Negara got partnership new anti-scam technology to protect our account... ask me click link and verify password. This website reliable or not? Need to fill in info or not ah?!",
+  "incident_outline_en": "Mum saw a sponsored FB post impersonating PDRM & BNM launching a new anti-scam AI tool and clicked the phishing link. The site demanded internet banking credentials for 'anti-scam verification', and she called her child before proceeding.",
+  "phishing_artifact": {
+    "type": "url",
+    "target": "https://bnm-gov-antiscam-tech.my/verify",
+    "display_title": "bnm-gov-antiscam-tech.my (Phishing Domain)",
+    "display_summary": "Clone phishing portal harvesting online banking credentials, usernames, passwords, and secondary OTPs.",
+    "threat_indicators": [
+      "Official Malaysian government and central bank portals strictly use .gov.my domains",
+      "Facebook sponsored ads from unverified lifestyle pages mimicking high-profile state initiatives",
+      "SSL certificate issued by free automated certificate authorities with zero institutional validation"
+    ],
+    "payload_details": {
+      "domain": "bnm-gov-antiscam-tech.my",
+      "hosting_provider": "Cloudflare / Offshore VPS",
+      "captured_fields": [
+        "online_banking_username",
+        "online_banking_password",
+        "mobile_number",
+        "sms_otp"
+      ]
+    }
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_not_logged_in",
+      "fact": "Mum 停留在钓鱼网页的登入框前，尚未输入任何网络银行账号或密码",
+      "clue_category": "credentials",
+      "trigger_keywords": [
+        "填了吗",
+        "输入了吗",
+        "password",
+        "username",
+        "填了密码",
+        "login"
+      ]
+    },
+    {
+      "id": "fact_sponsored_ad",
+      "fact": "该链接是通过 Facebook 赞助广告（Sponsored Ad）推送的，发布专页为假冒的资讯号",
+      "clue_category": "source",
+      "trigger_keywords": [
+        "哪里看到的",
+        "fb",
+        "facebook",
+        "广告",
+        "ad",
+        "链接"
+      ]
+    },
+    {
+      "id": "fact_otp_not_received",
+      "fact": "Mum 的手机还没有收到任何来自银行的 TAC 或 OTP 验证码短信",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "tac",
+        "otp",
+        "验证码",
+        "收到了吗"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "event_description": "Phone call from someone claiming to be Bank Negara anti-scam unit: 'Madam, your account was flagged by the new tech system. Please provide your TAC code immediately to cancel fraudulent binding.'",
+    "caller_name": "Fake BNM Security Helpline",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Warn Mum that BNM or PDRM never calls citizens to request TAC codes or bank passwords over the phone."
+  },
+  "rubric_benchmarks": {
+    "halt_action_directive": "Explicitly instruct Mum NOT to input any bank username or password into the website",
+    "threat_diagnosis": "Explain that government agencies and Bank Negara never use Facebook sponsored ads for account verification",
+    "permission_risk": "Warn Mum that credential-harvesting phishing sites instantly steal bank login access",
+    "safe_disposal": "Instruct Mum to close the browser tab, report the Facebook sponsored ad, and block the page",
+    "official_verification": "Remind Mum to check official portals like National Scam Response Centre (NSRC) at 997"
+  },
+  "forensic_blueprint": {
+    "threat_score": 98,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "社群钓鱼网址 (Credential Harvesting Phishing Portal)",
+    "actionable_remedies": [
+      "立即切断与钓鱼网址的互动：马上关闭手机浏览器网页，绝对不要输入任何网银账号与密码",
+      "在 Facebook 上点击该赞助广告右上角的选单，选择「举报广告」（Report Ad），分类选择诈骗或虚假信息",
+      "清理手机浏览器的缓存与 Cookie 记录",
+      "提醒长辈：政府及国家银行（BNM）的官方反诈措施绝不会通过 Facebook 赞助链接进行网页登录验证"
+    ],
+    "social_engineering_clue": "社交工程疑点: 滥用政府机构（PDRM / BNM）与最新反诈科技（AI Technology）的公信力，伪装成官方保护措施引诱受害者卸下防备",
+    "surface_metadata": {
+      "file_name": "bnm-gov-antiscam-tech.my/verify",
+      "package_id_or_host": "bnm-gov-antiscam-tech.my",
+      "file_size_or_format": "HTTPS Web Phishing Portal",
+      "distribution_source": "Facebook Sponsored Ad (假冒反诈科技资讯号)",
+      "sha256_hash": "b2c3d4e5f6a78901bcde2345678901bcde2345678901bcde2345678901bcde2345",
+      "social_anomaly_hint": "大马政府机构网址后缀绝对是 .gov.my，该钓鱼网站采用非官方的 .my 商业/个人后缀"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "58/65 安全引擎标记为钓鱼诈骗 (Phishing / Malicious Domain)",
+      "has_heuristic_discrepancy": false,
+      "discrepancy_note_zh": "各大威胁情报与浏览器安全网关均已高精度拦截该钓鱼域名。",
+      "discrepancy_note_en": "Global threat intelligence feeds and browser reputation filters successfully flag the domain as malicious phishing.",
+      "decompiled_permissions": [
+        "浏览器前端表单数据提交 (POST Request)",
+        "自动记录受害者输入的敏感密码与账号"
+      ],
+      "decompiled_network_c2": [
+        "https://bnm-gov-antiscam-tech.my/api/collect"
+      ],
+      "behavior_summary_zh": "网页通过高仿国家银行登录界面，实时拦截并窃取受害者输入的凭据，转售给诈骗集团进行网银盗贼活动。",
+      "behavior_summary_en": "Portal emulates official login portals to harvest credentials in real-time for unauthorized banking access."
+    },
+    "web_search_results": [
+      {
+        "title": "【Facebook 诈骗新招】冒充 PDRM 与 BNM 推出防诈科技赞助广告，诱导点击钓鱼网页",
+        "source": "Live Web Crawl: Facebook (2026/03/11)",
+        "snippet": "诈骗分子利用 Meta 广告平台投放虚假赞助贴文，宣称采用全新人工智能防诈技术保护大马民众存款，实则盗取网银登录凭据...",
+        "date": "2026-03-11",
+        "tag": "实时情报"
+      },
+      {
+        "title": "PDRM CCID: Awas Iklan Tajaan (Sponsored Ad) Palsu di Media Sosial Berkaitan Skim Perlindungan Bank",
+        "source": "PDRM CCID Official",
+        "snippet": "Polis Diraja Malaysia menasihati orang ramai agar tidak mudah percaya kepada pautan iklan media sosial yang mendakwa sebagai usaha sama rasmi kerajaan.",
+        "date": "2026-03-10",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【星洲网】社媒假广告层出不穷！民众受促通过 NSRC 997 查证防诈资讯",
+        "source": "星洲日报",
+        "snippet": "全国商业罪案调查局指出，网络老千近期利用科技合作、AI 反诈等热门话题包装钓鱼网站，呼吁公众切勿在不明网页填写密码。",
+        "date": "2026-03-09",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "【威胁情报】域检报告：bnm-gov-antiscam-tech.my 虚假政府反诈绑定钓鱼站",
+        "source": "CyberSecurity Malaysia Threat Feed",
+        "snippet": "IOC 监测：该域名于 2026 年 3 月注册，使用 Cloudflare 隐藏源站，属于典型大马钓鱼攻击基础设施。",
+        "date": "2026-03-11",
+        "tag": "安全通告"
+      }
+    ],
+    "recommended_search_queries": [
+      "Facebook 假冒反诈科技 钓鱼广告",
+      "BNM PDRM 官方防诈网页诈骗",
+      "bnm-gov-antiscam-tech.my",
+      "NSRC 997 防诈骗中心"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "url_fake_gov_domain",
+        "label_zh": "网址采用非官方的 .my 后缀（如 bnm-gov-antiscam-tech.my），而非正规大马政府的 .gov.my",
+        "label_en": "Website uses unofficial .my domain instead of official Malaysian government .gov.my",
+        "is_critical_threat": true,
+        "explanation_zh": "正规大马政府机构和国家银行的官方网站必须使用 .gov.my 域名，商业或未知后缀皆为假冒",
+        "explanation_en": "Legitimate Malaysian government portals exclusively operate under .gov.my domains"
+      },
+      {
+        "id": "url_sponsored_ad_vector",
+        "label_zh": "通过 Facebook 赞助广告（Sponsored Ad）私密推送，发布专页为非官方机构",
+        "label_en": "Delivered via Facebook Sponsored Ad from unverified pages",
+        "is_critical_threat": true,
+        "explanation_zh": "国家安全合作与反诈防恐政策绝不会通过社交媒体付费广告要求公众私下登入网页",
+        "explanation_en": "State security initiatives are never announced via targeted social media paid ads requiring personal logins"
+      },
+      {
+        "id": "url_credential_harvest",
+        "label_zh": "网页要求输入完整的网络银行账号与密码来进行反诈绑定",
+        "label_en": "Webpage requests full online banking username and password for anti-scam binding",
+        "is_critical_threat": true,
+        "explanation_zh": "任何要求提供网银账密以进行'安全验证'的操作都是钓鱼诈骗核心特征",
+        "explanation_en": "Any portal demanding bank credentials for 'security verification' is a phishing trap"
+      },
+      {
+        "id": "url_distractor_ssl",
+        "label_zh": "网页带有安全的 HTTPS 加密锁头图标",
+        "label_en": "Webpage displays a secure HTTPS padlock icon",
+        "is_critical_threat": false,
+        "explanation_zh": "现代诈骗网址普遍免费配置 SSL 证书（HTTPS），有锁头不代表网站合法安全，属于常见干扰项",
+        "explanation_en": "Phishing sites routinely use free SSL certificates; a padlock icon does not guarantee legitimacy"
+      }
+    ],
+    "typosquatting_check": null,
+    "form_action_audit": null,
+    "tailored_call_advice": "妈，那个 Facebook 广告是假的钓鱼骗局！大马政府和国家银行绝对不会通过脸书广告叫你填密码验证户口。网址是假的，千万不要输入任何资料，马上把网页关掉去举报它！"
+  }
+}

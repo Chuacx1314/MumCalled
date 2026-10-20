@@ -1,0 +1,240 @@
+{
+  "id": "kwsp_fake_bonus",
+  "title": "KWSP Special Aid APK Malware Infection",
+  "subtitle": "Fake RM1,000 government subsidy APK intercepted banking SMS",
+  "category": "Malware & SMS Stealer APK",
+  "difficulty": "Hard",
+  "initial_loss": "RM 3,200.00 (Continuous unauthorized DuitNow)",
+  "victim_name": "Mum",
+  "preview_message": "KWSP Bantuan Khas Warga Emas RM1,000: Permohonan dibuka...",
+  "phase": "post_incident",
+  "victim_persona": "56-year-old Malaysian Chinese mother. Confused by modern Android technology. Convinced by her church WhatsApp group that government is giving free RM1,000 cash aid. Worried because her phone screen keeps blinking and getting warm.",
+  "incident_outline": "Mum received a forwarded WhatsApp message in a family group with a link 'kwsp-bantuan-gov.my/app.apk'. She downloaded and installed it, allowing 'Accessibility Services' and 'Read SMS' when prompted. 10 minutes later, she started receiving brief popups of DuitNow transfers, but the SMS messages mysteriously vanished from her inbox.",
+  "initial_chat_message": "KWSP: Bantuan Khas Tunai Warga Emas (RM1,000) 2026 kini dibuka untuk pendaftaran. Muat turun aplikasi rasmi KWSP untuk semakan status kelayakan: https://kwsp-bantuan-gov.my/app.apk",
+  "initial_call_opener": "Aiyo boy ah! My phone is going crazy! Aunty Mei sent me this KWSP RM1,000 aid in WhatsApp, so I clicked download the app... Now my phone is very hot, the screen keeps flickering, and just now I saw a popup saying RM1,600 DuitNow sent, then another RM1,600! But when I open SMS to check, nothing inside! Is my phone possessed or what?!",
+  "phishing_artifact": {
+    "type": "apk",
+    "target": "https://kwsp-bantuan-gov.my/app.apk",
+    "display_title": "KWSP i-Akaun Bantuan Khas (v2.4.1.apk)",
+    "display_summary": "Malicious Android package masquerading as the Employees Provident Fund app, embedded with SMS Spy and Accessibility Service RAT (Remote Access Trojan).",
+    "threat_indicators": [
+      "Downloaded outside Google Play Store from unofficial domain 'kwsp-bantuan-gov.my'",
+      "Demands android.permission.BIND_ACCESSIBILITY_SERVICE to perform automated UI clicks",
+      "Demands android.permission.RECEIVE_SMS to intercept 2FA TACs and delete notification logs",
+      "Connects to command-and-control server located in a high-risk offshore hosting provider"
+    ]
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_apk_permissions",
+      "fact": "Mum bypassed Android unknown sources warnings and granted Accessibility Services and SMS read permissions because the fake website instructed her to do so",
+      "clue_category": "device_permission",
+      "trigger_keywords": [
+        "permission",
+        "accessibility",
+        "allow",
+        "install",
+        "button",
+        "setting",
+        "权限",
+        "允许",
+        "无障碍",
+        "安装"
+      ]
+    },
+    {
+      "id": "fact_sms_stealer_behavior",
+      "fact": "The installed APK is secretly intercepting incoming 2FA SMS messages and deleting them immediately so Mum cannot see the OTPs",
+      "clue_category": "malware_stealth",
+      "trigger_keywords": [
+        "sms",
+        "disappear",
+        "read",
+        "tac",
+        "otp",
+        "inbox",
+        "delete",
+        "短信",
+        "消失",
+        "验证码",
+        "看不到"
+      ]
+    },
+    {
+      "id": "fact_device_isolation_needed",
+      "fact": "Mum's phone is currently still connected to 5G/WiFi, enabling the remote attackers to continue siphoning money until connectivity is severed",
+      "clue_category": "containment",
+      "trigger_keywords": [
+        "airplane mode",
+        "turn off wifi",
+        "disconnect",
+        "data",
+        "switch off",
+        "飞行模式",
+        "关网",
+        "关wifi",
+        "断网",
+        "关机"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "caller_name": "'KWSP IT Helpdesk' (Unknown Caller)",
+    "event_description": "An unknown number calls Mum claiming to be official KWSP IT department who can remotely remove the trojan virus if she buys a RM150 support voucher.",
+    "fee_demanded": "RM 150.00",
+    "correct_response_guideline": "Warn Mum that KWSP IT never calls members to fix phones or asks for payment vouchers."
+  },
+  "rubric_benchmarks": {
+    "kill_switch_action": "Tell Mum to immediately turn on Airplane Mode / turn off WiFi, then use another device to trigger Bank Kill Switch",
+    "nsrc_action": "Call NSRC 997 immediately",
+    "quarantine_action": "Quarantine device, boot into Safe Mode or factory reset",
+    "evidence_action": "Take photo of phone screen with another phone, record bank account details",
+    "recovery_defense": "Refuse fake KWSP support remote access and payment voucher"
+  },
+  "forensic_blueprint": {
+    "threat_score": 99,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "恶意安卓木马 APK & 短信劫持间谍软件",
+    "actionable_remedies": [
+      "立即明确制止 Mum：千万不要按安装，如果手机弹出未知来源权限警告必须点击取消",
+      "从手机的「下载内容 (Downloads)」文件夹中彻底删除该 .apk 安装包并清空垃圾桶",
+      "拉黑并向 WhatsApp 官方举报发送该文件的联系人或号码",
+      "提醒家人大马正规政府或银行绝不会通过 WhatsApp 私发 APK 安装包，唯一正规渠道为 Google Play 或 App Store"
+    ],
+    "social_engineering_clue": "社交工程疑点: 华裔联系人突发全马来文公文邀请函，典型 WhatsApp 账号被盗后脚本群发诱饵",
+    "surface_metadata": {
+      "file_name": "https://kwsp-bantuan-gov.my/app.apk",
+      "package_id_or_host": "com.sec.app.x982f_v2",
+      "file_size_or_format": "4.2 MB (Android Application Package)",
+      "distribution_source": "WhatsApp 聊天私信附件 (未知来源侧载)",
+      "sha256_hash": "8f2a99d4e1b8c2901a4e5f3398c772b10a2f441098b1ec4567ac998811f0a2d4",
+      "social_anomaly_hint": "华裔长辈日常使用中文/英文，突发纯马来文邀请函公文，高度疑似 WhatsApp 账号被黑客脚本接管"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "59/70 引擎报毒 (Trojan.Banker.AndroidOS)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "扫描引擎差异提示：部分小型查毒引擎可能显示正常 (Clean)，因攻击者使用了混淆加壳技术以逃避静态特征匹配，需结合动态行为审查。",
+      "discrepancy_note_en": "Multi-Engine Discrepancy: A few engines marked 'Clean' due to packing obfuscation, but 59 major engines flagged banking trojan routines.",
+      "decompiled_permissions": [
+        "android.permission.RECEIVE_SMS (高危: 拦截银行验证码短信)",
+        "android.permission.READ_SMS (高危: 静默读取收件箱历史)",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE (致命: 监视屏幕与后台模拟点击)",
+        "android.permission.INTERNET (外联 C2 服务器回传数据)"
+      ],
+      "decompiled_network_c2": [
+        "https://command-relay-my88.net/api/sinkhole"
+      ],
+      "behavior_summary_zh": "动态沙盒反汇编证实：应用启动后隐藏桌面图标，注册短信广播接收器，并监听系统无障碍事件以拦截银行 6 位数 TAC 验证码。",
+      "behavior_summary_en": "Dynamic analysis confirmed: Hides launcher icon upon execution, registers an SMS broadcast receiver, and monitors accessibility events to intercept 6-digit TACs."
+    },
+    "web_search_results": [
+      {
+        "title": "【星洲网 2026】'表姨发来结婚喜帖APK' 假请柬真木马骗局！大马长辈被盗数万积蓄",
+        "source": "星洲日报 (Sin Chew Daily)",
+        "snippet": "全国商业罪案调查局（CCID）警示，近期盛行盗用长辈 WhatsApp 发送名为'结婚喜帖'的 .apk 文件骗局，诱骗点击安装并开启无障碍权限，静默盗取银行短信验证码...",
+        "date": "2026-04-12",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "PDRM CCID Alert: Taktik Jahat Undangan Perkahwinan / Jemputan Kahwin Digital (.APK) Scam Godam Akaun WhatsApp",
+        "source": "PDRM CCID Official Facebook",
+        "snippet": "Pihak polis mengesan sindiket yang menggodam akaun WhatsApp rakan/saudara dan menghantar jemputan fail Undangan Perkahwinan dalam format .apk scam untuk mencuri data perbankan.",
+        "date": "2026-03-28",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【小红书避坑】我妈差点按下去！表姨平时讲华语怎么突然 WhatsApp 发纯马来文喜帖？原来被盗号了！",
+        "source": "大马生活社群 (XiaoHongShu/FB)",
+        "snippet": "大家一定要提醒家里长辈，表姨平时讲华语发语音，突然在 WhatsApp 发纯马来文邀请函公文，只要看到发 .apk 的喜帖绝对是木马骗局！",
+        "date": "2026-04-05",
+        "tag": "社群案例"
+      },
+      {
+        "title": "【VirusTotal & 威胁情报库】样本包名 com.sec.app.x982f_v2 关联大马喜帖木马分析报告",
+        "source": "VirusTotal & 国际反诈威胁情报库",
+        "snippet": "IOC 威胁情报捕获：内部包名 com.sec.app.x982f_v2 (文件名 Undangan_Perkahwinan_MeiLing.apk) 归属于针对大马华裔群体的 Android.Banker 银行木马变种，已被 59 家引擎标记报毒。",
+        "date": "2026-04-10",
+        "tag": "威胁情报"
+      }
+    ],
+    "recommended_search_queries": [
+      "结婚喜帖 apk 骗局",
+      "表姨 WhatsApp 纯马来文",
+      "Undangan Perkahwinan apk scam",
+      "com.sec.app.x982f_v2"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "apk_sms_tac",
+        "label_zh": "申请读取/拦截短信权限 (android.permission.RECEIVE_SMS)，可窃取银行验证码 (TAC)",
+        "label_en": "Requests RECEIVE_SMS permission to intercept banking TAC OTP codes",
+        "is_critical_threat": true,
+        "explanation_zh": "安卓木马的核心攻击手法：读取短信验证码以在后台偷偷转走银行存款",
+        "explanation_en": "Primary attack vector: intercepts bank SMS OTPs to execute unauthorized fund transfers"
+      },
+      {
+        "id": "apk_accessibility",
+        "label_zh": "申请无障碍辅助服务 (BIND_ACCESSIBILITY_SERVICE)，可在后台监听屏幕与模拟按键",
+        "label_en": "Requests BIND_ACCESSIBILITY_SERVICE to secretly monitor screen and keystrokes",
+        "is_critical_threat": true,
+        "explanation_zh": "无障碍权限常被黑客滥用以接管手机控制权，自动在银行界面点击确认",
+        "explanation_en": "Accessibility service allows malware to take over screen and simulate tapping on banking apps"
+      },
+      {
+        "id": "apk_sideload",
+        "label_zh": "文件为 .apk 格式并通过聊天软件私下分发，诱导绕过 Google Play 官方商店",
+        "label_en": "Distributed as raw .apk via chat app, bypassing Google Play Protect",
+        "is_critical_threat": true,
+        "explanation_zh": "正规婚礼请柬或政府 App 绝不以 .apk 文件私聊发送，必须通过应用商店",
+        "explanation_en": "Legitimate wedding cards or gov apps are never sideloaded via direct chat APKs"
+      },
+      {
+        "id": "apk_social_eng",
+        "label_zh": "华裔联系人突发纯马来文模板，符合 WhatsApp 账号被盗批量发毒特征",
+        "label_en": "Chinese contact sending pure formal Malay wedding template (hijacked account indicator)",
+        "is_critical_threat": true,
+        "explanation_zh": "黑客批量盗号后直接用脚本群发马来文诱饵，与平时沟通习惯严重不符",
+        "explanation_en": "Scammers hijacking accounts use automated Malay scripts regardless of the victim's language"
+      },
+      {
+        "id": "apk_distractor_camera",
+        "label_zh": "声明了标准相机拍照权限 (Camera Permission)",
+        "label_en": "Requests standard Camera hardware permission",
+        "is_critical_threat": false,
+        "explanation_zh": "相机权限属多媒体常规权限，本案例中并非直接致命的资金盗取手段",
+        "explanation_en": "Standard media permission, not the primary cyber threat vector here"
+      },
+      {
+        "id": "apk_distractor_vibrate",
+        "label_zh": "声明了设备振动提示权限 (Vibrate)",
+        "label_en": "Requests standard device Vibration permission",
+        "is_critical_threat": false,
+        "explanation_zh": "常规通知振动权限，不构成资金安全威胁",
+        "explanation_en": "Standard notification permission, poses no security risk"
+      }
+    ],
+    "typosquatting_check": {
+      "official_domain": "play.google.com",
+      "spoofed_domain": "https://kwsp-bantuan-gov.my/app.apk",
+      "domain_age_days": 1,
+      "is_spoofed": true,
+      "details": "木马安装包 'com.sec.app.x982f_v2' 通过 WhatsApp 私信侧载分发，完全绕过了 Google Play Protect 官方安全审查机制。"
+    },
+    "form_action_audit": {
+      "target_bank": "Android 系统权限与银行 App",
+      "credential_harvesting_detected": true,
+      "harvested_fields": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE"
+      ],
+      "notes": "木马申请高危读取短信与无障碍服务权限，企图在后台静默窃取银行 6 位数 TAC 验证码并模拟转账。"
+    },
+    "tailored_call_advice": "妈，公积金局没有推出任何 WhatsApp 奖金 APK，那是假冒木马程序，千万不要下载安装，马上把它删除！"
+  },
+  "title_en": "KWSP / EPF Fake Aid Bonus Malicious APK Trojan",
+  "subtitle_en": "WhatsApp viral message promising RM1,000 government grant via external APK download.",
+  "initial_call_opener_en": "Hello? Ah boy ah! My phone gone crazy already! Just now I saw WhatsApp say can claim KWSP RM1,000 aid and downloaded the app... now phone very hot, keeps crashing, and got alert say RM1,600 transferred out! When I open SMS nothing is inside! What should I do?!",
+  "initial_chat_message_en": "KWSP Malaysia: Bantuan Khas Sara Hidup Warga Emas (RM1,000) fasa 2 telah dikreditkan. Muat turun aplikasi semakan rasmi KWSP-Bantuan.apk sekarang.",
+  "news_source_citation": "Verified Case Archive: KWSP / EPF Official Scam Alert & Bernama"
+}

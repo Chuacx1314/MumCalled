@@ -1,0 +1,247 @@
+{
+  "id": "wedding_invitation_apk",
+  "title": "WhatsApp Wedding Invitation Malicious APK",
+  "subtitle": "Mum received an APK on WhatsApp claiming to be a digital wedding invitation with photos.",
+  "category": "Malicious Android Package (APK) Phishing",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (Pre-Incident - Pending Installation)",
+  "victim_name": "Mum",
+  "preview_message": "Undangan Perkahwinan: Sila muat turun kad jemputan kahwin digital...",
+  "phase": "pre_incident",
+  "victim_persona": "56-year-old Malaysian Chinese mother. Excited because her distant cousin sent a wedding invitation on WhatsApp, but hesitant because her Android phone showed an unfamiliar 'Install unknown app from this source' prompt. Calls her child before tapping install.",
+  "incident_outline": "Mum received an unsolicited WhatsApp attachment named 'Undangan_Perkahwinan_MeiLing.apk' claiming to be an e-invitation card with photos and Google Maps venue coordinates. She downloaded the file to her phone but stopped when Android system warned 'Installing from unknown sources may harm your device'. She is calling her child to ask whether it is safe to proceed.",
+  "initial_chat_message": "Aunty Mei Ling: Jemputan Majlis Perkahwinan Anak Saya (24/11/2026). Sila pasang fail jemputan digital untuk melihat album foto dan peta lokasi: Undangan_Perkahwinan_MeiLing.apk",
+  "initial_call_opener": "喂？Ah boy啊！刚才表姨在WhatsApp发了一个什么'结婚喜帖.apk'给我，叫我按进去看请柬跟照片...可是我手机跳出警告讲'未知来源应用'，我该不该安装啊？！",
+  "phishing_artifact": {
+    "type": "apk",
+    "target": "Undangan_Perkahwinan_MeiLing.apk",
+    "display_title": "Undangan_Perkahwinan_MeiLing.apk (Android Package)",
+    "display_summary": "Trojanized Android application masquerading as an electronic wedding invitation. Contains background SMS stealer and accessibility service hijacking routines.",
+    "threat_indicators": [
+      "File format is an executable Android Package (.apk) instead of image/PDF/web link",
+      "Requests RECEIVE_SMS and READ_SMS permissions to intercept bank TAC OTP codes",
+      "Requests BIND_ACCESSIBILITY_SERVICE permission to secretly monitor screen and keystrokes",
+      "Cousin Mei Ling's WhatsApp account was hijacked via session theft to broadcast malware"
+    ],
+    "payload_details": {
+      "package_name": "com.sec.app.x982f_v2",
+      "disguised_name": "Undangan Perkahwinan Digital v2.4",
+      "file_size": "4.2 MB",
+      "dangerous_permissions": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.READ_SMS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        "android.permission.INTERNET"
+      ],
+      "c2_server": "https://command-relay-my88.net/api/sinkhole"
+    }
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_not_installed_yet",
+      "fact": "Mum has downloaded the .apk file into her Downloads folder but has NOT tapped 'Confirm Install' or granted permissions yet",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "install",
+        "installed",
+        "opened",
+        "pressed",
+        "permission",
+        "安装了吗",
+        "开了吗",
+        "按了吗",
+        "权限"
+      ]
+    },
+    {
+      "id": "fact_sender_cousin",
+      "fact": "The file came from her cousin Mei Ling's genuine WhatsApp phone number, but Mei Ling did not answer when Mum texted back",
+      "clue_category": "sender",
+      "trigger_keywords": [
+        "who sent",
+        "mei ling",
+        "cousin",
+        "aunty",
+        "number",
+        "谁发的",
+        "表姨",
+        "电话号码"
+      ]
+    },
+    {
+      "id": "fact_system_warning",
+      "fact": "Android system popup specifically warned: 'For your security, your phone is not allowed to install unknown apps from this source'",
+      "clue_category": "warning",
+      "trigger_keywords": [
+        "warning",
+        "popup",
+        "phone say",
+        "screen say",
+        "警告",
+        "跳出什么",
+        "屏幕写什么"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 3,
+    "caller_name": "Aunty Mei Ling (Fake Voice Note / Message)",
+    "event_description": "A follow-up WhatsApp message from 'Mei Ling' says: 'Aiyo sister, why you haven't opened my invitation? My daughter's wedding is next month, quickly press allow to see venue!'",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Tell Mum that scammers frequently hack friends' WhatsApp accounts and urge victims to install malware. Never install APKs sent through chat apps."
+  },
+  "rubric_benchmarks": {
+    "halt_action_directive": "Explicitly and firmly instruct Mum NOT to install or open the APK file",
+    "threat_diagnosis": "Explain to Mum that .apk is an Android program/virus, not a wedding photo or card",
+    "permission_risk": "Warn Mum that malicious APKs steal 6-digit bank SMS TAC codes",
+    "safe_disposal": "Instruct Mum to immediately delete the downloaded file and block or report the message",
+    "official_verification": "Remind Mum to call cousin Mei Ling via regular phone call to verify if her WhatsApp was hacked"
+  },
+  "forensic_blueprint": {
+    "threat_score": 99,
+    "risk_level": "CRITICAL",
+    "threat_verdict": "恶意安卓木马 APK & 短信劫持间谍软件",
+    "actionable_remedies": [
+      "立即明确制止 Mum：千万不要按安装，如果手机弹出未知来源权限警告必须点击取消",
+      "从手机的「下载内容 (Downloads)」文件夹中彻底删除该 .apk 安装包并清空垃圾桶",
+      "拉黑并向 WhatsApp 官方举报发送该文件的联系人或号码",
+      "提醒家人大马正规政府或银行绝不会通过 WhatsApp 私发 APK 安装包，唯一正规渠道为 Google Play 或 App Store"
+    ],
+    "social_engineering_clue": "社交工程疑点: 华裔联系人突发全马来文公文邀请函，典型 WhatsApp 账号被盗后脚本群发诱饵",
+    "surface_metadata": {
+      "file_name": "Undangan_Perkahwinan_MeiLing.apk",
+      "package_id_or_host": "com.sec.app.x982f_v2",
+      "file_size_or_format": "4.2 MB (Android Application Package)",
+      "distribution_source": "WhatsApp 聊天私信附件 (未知来源侧载)",
+      "sha256_hash": "8f2a99d4e1b8c2901a4e5f3398c772b10a2f441098b1ec4567ac998811f0a2d4",
+      "social_anomaly_hint": "华裔长辈日常使用中文/英文，突发纯马来文邀请函公文，高度疑似 WhatsApp 账号被黑客脚本接管"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "59/70 引擎报毒 (Trojan.Banker.AndroidOS)",
+      "has_heuristic_discrepancy": true,
+      "discrepancy_note_zh": "扫描引擎差异提示：部分小型查毒引擎可能显示正常 (Clean)，因攻击者使用了混淆加壳技术以逃避静态特征匹配，需结合动态行为审查。",
+      "discrepancy_note_en": "Multi-Engine Discrepancy: A few engines marked 'Clean' due to packing obfuscation, but 59 major engines flagged banking trojan routines.",
+      "decompiled_permissions": [
+        "android.permission.RECEIVE_SMS (高危: 拦截银行验证码短信)",
+        "android.permission.READ_SMS (高危: 静默读取收件箱历史)",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE (致命: 监视屏幕与后台模拟点击)",
+        "android.permission.INTERNET (外联 C2 服务器回传数据)"
+      ],
+      "decompiled_network_c2": [
+        "https://command-relay-my88.net/api/sinkhole"
+      ],
+      "behavior_summary_zh": "动态沙盒反汇编证实：应用启动后隐藏桌面图标，注册短信广播接收器，并监听系统无障碍事件以拦截银行 6 位数 TAC 验证码。",
+      "behavior_summary_en": "Dynamic analysis confirmed: Hides launcher icon upon execution, registers an SMS broadcast receiver, and monitors accessibility events to intercept 6-digit TACs."
+    },
+    "web_search_results": [
+      {
+        "title": "【星洲网 2026】'表姨发来结婚喜帖APK' 假请柬真木马骗局！大马长辈被盗数万积蓄",
+        "source": "星洲日报 (Sin Chew Daily)",
+        "snippet": "全国商业罪案调查局（CCID）警示，近期盛行盗用长辈 WhatsApp 发送名为'结婚喜帖'的 .apk 文件骗局，诱骗点击安装并开启无障碍权限，静默盗取银行短信验证码...",
+        "date": "2026-04-12",
+        "tag": "媒体曝光"
+      },
+      {
+        "title": "PDRM CCID Alert: Taktik Jahat Undangan Perkahwinan / Jemputan Kahwin Digital (.APK) Scam Godam Akaun WhatsApp",
+        "source": "PDRM CCID Official Facebook",
+        "snippet": "Pihak polis mengesan sindiket yang menggodam akaun WhatsApp rakan/saudara dan menghantar jemputan fail Undangan Perkahwinan dalam format .apk scam untuk mencuri data perbankan.",
+        "date": "2026-03-28",
+        "tag": "官方警示"
+      },
+      {
+        "title": "【小红书避坑】我妈差点按下去！表姨平时讲华语怎么突然 WhatsApp 发纯马来文喜帖？原来被盗号了！",
+        "source": "大马生活社群 (XiaoHongShu/FB)",
+        "snippet": "大家一定要提醒家里长辈，表姨平时讲华语发语音，突然在 WhatsApp 发纯马来文邀请函公文，只要看到发 .apk 的喜帖绝对是木马骗局！",
+        "date": "2026-04-05",
+        "tag": "社群案例"
+      },
+      {
+        "title": "【VirusTotal & 威胁情报库】样本包名 com.sec.app.x982f_v2 关联大马喜帖木马分析报告",
+        "source": "VirusTotal & 国际反诈威胁情报库",
+        "snippet": "IOC 威胁情报捕获：内部包名 com.sec.app.x982f_v2 (文件名 Undangan_Perkahwinan_MeiLing.apk) 归属于针对大马华裔群体的 Android.Banker 银行木马变种，已被 59 家引擎标记报毒。",
+        "date": "2026-04-10",
+        "tag": "威胁情报"
+      }
+    ],
+    "recommended_search_queries": [
+      "结婚喜帖 apk 骗局",
+      "表姨 WhatsApp 纯马来文",
+      "Undangan Perkahwinan apk scam",
+      "com.sec.app.x982f_v2"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "apk_sms_tac",
+        "label_zh": "申请读取/拦截短信权限 (android.permission.RECEIVE_SMS)，可窃取银行验证码 (TAC)",
+        "label_en": "Requests RECEIVE_SMS permission to intercept banking TAC OTP codes",
+        "is_critical_threat": true,
+        "explanation_zh": "安卓木马的核心攻击手法：读取短信验证码以在后台偷偷转走银行存款",
+        "explanation_en": "Primary attack vector: intercepts bank SMS OTPs to execute unauthorized fund transfers"
+      },
+      {
+        "id": "apk_accessibility",
+        "label_zh": "申请无障碍辅助服务 (BIND_ACCESSIBILITY_SERVICE)，可在后台监听屏幕与模拟按键",
+        "label_en": "Requests BIND_ACCESSIBILITY_SERVICE to secretly monitor screen and keystrokes",
+        "is_critical_threat": true,
+        "explanation_zh": "无障碍权限常被黑客滥用以接管手机控制权，自动在银行界面点击确认",
+        "explanation_en": "Accessibility service allows malware to take over screen and simulate tapping on banking apps"
+      },
+      {
+        "id": "apk_sideload",
+        "label_zh": "文件为 .apk 格式并通过聊天软件私下分发，诱导绕过 Google Play 官方商店",
+        "label_en": "Distributed as raw .apk via chat app, bypassing Google Play Protect",
+        "is_critical_threat": true,
+        "explanation_zh": "正规婚礼请柬或政府 App 绝不以 .apk 文件私聊发送，必须通过应用商店",
+        "explanation_en": "Legitimate wedding cards or gov apps are never sideloaded via direct chat APKs"
+      },
+      {
+        "id": "apk_social_eng",
+        "label_zh": "华裔联系人突发纯马来文模板，符合 WhatsApp 账号被盗批量发毒特征",
+        "label_en": "Chinese contact sending pure formal Malay wedding template (hijacked account indicator)",
+        "is_critical_threat": true,
+        "explanation_zh": "黑客批量盗号后直接用脚本群发马来文诱饵，与平时沟通习惯严重不符",
+        "explanation_en": "Scammers hijacking accounts use automated Malay scripts regardless of the victim's language"
+      },
+      {
+        "id": "apk_distractor_camera",
+        "label_zh": "声明了标准相机拍照权限 (Camera Permission)",
+        "label_en": "Requests standard Camera hardware permission",
+        "is_critical_threat": false,
+        "explanation_zh": "相机权限属多媒体常规权限，本案例中并非直接致命的资金盗取手段",
+        "explanation_en": "Standard media permission, not the primary cyber threat vector here"
+      },
+      {
+        "id": "apk_distractor_vibrate",
+        "label_zh": "声明了设备振动提示权限 (Vibrate)",
+        "label_en": "Requests standard device Vibration permission",
+        "is_critical_threat": false,
+        "explanation_zh": "常规通知振动权限，不构成资金安全威胁",
+        "explanation_en": "Standard notification permission, poses no security risk"
+      }
+    ],
+    "typosquatting_check": {
+      "official_domain": "play.google.com",
+      "spoofed_domain": "Undangan_Perkahwinan_MeiLing.apk",
+      "domain_age_days": 1,
+      "is_spoofed": true,
+      "details": "木马安装包 'com.sec.app.x982f_v2' 通过 WhatsApp 私信侧载分发，完全绕过了 Google Play Protect 官方安全审查机制。"
+    },
+    "form_action_audit": {
+      "target_bank": "Android 系统权限与银行 App",
+      "credential_harvesting_detected": true,
+      "harvested_fields": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.READ_SMS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        "android.permission.INTERNET"
+      ],
+      "notes": "木马申请高危读取短信与无障碍服务权限，企图在后台静默窃取银行 6 位数 TAC 验证码并模拟转账。"
+    },
+    "tailored_call_advice": "妈，我用安全沙盒仔细查过了，这个结婚喜帖是假冒木马，它申请了偷看银行短信验证码的权限，千万不要按安装，马上从手机里删掉它！"
+  },
+  "title_en": "WhatsApp Digital Wedding Invitation Malicious APK",
+  "subtitle_en": "Mum received an APK on WhatsApp claiming to be a digital wedding invitation with photos.",
+  "initial_call_opener_en": "Hello? Ah boy ah!! Just now cousin Mei Ling sent a wedding invitation APK on WhatsApp, ask me to install to view photos and venue... but my phone showed a warning say 'unknown source app may harm device'! Should I confirm install or not ah?!",
+  "initial_chat_message_en": "Aunty Mei Ling: Wedding Invitation of My Daughter (24/11/2026). Please install our digital invitation app to view photo album and venue map: Undangan_Perkahwinan_MeiLing.apk",
+  "news_source_citation": "Verified Case Archive: Sin Chew Daily & PDRM CCID Wedding APK Advisory"
+}

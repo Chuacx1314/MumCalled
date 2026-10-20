@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #0b141a;
+    color: #e9edef;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    user-select: none;
+    overflow-x: hidden;
+  }
+}
+
+/* Radar pulse animation for incoming call */
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring-1 {
+  animation: pulse-ring 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.animate-pulse-ring-2 {
+  animation: pulse-ring 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite 0.7s;
+}
+
+.animate-pulse-ring-3 {
+  animation: pulse-ring 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite 1.4s;
+}
+
+/* Sound wave animation for active call */
+@keyframes soundwave {
+  0%, 100% {
+    height: 8px;
+  }
+  50% {
+    height: 36px;
+  }
+}
+
+.wave-bar-1 { animation: soundwave 1.1s ease-in-out infinite 0.1s; }
+.wave-bar-2 { animation: soundwave 0.8s ease-in-out infinite 0.3s; }
+.wave-bar-3 { animation: soundwave 1.3s ease-in-out infinite 0.2s; }
+.wave-bar-4 { animation: soundwave 0.9s ease-in-out infinite 0.4s; }
+.wave-bar-5 { animation: soundwave 1.2s ease-in-out infinite 0.15s; }
+
+/* Custom scrollbar for chat message logs */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}

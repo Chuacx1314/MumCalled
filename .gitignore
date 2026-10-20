@@ -1,0 +1,72 @@
+# ==========================================
+# Mum Called - Hackathon Root .gitignore
+# ==========================================
+
+# Secrets & Environment Variables (CRITICAL)
+.env
+*.env
+*.env.local
+*.env.*.local
+!.env.example
+backend/.env
+frontend/.env
+
+# Node & Frontend Build Artifacts
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+.vite/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python & Backend Artifacts
+__pycache__/
+backend/**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+backend/.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE & Editor Files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary Test & Scratch Artifacts
+scratch/
+C:/Users/user/.gemini/
+/src/
+/*.html
+/*.txt
+/*.png
+/*.pdf
+!requirements.txt
+!backend/requirements.txt
+whatsapp_design_system_extracted.json
+whatsapp_web_svgs.json
+!frontend/public/*.png
+!frontend/**/*.svg
+!frontend/**/*.html
+
+
