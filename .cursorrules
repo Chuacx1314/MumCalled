@@ -10,16 +10,20 @@ Follow the full-stack collaborative guidelines in `AGENT_GUIDE.md` and `COLLABOR
    - Always read the latest entries in `COLLABORATION_LOG.md` to understand recent changes made by the other teammate or agent.
 2. **Branching & Commit Protocol**:
    - **Frontend UI**: Work in feature branches (`frontend-dev` or `feat/...`) to prevent broken styling on production.
-   - **Backend Fast-Path**: Direct push to `main` is permitted for routine backend tweaks IF AND ONLY IF `pytest backend/tests -v` passes 100% locally first. For large architectural changes, use a `backend-dev` branch.
+   - **Backend Fast-Path**: Commits to `main` are permitted for routine backend tweaks IF AND ONLY IF `pytest backend/tests -v` passes 100% locally first. For large architectural changes, use a `backend-dev` branch.
+   - **User Approval Before Push**: After passing local tests, always prompt the user to test and confirm before executing `git push origin main`.
 3. **Cross-Stack Modifications**:
    - You ARE permitted to adjust both `frontend/` and `backend/` as needed.
    - If modifying `backend/`, ensure `pytest backend/tests -v` passes with 0 regressions.
    - Maintain backward-compatible API contracts with `frontend/src/services/api.ts`.
-4. **Dependencies**:
+4. **Strict Language Standard (UI English Only)**:
+   - All visual UI components, buttons, navigation pills, modals, and default assistant dialogue MUST be **100% English**. Zero Chinese characters on user-facing UI screens.
+   - Code comments, docstrings, commit messages, and `COLLABORATION_LOG.md` descriptions may be written in Chinese or English.
+5. **Dependencies**:
    - If adding an npm dependency, always commit both `package.json` and `package-lock.json`.
    - If adding a Python dependency, update `backend/requirements.txt`.
-5. **Quality Gate**:
+6. **Quality Gate**:
    - Always verify that `npm --prefix frontend run build` completes with 0 errors before finishing.
-6. **Mandatory Logging**:
+7. **Mandatory Logging**:
    - Before completing your work, append a structured entry to `COLLABORATION_LOG.md` documenting:
      1) What was changed, 2) Purpose/Why, 3) How to use, 4) Cross-stack impact, 5) Test command & status.

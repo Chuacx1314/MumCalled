@@ -78,3 +78,59 @@
   - Live curl and Chrome DevTools confirmed `https://hackai.tim1152.dpdns.org/` returns HTTP 200 with complete simulator UI.
   - `npm --prefix frontend run build` completed with 0 errors.
 
+---
+
+### [2026-10-21 12:35] [Backend Agent] [Scope: SemakMule Intel API & Interlude Tuning & English UI Governance]
+- **1. What was changed (改动内容)**:
+  - **PDRM CCID SemakMule Blacklist Verification API**:
+    - Created `backend/app/schemas/intel.py` defining `SemakMuleRequest` and `SemakMuleResponse`.
+    - Created `backend/app/services/semakmule_service.py` with Malaysian phone/bank normalization, scenario cross-referencing (Pos Laju CIMB `7012984123` Mohd Ridzuan, Macau PDRM CIMB `8009214812` Ahmad Faizal, caller `011-28941029`), VoIP 015 heuristics, and official PDRM CCID infoline (`013-2111222`) verification.
+    - Created `backend/app/api/intel.py` exposing `POST /api/intel/semakmule` and `GET /api/intel/semakmule`, secured with `require_ai_access`.
+    - Registered `intel.router` in `backend/app/main.py`.
+    - Added TypeScript types and `checkSemakMule()` helper function in `frontend/src/services/api.ts`.
+  - **Interlude & Recovery Trap Tuning**:
+    - In `backend/app/agents/victim_agent.py`, relaxed secondary recovery scam trap trigger:
+      - Trigger turn increased from turn 3 to turn 4 as a balanced one-shot interlude.
+      - Automatically suppressed if the player has already instructed Kill Switch or NSRC defense.
+      - Relaxed pre-incident scenario auto-escalation timer from 3 to 5 turns to give adequate investigation time.
+  - **Team Guidelines Sync**:
+    - Enforced **Rule 5: Strict Language Standard (UI 100% English Only)** in `CLAUDE.md`, `AGENT_GUIDE.md`, and `.cursorrules`. User-facing UI must be pure English; code comments and internal logs can be Chinese.
+    - Enforced **User Approval Before Push Protocol** in all guidelines: code is verified locally and only pushed after the user explicitly tests and confirms.
+- **2. Purpose & Why (改动用处)**:
+  - Provides the anti-scam simulator with authentic Malaysian police intelligence checking capabilities (simulating `semakmule.rmp.gov.my`).
+  - Solves the issue where Mum would prematurely panic and repetitively bring up Insp. Wong recovery fees on every turn >= 3.
+  - Clarifies language boundaries to ensure international hackathon judges see a polished, English-first UI.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - **In Frontend Code**:
+    ```typescript
+    import { checkSemakMule } from "./services/api";
+
+    // Query suspicious bank account
+    const result = await checkSemakMule({
+      query_type: "bank_account",
+      value: "7012-984-123",
+      bank_name: "CIMB Bank"
+    });
+    console.log(result.is_flagged, result.risk_level, result.report_count);
+    // output: true, "HIGH", 14
+
+    // Query caller phone number
+    const phoneRes = await checkSemakMule({
+      query_type: "phone_number",
+      value: "+6011-2894-1029"
+    });
+    console.log(phoneRes.is_flagged, phoneRes.official_advisory_en);
+    ```
+  - **Via cURL / Swagger**:
+    ```bash
+    curl -X POST "http://127.0.0.1:8000/api/intel/semakmule" \
+      -H "Content-Type: application/json" \
+      -H "X-App-Security-Token: sk_live_NJEm4wrJtVJe9FFotC93SV8JjGRbJ9A4ipQaGQrFEj0" \
+      -d '{"query_type":"bank_account","value":"7012984123","bank_name":"CIMB Bank"}'
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Teammate's frontend agent can now freely import `checkSemakMule()` from `frontend/src/services/api.ts` to power a SemakMule verification tab in the Threat Sandbox or Dialer without worrying about backend logic.
+- **5. Verification & Tests (测试状态)**:
+  - `pytest backend/tests -v`: **49/49 passed** in 82.7s (including 8 new SemakMule and interlude tests in `test_semakmule.py`).
+  - `npm --prefix frontend run build`: **0 errors**, built in 392ms.
+

@@ -52,6 +52,7 @@ flowchart LR
 - **Backend Work (Fast-Path vs Refactor)**:
   - **Daily tweaks & features (Fast-Path)**: You can commit directly to `main` IF AND ONLY IF `pytest backend/tests -v` passes 100% locally. Never push untested backend code to `main`.
   - **Large architectural refactors**: Create a `backend-dev` branch first, verify end-to-end, and merge into `main` after complete testing.
+  - **User Approval Before Remote Push**: Even on the fast-path, always notify the user to test locally first and wait for explicit confirmation before executing `git push origin main`.
 
 ### Rule 2: Dependency & Lockfile Governance
 - **Adding npm packages**: If an agent installs a new npm dependency, it **MUST commit both `package.json` AND `package-lock.json`**. Verify compatibility with React 19.
@@ -74,6 +75,13 @@ flowchart LR
   1. Add it to `frontend/.env.example` or `backend/.env.example` with dummy values.
   2. Document its purpose and default in `COLLABORATION_LOG.md`.
   3. Update Cloudflare Pages / Render environment variables in their dashboards.
+
+### Rule 5: Strict Language Standard (UI 100% English Only)
+- **User-Facing UI Elements**:
+  - All visual UI components, buttons, navigation pills, modals, alert banners, tooltips, and default dialogue options **MUST be strictly 100% English**.
+  - **Zero Chinese characters** on user-facing UI screens.
+- **Code, Comments & Internal Logs**:
+  - Internal code comments, Python docstrings, git commit messages, and `COLLABORATION_LOG.md` descriptions may be written in Chinese or English based on developer preference.
 
 ---
 

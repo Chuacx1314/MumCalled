@@ -462,3 +462,44 @@ export async function sendNSRCTurn(payload: NSRCTurnRequest): Promise<NSRCTurnRe
 
   return res.json();
 }
+
+export interface SemakMuleRequest {
+  query_type: "bank_account" | "phone_number";
+  value: string;
+  bank_name?: string;
+  scenario_id?: string;
+}
+
+export interface SemakMuleResponse {
+  query_type: string;
+  query_value: string;
+  normalized_value: string;
+  is_flagged: boolean;
+  risk_level: "CRITICAL" | "HIGH" | "SUSPICIOUS" | "CLEAN";
+  report_count: number;
+  police_report_ids: string[];
+  scam_category?: string;
+  bank_name?: string;
+  account_holder_mask?: string;
+  first_reported?: string;
+  last_reported?: string;
+  official_advisory_en: string;
+  official_advisory_bm?: string;
+  official_advisory_zh?: string;
+  ccid_action_prompt: string;
+}
+
+export async function checkSemakMule(payload: SemakMuleRequest): Promise<SemakMuleResponse> {
+  const res = await fetch(`${API_BASE}/api/intel/semakmule`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `SemakMule check failed: ${res.status}`);
+  }
+
+  return res.json();
+}

@@ -161,7 +161,10 @@ class VictimAgent:
         phase = getattr(scenario, "phase", "post_incident")
 
         # 3. Determine if Recovery Scam Trap event occurs in Mum's world
-        should_inject_trap = (turn_count >= scenario.recovery_trap.trigger_turn) and not has_trap_defense
+        # Trigger on turn 4 as a balanced one-shot interlude, only if defensive measures haven't already begun
+        trap_trigger = getattr(scenario.recovery_trap, "trigger_turn", 3) if hasattr(scenario, "recovery_trap") and scenario.recovery_trap else 4
+        effective_trap_turn = max(trap_trigger, 4)
+        should_inject_trap = (turn_count == effective_trap_turn) and not (has_trap_defense or has_kill_switch or has_nsrc)
 
         # 3.1 Check for dangerous / negligent advice in pre_incident phase
         bad_advice_keywords = [
@@ -177,7 +180,8 @@ class VictimAgent:
         loss_amount = None
         phase_transition = None
 
-        if phase == "pre_incident" and (has_bad_advice or (turn_count >= 3 and not (has_halt or has_threat or has_disposal))):
+        # Relax pre_incident escalation to turn 5 to give players adequate investigation window
+        if phase == "pre_incident" and (has_bad_advice or (turn_count >= 5 and not (has_halt or has_threat or has_disposal))):
             crisis_escalated = True
             loss_amount = "RM 3,800.00"
             phase_transition = "post_incident"
