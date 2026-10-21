@@ -1,37 +1,59 @@
-# 🤖 Team & AI Agent Development Protocol (团队与 AI 协同开发指南)
+# 🤖 Team & AI Agent Full-Stack Development Guide (全栈开发与协同指南)
 
-> **Target Audience**: Team Members and AI Coding Agents (Cursor, Claude Code, Antigravity, Copilot, etc.)  
+> **Target Audience**: All Team Developers and AI Coding Agents (Cursor, Claude Code, Antigravity, Copilot, etc.)  
 > **Project**: ScamShield AI (Cyber Defense Training Simulator - Track 3)  
 > **Repository**: [https://github.com/chenxi1227/HackAi](https://github.com/chenxi1227/HackAi)  
-> **Live Production**: [https://hackai.chuachenxi7.workers.dev/](https://hackai.chuachenxi7.workers.dev/)  
+> **Live Production Web App**: [https://hackai.tim1152.dpdns.org/](https://hackai.tim1152.dpdns.org/)  
 > **Live Backend API**: [https://hackai-backend-9ltl.onrender.com](https://hackai-backend-9ltl.onrender.com) (Swagger Docs: [/docs](https://hackai-backend-9ltl.onrender.com/docs))  
 > **Central Change Ledger**: [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md)
 
 ---
 
-## 🌟 1. Core Collaboration Principles & Scope
+## 🌟 1. Full-Stack Team Architecture & Collaboration
 
-- **Primary Teammate Domain**: `/frontend` (React 19, Tailwind CSS v4, Lucide icons, audio controls, WhatsApp simulator layout).
-- **Primary Backend Domain**: `/backend` (FastAPI, Google Gemini Dual-Tier 3.x Flash agents, scoring rubrics, NSRC 997 integration).
-- **Two-Way Flexibility**:
-  - The frontend teammate (and their agent) **IS PERMITTED** to modify backend code if needed for a feature!
-  - However, all modifications across stacks must follow the **Four Golden Rules** below to protect production stability.
+Both team developers and their respective AI agents can inspect, develop, and modify both frontend and backend codebases.
+
+```mermaid
+flowchart LR
+    subgraph FrontendStack["Frontend (React 19 + Vite 8 + Tailwind v4)"]
+        UI["WhatsApp Simulator UI"]
+        CallStage["Voice Call & Web Speech TTS"]
+        Sandbox["Threat Sandbox Inspector"]
+        APICall["src/services/api.ts"]
+    end
+
+    subgraph BackendStack["Backend (FastAPI + Dual-Tier Gemini 3.x Flash)"]
+        Router["FastAPI Endpoints"]
+        Sec["3-Tier Security & Token Guard"]
+        Victim["Victim Agent (Mum) - 3.5 Flash Lite"]
+        NSRC["NSRC Agent (Insp. Rozlan)"]
+        Author["Authoring Agent - 3.5 Flash"]
+        Grader["Grader & Rubric Agent"]
+    end
+
+    APICall -->|X-App-Security-Token| Sec
+    Sec --> Router
+    Router --> Victim
+    Router --> NSRC
+    Router --> Author
+    Router --> Grader
+```
 
 ---
 
 ## 🛡️ 2. The Four Golden Rules
 
-### Rule 1: Feature Branch Isolation (`frontend-dev` ➔ `main`)
+### Rule 1: Feature Branch Isolation (`frontend-dev` / `feat/*` ➔ `main`)
 - Production branch `main` is tied directly to the live Cloudflare Pages and Render auto-deployments.
-- **Always develop in `frontend-dev` (or `feat/*`)**:
+- **Develop in feature branches**:
   ```bash
   git checkout -b frontend-dev
   ```
-- Cloudflare automatically creates a preview URL for `frontend-dev`.
-- Once verified and clean, merge `frontend-dev` into `main` to trigger the production deployment.
+- Cloudflare automatically creates a preview URL for non-main branches.
+- Once verified and clean, merge into `main` to trigger the production deployment.
 
 ### Rule 2: Dependency & Lockfile Governance
-- **Adding npm packages**: If an agent installs a new npm dependency, it **MUST commit both `package.json` AND `package-lock.json`**. Verify it is compatible with React 19.
+- **Adding npm packages**: If an agent installs a new npm dependency, it **MUST commit both `package.json` AND `package-lock.json`**. Verify compatibility with React 19.
 - **Adding Python packages**: If an agent installs a Python dependency, it **MUST update `backend/requirements.txt`**.
 - Any new dependency must be documented in `COLLABORATION_LOG.md`.
 
@@ -39,7 +61,7 @@
 - **Backward-Compatible First**: Always prefer adding new optional fields to API schemas rather than deleting or renaming existing fields.
 - **Single Source of Truth**: All frontend API client functions and TypeScript interfaces live in:
   📁 [`frontend/src/services/api.ts`](./frontend/src/services/api.ts)
-- If you make a breaking change or add a new endpoint, you **MUST**:
+- If you make a breaking change or add a new endpoint:
   1. Update `backend/app/schemas/`.
   2. Update `frontend/src/services/api.ts`.
   3. Mark `[BREAKING CHANGE]` in `COLLABORATION_LOG.md`.
@@ -54,8 +76,9 @@
 
 ---
 
-## ⚡ 3. Local Setup for Frontend Development (Zero Python Needed)
+## ⚡ 3. Quick Local Setup
 
+### Frontend Development (Connects to Live Cloud Backend)
 You do **NOT** need to install Python or configure Gemini keys locally:
 1. In `frontend/.env`:
    ```env
@@ -74,10 +97,23 @@ You do **NOT** need to install Python or configure Gemini keys locally:
    ```
    (Must complete with **0 TypeScript / CSS build errors**).
 
+### Backend Development (Local Python & Pytest)
+1. In `backend/.env`:
+   Configure `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, and `GEMINI_AUTHORING_MODEL=gemini-3.5-flash`.
+2. Run test suite:
+   ```bash
+   pytest backend/tests -v
+   ```
+3. Run local server:
+   ```bash
+   cd backend && uvicorn app.main:app --reload --port 8000
+   ```
+
 ---
 
-## 🧩 4. Frontend Component Architecture
+## 🧩 4. Directory & Component Architecture
 
+### Frontend (`frontend/src/`)
 | Component File | Role / Feature in Simulator |
 | :--- | :--- |
 | **`src/App.tsx`** | Main shell, WhatsApp web layout, global modal state management. |
@@ -90,6 +126,18 @@ You do **NOT** need to install Python or configure Gemini keys locally:
 | **`src/components/web/PhoneDialerModal.tsx`** | Keypad dialer with 997 autofill. |
 | **`src/components/web/MissionHubModal.tsx`** | Pre-incident vs post-incident scenario selector & live scam news crawler. |
 | **`src/components/web/SettingsModal.tsx`** | Voice selection (Bella/Matilda/Jessica), Speech synthesis mode, engine latency test. |
+
+### Backend (`backend/app/`)
+| Module / Subfolder | Role in AI Backend Engine |
+| :--- | :--- |
+| **`app/main.py`** | FastAPI app entrypoint, CORS middleware, `/health` and `/api/llm/test` probes. |
+| **`app/config.py`** | Hot-reloading settings (`.env`), model selection, rate limit and security tokens. |
+| **`app/services/security.py`** | 3-tier security: `X-App-Security-Token` guard & in-memory sliding-window IP rate limiter. |
+| **`app/agents/victim_agent.py`** | Mum persona dialogue agent (emotional states, panic index, clue disclosure). |
+| **`app/agents/authoring_agent.py`** | Scenario authoring engine (4-pillar framework, Spymax/Trojan synthesis). |
+| **`app/agents/nsrc_agent.py`** | Inspector Rozlan 997 police agent (incident evidence, PayNet stop-payment freeze order). |
+| **`app/agents/grader_agent.py`** | Evaluation rubric grader (S/A/B/C/F tier ranking against Malaysian benchmarks). |
+| **`app/services/live_threat_crawler.py`** | Autonomous crawler fetching live Malaysian scam news (Google News MY, Bernama, PDRM CCID). |
 
 ---
 

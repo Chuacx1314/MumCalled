@@ -8,10 +8,10 @@
 ## 👥 Team & AI Agent Collaboration Protocol
 
 - **Central Change Ledger**: [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md) (All changes, usage, and schema diffs are recorded here)
-- **Agent Guide**: [`FRONTEND_AGENT_GUIDE.md`](./FRONTEND_AGENT_GUIDE.md) & [`.cursorrules`](./.cursorrules)
+- **Full-Stack Agent Guide**: [`AGENT_GUIDE.md`](./AGENT_GUIDE.md), [`CLAUDE.md`](./CLAUDE.md) & [`.cursorrules`](./.cursorrules)
 - **Frontend / UI**: Maintained under `/frontend` (React 19 + Vite 8 + Tailwind CSS v4)
 - **Backend / AI Engine**: Maintained under `/backend` (FastAPI + Google Gemini Dual-Tier 3.x Flash Architecture)
-- **Live Production URL**: [https://hackai.chuachenxi7.workers.dev/](https://hackai.chuachenxi7.workers.dev/)
+- **Live Production URL**: [https://hackai.tim1152.dpdns.org/](https://hackai.tim1152.dpdns.org/) (Custom Domain with Cloudflare CDN)
 - **Live Backend API**: [https://hackai-backend-9ltl.onrender.com](https://hackai-backend-9ltl.onrender.com) (Swagger Docs: [/docs](https://hackai-backend-9ltl.onrender.com/docs))
 
 ---

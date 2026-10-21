@@ -1,0 +1,40 @@
+# Claude Code Full-Stack Developer Guidelines for HackAi
+
+## Project Overview
+**ScamShield AI**: Interactive cyber defense training simulator for Malaysian families (Track 3 Hackathon).
+- **Live Production Web App**: [https://hackai.tim1152.dpdns.org/](https://hackai.tim1152.dpdns.org/)
+- **Live Cloud Backend API**: [https://hackai-backend-9ltl.onrender.com](https://hackai-backend-9ltl.onrender.com) (Swagger Docs: [/docs](https://hackai-backend-9ltl.onrender.com/docs))
+- **Central Team Ledger**: [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md)
+- **Comprehensive Agent Guide**: [`AGENT_GUIDE.md`](./AGENT_GUIDE.md)
+
+---
+
+## Key Development Commands
+
+### Frontend (React 19 + Vite 8 + Tailwind CSS v4)
+- **Install dependencies**: `cd frontend && npm install`
+- **Start dev server**: `npm run dev` (starts on port 5173)
+- **Quality Gate build check**: `npm run build` (`tsc -b && vite build`) - MUST pass with 0 errors before committing.
+
+### Backend (Python 3.12 + FastAPI + Gemini Dual-Tier 3.x Flash)
+- **Run regression test suite**: `pytest backend/tests -v` - ALL tests must pass before pushing backend edits.
+- **Run local backend**: `cd backend && uvicorn app.main:app --reload --port 8000`
+
+---
+
+## Mandatory AI Agent Collaboration Workflow
+
+1. **Read Log First**:
+   Always read the recent entries in [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md) to understand current state, active API schemas, and teammate updates.
+2. **Branch Isolation**:
+   Develop new UI or experimental features in a feature branch (e.g. `frontend-dev` or `feat/...`). Merge into `main` only after tests pass.
+3. **Full-Stack Flexibility**:
+   You are permitted to modify both `frontend/` and `backend/`. When adjusting backend schemas or adding endpoints, preserve backward-compatibility and update [`frontend/src/services/api.ts`](./frontend/src/services/api.ts).
+4. **Dependency Governance**:
+   - npm additions: Commit both `frontend/package.json` and `frontend/package-lock.json`.
+   - python additions: Update `backend/requirements.txt`.
+5. **Quality Gate Verification**:
+   - Frontend changes: `npm --prefix frontend run build` (0 errors).
+   - Backend changes: `pytest backend/tests -v` (0 regressions).
+6. **Mandatory Changelog Entry**:
+   Before completing work, append a standardized entry to [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md) detailing What, Why, Usage example, Cross-stack impact, and Test status.

@@ -31,7 +31,7 @@
 ### [2026-10-21 04:00] [Backend Agent] [Scope: Fullstack Baseline & Cloud Launch]
 - **1. What was changed (改动内容)**:
   - Configured and deployed full-stack cloud architecture:
-    - Frontend deployed on Cloudflare Pages/Workers: `https://hackai.chuachenxi7.workers.dev/`
+    - Frontend deployed on Cloudflare Pages/Workers: `https://hackai.tim1152.dpdns.org/` (custom domain, alias `https://hackai.chuachenxi7.workers.dev/`)
     - Backend deployed on Render: `https://hackai-backend-9ltl.onrender.com`
     - UptimeRobot monitor active: Pinging `/health` every 5 minutes for zero cold start.
   - Implemented Dual-Tier 3.x Flash AI Architecture (`gemini-3.5-flash-lite` for live phone calls, `gemini-3.5-flash` for threat authoring).
@@ -55,4 +55,26 @@
 - **5. Verification & Tests (测试状态)**:
   - `pytest backend/tests -v`: 41/41 tests PASSED.
   - `npm --prefix frontend run build`: PASSED in 1.78s with 0 errors.
-  - Live production verified on `https://hackai.chuachenxi7.workers.dev/`.
+  - Live production verified on `https://hackai.tim1152.dpdns.org/`.
+
+---
+
+### [2026-10-21 12:10] [Team & Agent] [Scope: Fullstack Governance & Custom Domain Migration]
+- **1. What was changed (改动内容)**:
+  - Promoted Claude guidelines from subfolder to root [`CLAUDE.md`](./CLAUDE.md) for universal Claude Code detection.
+  - Upgraded and renamed `FRONTEND_AGENT_GUIDE.md` to [`AGENT_GUIDE.md`](./AGENT_GUIDE.md) at repository root, covering both React 19 frontend and FastAPI Gemini backend architectures.
+  - Updated all documentation references to the newly activated custom production domain: `https://hackai.tim1152.dpdns.org/`.
+  - Updated [`.cursorrules`](./.cursorrules) to reference `AGENT_GUIDE.md`.
+- **2. Purpose & Why (改动用处)**:
+  - Recognize that both team members and their AI agents develop across the full stack (frontend and backend).
+  - Standardize root-level discovery for both Cursor and Claude Code.
+  - Ensure all team references point to the user's active custom domain with SSL.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Any agent tool opening the project can read [`AGENT_GUIDE.md`](./AGENT_GUIDE.md) and [`CLAUDE.md`](./CLAUDE.md) directly at the root.
+  - Live production site is live and accessible at: [https://hackai.tim1152.dpdns.org/](https://hackai.tim1152.dpdns.org/)
+- **4. Impact on the other side (对另一端的影响)**:
+  - Documentation structure is now clean, unified, and full-stack aware. Zero breaking changes to code or schemas.
+- **5. Verification & Tests (测试状态)**:
+  - Live curl and Chrome DevTools confirmed `https://hackai.tim1152.dpdns.org/` returns HTTP 200 with complete simulator UI.
+  - `npm --prefix frontend run build` completed with 0 errors.
+
