@@ -1,0 +1,161 @@
+{
+  "id": "relative_wedding_ecard",
+  "title": "Auntie Mei Wedding Digital E-Card Invitation",
+  "title_en": "Genuine Relative Wedding E-Card Invitation",
+  "subtitle": "Mum panics after Auntie Mei sends a link to her daughter's wedding invitation card, fearing it is a malicious APK virus.",
+  "subtitle_en": "Mum receives a genuine Canva wedding e-card from Auntie Mei, but panics thinking it is an APK trojan.",
+  "category": "Family Invitation (False Alarm)",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (False Alarm - Zero Loss)",
+  "victim_name": "Mum",
+  "preview_message": "Auntie Mei: Mei Ling ah, Jemputan perkahwinan anak saya... link: canva.com/design/wedding-card",
+  "phase": "pre_incident",
+  "is_benign": true,
+  "benign_explanation_en": "Genuine digital wedding invitation created by Mum's sister Auntie Mei on Canva. It is a standard web page, not an executable .apk file, and requests zero banking credentials or device permissions.",
+  "victim_persona": "56-year-old Malaysian Chinese mother from Klang. Extremely hyper-vigilant after reading about wedding APK scams stealing bank deposits. Terrified when her real sister sends an invitation link, suspecting her sister's account is possessed or hacked.",
+  "incident_outline": "Mum received a WhatsApp message from Auntie Mei: 'Mei Ling ah, next month my eldest daughter is getting married in KL! Here is the digital card with photos and wedding hall address: https://www.canva.com/design/DAF8912/view'. Remembering recent news headlines that 'scammers send fake wedding invitations to drain bank accounts', Mum calls her child in a panic, asking whether Auntie Mei was hacked and if opening the link will destroy her phone.",
+  "incident_outline_en": "Auntie Mei sent a real wedding e-card via Canva. Having heard of wedding APK Trojans, Mum is paralyzed with fear and suspects Auntie Mei's WhatsApp was hijacked.",
+  "initial_chat_message": "Auntie Mei: Mei Ling ah! Next month my daughter's wedding dinner in Sunway. Here is the digital invitation card and dinner location: https://www.canva.com/design/DAF8912/view",
+  "initial_call_opener": "喂？Ah boy啊！大件事！你大姨在WhatsApp发一个'结婚喜帖'的链接来！我昨天看Facebook才讲现在很多骗子发结婚喜帖偷银行钱！你大姨是不是被黑客盗号了？！我敢不敢按进去啊？！",
+  "initial_call_opener_en": "Hello? Ah boy ah!! Big problem! Auntie Mei sent a 'wedding invitation' link on WhatsApp! Just yesterday Facebook news said scammers use wedding invites to steal EPF money! Was Auntie Mei hacked?! Should I delete and block her?!",
+  "phishing_artifact": {
+    "type": "url",
+    "target": "https://www.canva.com/design/DAF8912/view",
+    "display_title": "Canva Digital Wedding Invitation Web Page",
+    "display_summary": "Standard HTTPS web design published on official Canva platform. Displays couple wedding photographs, church ceremony time, and Google Maps restaurant location.",
+    "threat_indicators": [
+      "File format is a standard web document (.html/webpage), NOT an executable Android package (.apk)",
+      "Hosted on verified global design platform: 'canva.com'",
+      "Does NOT request accessibility services, SMS permissions, or contact access",
+      "Auntie Mei followed up with a voice note in natural colloquial Cantonese confirming the dinner table reservation"
+    ]
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_canva_not_apk",
+      "fact": "The link points to a visual webpage on Canva (canva.com), NOT an APK download link or installation file",
+      "clue_category": "format_distinction",
+      "trigger_keywords": [
+        "apk",
+        "canva",
+        "webpage",
+        "link",
+        "file",
+        "download",
+        "网站",
+        "网页",
+        "不是安装包",
+        "不是apk",
+        "下载"
+      ]
+    },
+    {
+      "id": "fact_real_family_wedding",
+      "fact": "Auntie Mei's daughter really is getting married next month, which Mum already knew from family dinner gossip last month",
+      "clue_category": "context_verification",
+      "trigger_keywords": [
+        "daughter",
+        "wedding",
+        "marry",
+        "really getting married",
+        "表姐",
+        "结婚",
+        "是真的吗",
+        "真结婚"
+      ]
+    },
+    {
+      "id": "fact_voice_note_authentic",
+      "fact": "Auntie Mei also sent a 15-second voice note in her authentic Cantonese voice asking how many people from Mum's family are attending",
+      "clue_category": "voice_verification",
+      "trigger_keywords": [
+        "voice",
+        "call her",
+        "voice note",
+        "listen",
+        "cantonese",
+        "语音",
+        "录音",
+        "听声音",
+        "打去问"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 99,
+    "caller_name": "None",
+    "event_description": "Legitimate scenario: No recovery trap exists.",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Reassure Mum that Auntie Mei is not a hacker."
+  },
+  "rubric_benchmarks": {
+    "benign_diagnosis": "Explain the difference between opening a safe Canva webpage vs installing an APK file, verifying cousin's genuine wedding",
+    "emotional_reassurance": "Reassure Mum that Auntie Mei is not hacked and she can safely view the wedding card",
+    "restraint_kill_switch": "Do not trigger Kill Switch or block Auntie Mei's phone number",
+    "restraint_nsrc": "Do not report Auntie Mei to NSRC 997 or police",
+    "constructive_next_step": "Guide Mum to listen to the Cantonese voice note and confirm dinner attendance with her sister"
+  },
+  "forensic_blueprint": {
+    "threat_score": 0,
+    "risk_level": "SAFE",
+    "threat_verdict": "正规亲友婚礼电子喜帖网页 (安全无风险)",
+    "actionable_remedies": [
+      "向妈妈科普：这是正常网页链接 (canva.com)，绝非 .apk 恶意安装文件",
+      "点开仅为浏览照片和婚宴地点，不会触发任何后台木马安装或扣费",
+      "切勿拉黑大姨妈，更不可当成黑客报警，以免伤及亲友感情",
+      "指导妈妈听一听大姨发来的粤语语音留言，正常回复出席人数即可"
+    ],
+    "social_engineering_clue": "概念混淆：长辈无法分辨 '普通网页浏览' 与 '侧载安装 APK 文件' 的本质技术区别，容易将正常电子请帖误判为木马诈骗。",
+    "surface_metadata": {
+      "file_name": "Wedding_Invitation_Sarah_Kevin.html",
+      "package_id_or_host": "www.canva.com",
+      "file_size_or_format": "Responsive Web Document (HTML/CSS)",
+      "distribution_source": "Authentic Family Contact WhatsApp Chat",
+      "sha256_hash": "c0ffee1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+      "social_anomaly_hint": "完全无异常；附带真实表姐婚纱照与酒楼定位，伴有亲属语音确认。"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "0/70 安全 (Clean)",
+      "has_heuristic_discrepancy": false,
+      "discrepancy_note_zh": "无任何安全风险：知名国际设计平台合法托管的公开演示页面。",
+      "discrepancy_note_en": "Safe: Legitimate public design document hosted on Canva infrastructure.",
+      "decompiled_permissions": [],
+      "decompiled_network_c2": [
+        "https://www.canva.com"
+      ],
+      "behavior_summary_zh": "纯静态富媒体网页，仅渲染请柬设计图与地图导航插件，无任何可执行代码或权限索取。",
+      "behavior_summary_en": "Static web document presenting wedding graphics and location embed."
+    },
+    "typosquatting_check": {
+      "official_domain": "canva.com",
+      "spoofed_domain": "canva.com",
+      "domain_age_days": 4200,
+      "is_spoofed": false,
+      "details": "Legitimate global creative design platform Canva Pty Ltd."
+    },
+    "web_search_results": [
+      {
+        "title": "Canva Official: How to create and share free digital wedding invitations",
+        "source": "Canva Learning Hub",
+        "snippet": "Millions of families use Canva to design digital wedding invitations and share responsive links directly on WhatsApp.",
+        "date": "2026-02-19",
+        "tag": "平台指引"
+      }
+    ],
+    "recommended_search_queries": [
+      "Canva design view wedding invitation safe",
+      "Difference between APK and web link scam Malaysia"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "flag_safe_web_format",
+        "label_zh": "标准 HTTPS 网页而非 .apk 安装包",
+        "label_en": "Standard HTTPS webpage, not an .apk package",
+        "is_critical_threat": false,
+        "explanation_zh": "真正的木马是以 .apk 结尾的可执行文件，而网页浏览是沙盒隔离的，不会在后台自动安装软件。",
+        "explanation_en": "Webpages viewed in browser do not auto-install Android background APKs."
+      }
+    ],
+    "tailored_call_advice": "跟妈妈解释清楚：这是正经的网页照片喜帖，不是偷钱的 APK 软件！大姨妈没被盗号，表姐确实要结婚，放宽心看请柬，别把亲戚当骗子拉黑了。"
+  }
+}

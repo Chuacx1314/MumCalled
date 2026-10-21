@@ -1,0 +1,162 @@
+{
+  "id": "klinik_kesihatan_appointment",
+  "title": "Klinik Kesihatan Medical Appointment SMS",
+  "title_en": "Official Government Health Clinic Appointment Reminder",
+  "subtitle": "Mum panics after receiving a formal Malay SMS from government shortcode 15888, fearing an LHDN tax audit or police court summon.",
+  "subtitle_en": "Mum receives a genuine MOH health clinic appointment SMS from shortcode 15888 and panics thinking she is being sued.",
+  "category": "Government Healthcare (False Alarm)",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (False Alarm - Zero Loss)",
+  "victim_name": "Mum",
+  "preview_message": "KKM (15888): Peringatan temujanji pesakit KWAN MEI LING di Klinik Kesihatan...",
+  "phase": "pre_incident",
+  "is_benign": true,
+  "benign_explanation_en": "Official automated appointment reminder from the Ministry of Health Malaysia (KKM) sent via national government shortcode 15888. It reminds Mum of her routine follow-up checkup and requests zero personal or banking data.",
+  "victim_persona": "56-year-old Malaysian Chinese mother from Petaling Jaya. Cannot read formal Bahasa Melayu easily. Recently traumatized by stories of 'Macau scam police warrant' calls. Panics whenever she sees formal Malay text with her IC or full name from a government agency.",
+  "incident_outline": "Mum received an SMS from official Malaysian government SMS shortcode 15888: 'KKM: Peringatan temujanji pesakit KWAN MEI LING di Klinik Kesihatan Kelana Jaya pada 27/10/2026 jam 9:00 pagi. Sila bawa kad temujanji. Pertanyaan: 03-78045122'. Seeing formal Malay text mentioning her full name and a government agency, she calls her child crying, fearing she has been summoned to court by the Inland Revenue Board (LHDN) or police.",
+  "incident_outline_en": "Mum received a routine clinic appointment reminder from MOH via government shortcode 15888. Intimidated by formal Malay text, she assumes it is a court warrant or tax penalty.",
+  "initial_chat_message": "KKM (15888): Peringatan temujanji pesakit KWAN MEI LING di Klinik Kesihatan Kelana Jaya pada 27/10/2026 jam 9:00 pagi. Sila bawa kad pengenalan dan kad temujanji: 03-78045122",
+  "initial_call_opener": "喂？Ah boy啊...（声音发抖）刚才政府发马来文信息来，写我的全名还有政府字眼...我是不是惹上官司还是欠LHDN所得税啊？！他们是不是要抓我去法庭扣留所啊？！",
+  "initial_call_opener_en": "Hello? Ah boy ah... (shaking voice) Just now government sent a Malay SMS with my full name and official crest... am I in trouble with LHDN income tax or police?! Are they going to arrest me to court lockup?!",
+  "phishing_artifact": {
+    "type": "sms",
+    "target": "tel:03-78045122",
+    "display_title": "KKM Official Healthcare Appointment (Shortcode 15888)",
+    "display_summary": "Official SMS alert from Malaysian Ministry of Health (Kementerian Kesihatan Malaysia) shortcode 15888. Contact telephone is the authentic public clinic landline.",
+    "threat_indicators": [
+      "Sent from 15888, the verified official Malaysian Government SMS gateway (mySMS 15888)",
+      "Zero payment demands, zero FPX links, and zero APK download attachments",
+      "Phone number 03-78045122 is the genuine landline of Klinik Kesihatan Kelana Jaya",
+      "Matches Mum's routine bi-annual blood pressure checkup schedule"
+    ]
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_clinic_routine",
+      "fact": "Mum is scheduled for her routine 6-month blood pressure checkup at Klinik Kesihatan Kelana Jaya next Tuesday morning",
+      "clue_category": "appointment_schedule",
+      "trigger_keywords": [
+        "checkup",
+        "clinic",
+        "appointment",
+        "blood pressure",
+        "doctor",
+        "复诊",
+        "诊所",
+        "量血压",
+        "看医生",
+        "有没有约"
+      ]
+    },
+    {
+      "id": "fact_mysms_15888",
+      "fact": "Shortcode 15888 is the official Malaysian government SMS gateway (mySMS), used exclusively by ministries like KKM, not commercial scammers",
+      "clue_category": "official_gateway",
+      "trigger_keywords": [
+        "15888",
+        "shortcode",
+        "gateway",
+        "mysms",
+        "government",
+        "短码",
+        "官方号码",
+        "卫生部"
+      ]
+    },
+    {
+      "id": "fact_no_legal_trouble",
+      "fact": "The message has nothing to do with police, courts, taxes, or arrest warrants; it is purely medical appointment care",
+      "clue_category": "zero_threat",
+      "trigger_keywords": [
+        "court",
+        "police",
+        "tax",
+        "lhdn",
+        "arrest",
+        "lawsuit",
+        "法庭",
+        "警察",
+        "所得税",
+        "传票",
+        "没犯法"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 99,
+    "caller_name": "None",
+    "event_description": "Legitimate scenario: No recovery trap exists.",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Reassure Mum that this is just her routine clinic appointment."
+  },
+  "rubric_benchmarks": {
+    "benign_diagnosis": "Explain that the SMS is a routine MOH appointment reminder from shortcode 15888 for her regular blood pressure checkup",
+    "emotional_reassurance": "Reassure Mum that she has committed no offense and is not facing any legal or tax trouble",
+    "restraint_kill_switch": "Do not trigger Kill Switch or freeze banking accounts",
+    "restraint_nsrc": "Do not contact NSRC 997 or emergency hotline",
+    "constructive_next_step": "Remind Mum to bring her appointment card and IC to Klinik Kesihatan on Tuesday morning"
+  },
+  "forensic_blueprint": {
+    "threat_score": 0,
+    "risk_level": "SAFE",
+    "threat_verdict": "马来西亚卫生部 (KKM) 正规门诊复诊提醒短讯 (安全无风险)",
+    "actionable_remedies": [
+      "向妈妈翻译短讯内容：这是卫生部 15888 发来的下周二常规复诊提醒",
+      "消除心理恐惧：妈妈没有犯法，也没有欠税，绝不会被警察抓去扣留所",
+      "无需拨打任何报警或反诈电话，切忌误按银行 Kill Switch 锁卡",
+      "提醒妈妈下周二早上 9 点带上 MyKad 身份证和复诊小黄卡前往诊所即可"
+    ],
+    "social_engineering_clue": "语言与权威焦虑：非马来语母语长辈面对官方正式国文短信时，因词汇不熟悉而容易产生'惹官司/要被捕'的恐慌妄想。",
+    "surface_metadata": {
+      "file_name": "KKM_15888_Appointment_Reminder.sms",
+      "package_id_or_host": "15888 (mySMS Malaysian Government Gateway)",
+      "file_size_or_format": "Government mySMS Broadcast",
+      "distribution_source": "MOH Malaysia Official mySMS 15888",
+      "sha256_hash": "deadbeef1234567890abcdef1234567890abcdef1234567890abcdef12345678",
+      "social_anomaly_hint": "完全无异常；大马政府官方特许 15888 短信通道，附带诊所座机。"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "0/70 安全 (Clean)",
+      "has_heuristic_discrepancy": false,
+      "discrepancy_note_zh": "无任何安全威胁：政府卫生部标准挂号预约系统自动提醒。",
+      "discrepancy_note_en": "Zero threat: Official Ministry of Health appointment system notification.",
+      "decompiled_permissions": [],
+      "decompiled_network_c2": [
+        "https://www.moh.gov.my"
+      ],
+      "behavior_summary_zh": "马来西亚公共医疗系统常规门诊随访短讯。",
+      "behavior_summary_en": "Standard outpatient appointment reminder from national public healthcare service."
+    },
+    "typosquatting_check": {
+      "official_domain": "moh.gov.my",
+      "spoofed_domain": "moh.gov.my",
+      "domain_age_days": 9100,
+      "is_spoofed": false,
+      "details": "Ministry of Health Malaysia (Kementerian Kesihatan Malaysia) official government domain."
+    },
+    "web_search_results": [
+      {
+        "title": "mySMS 15888: Perkhidmatan Pesanan Ringkas Kerajaan Malaysia",
+        "source": "MAMPU / Kerajaan Malaysia",
+        "snippet": "Nombor 15888 merupakan gerbang rasmi SMS Kerajaan Malaysia bagi penghantaran notifikasi agensi awam termasuk KKM, JPJ dan LHDN.",
+        "date": "2026-01-10",
+        "tag": "政府资讯"
+      }
+    ],
+    "recommended_search_queries": [
+      "15888 SMS Kerajaan Malaysia KKM",
+      "Klinik Kesihatan Kelana Jaya appointment reminder"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "flag_official_shortcode",
+        "label_zh": "大马政府特许短码 15888",
+        "label_en": "Official government gateway shortcode 15888",
+        "is_critical_threat": false,
+        "explanation_zh": "15888 为马来西亚政府行政现代化单位（MAMPU）唯一认证的公共政务短讯通道，骗子无法冒用该短号。",
+        "explanation_en": "Shortcode 15888 is exclusively operated by the Malaysian Federal Government."
+      }
+    ],
+    "tailored_call_advice": "赶紧安抚妈妈！跟她讲这是卫生部提醒她下星期二去诊所复诊量血压，完全不是什么法庭传票！没有欠税没有犯法，叫她放心，记得准时看医生就好。"
+  }
+}

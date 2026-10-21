@@ -56,7 +56,8 @@ class ScenarioService:
                     phase=s.phase,
                     title_en=s.title_en,
                     subtitle_en=s.subtitle_en,
-                    news_source_citation=s.news_source_citation
+                    news_source_citation=s.news_source_citation,
+                    is_benign=getattr(s, "is_benign", False)
                 )
             )
         return results

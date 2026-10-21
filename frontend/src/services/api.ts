@@ -11,6 +11,7 @@ export interface ScenarioSummary {
   title_en?: string;
   subtitle_en?: string;
   news_source_citation?: string;
+  is_benign?: boolean;
 }
 
 export interface ScenarioDetail extends ScenarioSummary {
@@ -21,6 +22,8 @@ export interface ScenarioDetail extends ScenarioSummary {
   initial_chat_message_en?: string;
   initial_call_opener_en?: string;
   incident_outline_en?: string;
+  is_benign?: boolean;
+  benign_explanation_en?: string;
   phase: string;
   phishing_artifact: {
     type: string;

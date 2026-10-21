@@ -134,3 +134,37 @@
   - `pytest backend/tests -v`: **49/49 passed** in 82.7s (including 8 new SemakMule and interlude tests in `test_semakmule.py`).
   - `npm --prefix frontend run build`: **0 errors**, built in 392ms.
 
+---
+
+### [2026-10-21 13:10] [Backend Agent] [Scope: Benign False-Alarm Engine & Unpredictable Random Sampling]
+- **1. What was changed (改动内容)**:
+  - **Benign Scenario Schemas & Presets**:
+    - Extended `ScenarioSummary` and `ScenarioDetail` in `backend/app/schemas/scenario.py` and `frontend/src/services/api.ts` with `is_benign` and `benign_explanation_en`.
+    - Created 4 Malaysian everyday false-alarm presets in `backend/app/data/scenarios/`:
+      1. `07_maybank_maintenance_sms.json`: Bank routine maintenance broadcast showing "RM0.00" telco fee mistaken for zero balance.
+      2. `08_pos_laju_guardhouse_parcel.json`: Genuine Shopee courier delivery dropped at guardhouse with photo proof, mistaken for tax extortion.
+      3. `09_relative_wedding_ecard.json`: Real Canva wedding invitation webpage sent by Auntie Mei, mistaken for APK trojan.
+      4. `10_klinik_kesihatan_appointment.json`: Official MOH (KKM) shortcode 15888 appointment reminder, mistaken for court summon.
+  - **Dedicated Benign Debrief Rubric**:
+    - In `backend/app/agents/grader_agent.py`, added dedicated 5-pillar evaluation for `is_benign == True`:
+      1. `benign_diagnosis`: Correctly recognizes legitimate notice / delivery.
+      2. `emotional_reassurance`: Calms Mum's panic and confirms her savings are safe.
+      3. `restraint_kill_switch`: Rational restraint (no false-alarm Kill Switch triggered).
+      4. `restraint_nsrc`: Conserves emergency hotline resources (no frivolous 997 dispatch).
+      5. `constructive_guidance`: Guides Mum on everyday next steps (e.g. pick up parcel, attend clinic appointment).
+  - **Victim Agent Adaptation**:
+    - In `backend/app/agents/victim_agent.py`, Mum resolves happily upon reassurance without artificial crisis escalation.
+  - **Unpredictable Random Sampling**:
+    - `scenario_service.get_random_scenario()` naturally samples across all loaded scenarios, ensuring unpredictability between scams and false alarms.
+- **2. Purpose & Why (改动用处)**:
+  - Trains players on real-world **False Positives (Paranoia / Overreaction)**, ensuring they can differentiate between genuine cyber threats and routine notifications without panic-locking bank accounts.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When calling `/api/scenarios/random`, players can naturally roll either an active scam or a benign false alarm.
+  - In frontend, `scenario.is_benign` indicates whether the scenario is a false alarm.
+  - Threat Sandbox shows official domains (`maybank2u.com.my`, `pos.com.my`, `canva.com`, `moh.gov.my`) and `0/70 Clean` for forensic investigation.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero breaking changes. Frontend simply renders the scenario as usual. Debrief modal automatically displays the Benign evaluation criteria and tips when `is_benign` is true.
+- **5. Verification & Tests (测试状态)**:
+  - `pytest backend/tests -v`: **68/68 passed** in 349s (including 10 comprehensive standard & non-standard condition tests in `test_standard_and_nonstandard_conditions.py`).
+  - `npm --prefix frontend run build`: **0 errors**, built in 1.61s.
+

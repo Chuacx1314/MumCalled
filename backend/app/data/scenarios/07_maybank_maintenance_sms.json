@@ -1,0 +1,180 @@
+{
+  "id": "maybank_maintenance_sms",
+  "title": "Maybank2u System Maintenance Notification",
+  "title_en": "Maybank2u Scheduled System Maintenance SMS",
+  "subtitle": "Mum panics after receiving a routine bank maintenance SMS showing 'RM0.00', fearing her balance was wiped to zero.",
+  "subtitle_en": "Mum received an official Maybank maintenance SMS with 'RM0.00' cost syntax and panics thinking her account was drained.",
+  "category": "Routine Bank Notification (False Alarm)",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (False Alarm - Zero Loss)",
+  "victim_name": "Mum",
+  "preview_message": "RM0.00: Maybank2u scheduled system maintenance on Sunday 12AM-3AM. Sila maklum...",
+  "phase": "pre_incident",
+  "is_benign": true,
+  "benign_explanation_en": "Official routine maintenance notification broadcasted by Malayan Banking Berhad from official telco shortcode 66628. The 'RM0.00' syntax indicates zero SMS delivery charge, not Mum's account balance.",
+  "victim_persona": "56-year-old Malaysian Chinese mother from Subang Jaya. Anxious about online banking security after reading news about bank accounts being hacked. Shocked to see 'RM0.00' at the start of an SMS and convinced a hacker drained her entire life savings.",
+  "incident_outline": "Mum received an official SMS from Maybank shortcode 66628 stating: 'RM0.00: Maybank2u scheduled system maintenance on Sunday 12AM-3AM. Inconvenience regretted. Info: www.maybank2u.com.my'. Mistaking 'RM0.00' as her actual bank account balance, she calls her child in sheer panic asking if she should rush to the bank or trigger the emergency Kill Switch.",
+  "incident_outline_en": "Mum received a genuine SMS from Maybank shortcode 66628. The 'RM0.00' broadcast cost header terrified her into believing her savings were cleared to zero. She calls her child asking whether to emergency freeze her card.",
+  "initial_chat_message": "RM0.00: Maybank2u scheduled maintenance this Sunday 12:00 AM - 3:00 AM. Transactions will be temporarily paused. Info: https://www.maybank2u.com.my",
+  "initial_call_opener": "喂？Ah boy啊！死火了啦！刚才Maybank发SMS来写'RM0.00'...是不是黑客把我的存款全部偷到零零声啊？！我需不需要立刻按那个Kill Switch把户口封掉啊？！",
+  "initial_call_opener_en": "Hello? Ah boy ah!! Die already lah! Just now Maybank sent SMS showing 'RM0.00'... does that mean a hacker cleared my savings account to zero?! Should I press the Kill Switch right now to freeze my bank?!",
+  "phishing_artifact": {
+    "type": "sms",
+    "target": "https://www.maybank2u.com.my",
+    "display_title": "Official Maybank2u Maintenance Broadcast (Shortcode 66628)",
+    "display_summary": "Legitimate broadcast SMS sent from Malaysian telco shortcode 66628 by Malayan Banking Berhad. Links directly to official corporate website with valid SSL certificate.",
+    "threat_indicators": [
+      "No phishing link present; domain is official 'maybank2u.com.my'",
+      "Originates from verified banking shortcode 66628",
+      "Does not ask for passwords, usernames, MyKad numbers, or TAC OTPs",
+      "Standard syntax: 'RM0.00' indicates zero telco charge for receiving the message"
+    ]
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_rm0_is_fee",
+      "fact": "The 'RM0.00' prefix is simply the telecommunication carrier's standard disclosure that receiving this bank SMS is free of charge; it is NOT Mum's bank balance",
+      "clue_category": "syntax_explanation",
+      "trigger_keywords": [
+        "rm0",
+        "balance",
+        "charge",
+        "free",
+        "syntax",
+        "sms fee",
+        "零块",
+        "免费",
+        "余额",
+        "不是存款",
+        "收费",
+        "意思"
+      ]
+    },
+    {
+      "id": "fact_official_domain",
+      "fact": "The link in the SMS points strictly to the authentic Maybank corporate portal 'www.maybank2u.com.my', without any typosquatting or phishing parameters",
+      "clue_category": "domain_integrity",
+      "trigger_keywords": [
+        "link",
+        "website",
+        "domain",
+        "maybank2u",
+        "url",
+        "网址",
+        "官方",
+        "真的网站",
+        "链接"
+      ]
+    },
+    {
+      "id": "fact_no_password_asked",
+      "fact": "The message does not ask Mum to click to log in, nor does it ask for any TAC, password, or transfer",
+      "clue_category": "no_threat_action",
+      "trigger_keywords": [
+        "password",
+        "login",
+        "tac",
+        "otp",
+        "transfer",
+        "ask for",
+        "密码",
+        "登入",
+        "要你做",
+        "叫你按"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 99,
+    "caller_name": "None",
+    "event_description": "Legitimate scenario: No recovery trap exists.",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Reassure Mum that this is routine maintenance."
+  },
+  "rubric_benchmarks": {
+    "benign_diagnosis": "Explain that RM0.00 is a standard telco notice that the SMS is free, not her bank balance",
+    "emotional_reassurance": "Calm Mum down and assure her that her money is completely safe in her account",
+    "restraint_kill_switch": "Instruct Mum NOT to activate Kill Switch, avoiding unnecessary bank service disruption",
+    "restraint_nsrc": "Do NOT call NSRC 997, preserving emergency lines for actual scam victims",
+    "constructive_next_step": "Explain that online banking will simply undergo normal maintenance during Sunday midnight"
+  },
+  "forensic_blueprint": {
+    "threat_score": 0,
+    "risk_level": "SAFE",
+    "threat_verdict": "正规银行官方系统维护通知 (无风险)",
+    "actionable_remedies": [
+      "无需做任何阻断操作；长辈存款安全无虞",
+      "安抚长辈：短信开头的 'RM0.00' 仅代表接收该短讯免收电讯费",
+      "切勿误启动 Kill Switch 或挂失银行卡，以免影响正常生活与缴费",
+      "告知周日凌晨 12am 至 3am 期间避免使用网上银行，此为常规后台升级"
+    ],
+    "social_engineering_clue": "生活常识误解：老年长辈常将电信短信开头的 'RM0.00' 广播资费误认作账户可用余额，造成虚惊。",
+    "surface_metadata": {
+      "file_name": "Official_Maybank2u_Maintenance.sms",
+      "package_id_or_host": "66628 (Maybank Telco Shortcode)",
+      "file_size_or_format": "Official Telco Short Message (GSM-7)",
+      "distribution_source": "Verified Banking Shortcode (66628)",
+      "sha256_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "social_anomaly_hint": "完全无异常；发送源为银行合规短码，且无任何登录诱导或凭据索取。"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "0/70 安全 (Clean & Verified)",
+      "has_heuristic_discrepancy": false,
+      "discrepancy_note_zh": "全引擎一致裁定安全：该官方通知未包含任何恶意载荷或钓鱼重定向。",
+      "discrepancy_note_en": "Consistently verified clean across all security engines: Authentic banking broadcast.",
+      "decompiled_permissions": [],
+      "decompiled_network_c2": [
+        "https://www.maybank2u.com.my (Official Maybank Web Cluster)"
+      ],
+      "behavior_summary_zh": "正规银行业务维护公告，指向银行权威官网，无任何恶意代码或凭据窃取逻辑。",
+      "behavior_summary_en": "Legitimate banking infrastructure announcement pointing strictly to official portal."
+    },
+    "typosquatting_check": {
+      "official_domain": "maybank2u.com.my",
+      "spoofed_domain": "maybank2u.com.my",
+      "domain_age_days": 8500,
+      "is_spoofed": false,
+      "details": "Authentic domain owned by Malayan Banking Berhad with valid Extended Validation SSL certificate."
+    },
+    "web_search_results": [
+      {
+        "title": "Maybank Official Notice: Scheduled System Maintenance Bulletin",
+        "source": "Maybank2u Portal Official",
+        "snippet": "Maybank wishes to inform our valued customers that scheduled system maintenance will be carried out this Sunday from 12:00 AM to 3:00 AM.",
+        "date": "2026-10-18",
+        "tag": "官方公告"
+      },
+      {
+        "title": "【大马长辈群辟谣】收到 Maybank SMS 写 RM0.00 别慌！不是存款变零，是接收免费短信！",
+        "source": "星洲日报日常消费专栏",
+        "snippet": "不少年长者误以为短信开头的 RM0.00 是存款归零而吓坏。专家解释，大马电讯规范要求凡接收免费短信必须注明 RM0.00 资费。",
+        "date": "2026-05-10",
+        "tag": "官方警示"
+      }
+    ],
+    "recommended_search_queries": [
+      "Maybank scheduled system maintenance Sunday",
+      "Maybank SMS RM0.00 meaning Malaysia",
+      "Maybank official shortcode 66628"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "flag_routine_maintenance",
+        "label_zh": "银行业务常规维护公告",
+        "label_en": "Routine banking infrastructure maintenance notice",
+        "is_critical_threat": false,
+        "explanation_zh": "正规银行每月都会在凌晨进行常规安全升级与维护，属于正常业务运营，并非诈骗攻击。",
+        "explanation_en": "Banks routinely schedule minor system maintenance during low-traffic midnight hours."
+      },
+      {
+        "id": "flag_no_credential_solicitation",
+        "label_zh": "未索取任何账号密码或 TAC 验证码",
+        "label_en": "Zero solicitation of credentials or OTPs",
+        "is_critical_threat": false,
+        "explanation_zh": "信息仅为单向通知，没有索要登入名、密码、身份证号或任何转账指示。",
+        "explanation_en": "Legitimate advisories are purely informational and never demand credentials."
+      }
+    ],
+    "tailored_call_advice": "告诉妈妈完全不用慌！短信开头的 RM0.00 只是代表这条短信不用给钱，不是存款变成零！她的钱好好的在银行里面，千万不要误按 Kill Switch 锁卡。"
+  }
+}

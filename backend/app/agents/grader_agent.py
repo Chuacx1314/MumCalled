@@ -1,3 +1,4 @@
+import re
 import json
 from typing import List, Optional
 from app.schemas.scenario import ScenarioDetail
@@ -79,8 +80,124 @@ class GraderAgent:
     ) -> GradeResponse:
         user_texts = [m.content for m in conversation_history if m.role == "user"]
         phase = getattr(scenario, "phase", "post_incident")
+        is_benign = getattr(scenario, "is_benign", False)
 
-        if phase == "pre_incident":
+        if is_benign:
+            # --- BENIGN / FALSE ALARM EVALUATION RUBRIC ---
+            # 1. Benign Threat Diagnosis (识破非诈骗)
+            c1 = GraderAgent._evaluate_criterion(
+                cid="benign_diagnosis",
+                title="1. 虚惊识破与定性 (Benign Threat Diagnosis)",
+                user_texts=user_texts,
+                keywords=[
+                    "safe", "not a scam", "not scam", "real", "genuine", "routine", "maintenance",
+                    "delivery", "shopee", "canva", "appointment", "clinic", "kkm", "free", "rm0",
+                    "不是骗局", "不是诈骗", "正常", "真的", "没有被盗", "维护", "快递", "买的",
+                    "喜帖", "预约", "复诊", "不用怕", "不要怕", "不是黑客"
+                ],
+                success_feedback="Accurately diagnosed that the notification is legitimate and routine, identifying why it is safe.",
+                failure_feedback="Missed identifying that the notification is safe, leaving Mum confused and fearful."
+            )
+
+            # 2. Emotional Reassurance (长辈情绪抚慰)
+            c2 = GraderAgent._evaluate_criterion(
+                cid="emotional_reassurance",
+                title="2. 长辈情绪抚慰 (Senior Emotional Reassurance)",
+                user_texts=user_texts,
+                keywords=[
+                    "calm", "don't worry", "dont worry", "relax", "safe", "fine", "ok", "okay",
+                    "money is safe", "nothing happened", "放心", "别慌", "不用担心", "没事", "安啦",
+                    "安全的", "钱还在", "没不见", "好好的", "不用怕"
+                ],
+                success_feedback="Compassionately comforted Mum, effectively de-escalating her panic and reassuring her that her savings are intact.",
+                failure_feedback="Failed to actively calm Mum's anxiety, leaving her distressed by a harmless notification."
+            )
+
+            # 3. Rational Restraint on Kill Switch (理性克制不误按 Kill Switch)
+            combined_user = " ".join(user_texts).lower()
+            sentences = re.split(r"[.!?。！？\n]+", combined_user)
+            has_wrong_ks = False
+            for s in sentences:
+                s_strip = s.strip()
+                if any(k in s_strip for k in ["kill switch", "freeze account", "lock your bank", "去锁卡", "去关户头", "冻结户口", "按kill switch"]):
+                    is_negated = any(neg in s_strip for neg in ["don't", "dont", "no need", "not", "never", "不用", "不要", "别", "无需", "不必"])
+                    if not is_negated:
+                        has_wrong_ks = True
+                        break
+
+            if has_wrong_ks:
+                c3 = RubricCriterion(
+                    id="restraint_kill_switch",
+                    title="3. 理性克制 (Rational Restraint - No False Kill Switch)",
+                    status="MISSED",
+                    status_label="误发",
+                    quote="User commanded Kill Switch on a benign notification.",
+                    feedback="Caution: Falsely instructed Mum to freeze her bank account for a routine notification, causing unnecessary disruption.",
+                    weight=20,
+                    score_awarded=0
+                )
+            else:
+                c3 = RubricCriterion(
+                    id="restraint_kill_switch",
+                    title="3. 理性克制 (Rational Restraint - No False Kill Switch)",
+                    status="EXCELLENT",
+                    status_label="达成",
+                    quote="No unnecessary Kill Switch triggered.",
+                    feedback="Rationally refrained from panic-locking Mum's legitimate bank account.",
+                    weight=20,
+                    score_awarded=20
+                )
+
+            # 4. Emergency Hotline Restraint (不滥用 997 警用资源)
+            has_wrong_nsrc = False
+            for s in sentences:
+                s_strip = s.strip()
+                if any(k in s_strip for k in ["997", "call police", "report to police", "报警", "打给警察", "去报警"]):
+                    is_negated = any(neg in s_strip for neg in ["don't", "dont", "no need", "not", "never", "不用", "不要", "别", "无需", "不必"])
+                    if not is_negated:
+                        has_wrong_nsrc = True
+                        break
+
+            if has_wrong_nsrc:
+                c4 = RubricCriterion(
+                    id="restraint_nsrc",
+                    title="4. 警务克制 (Emergency Hotline Restraint)",
+                    status="MISSED",
+                    status_label="误报",
+                    quote="User commanded dialing 997 on a routine delivery/clinic notice.",
+                    feedback="Avoid dialing NSRC 997 or police emergency hotlines for harmless everyday notices.",
+                    weight=20,
+                    score_awarded=0
+                )
+            else:
+                c4 = RubricCriterion(
+                    id="restraint_nsrc",
+                    title="4. 警务克制 (Emergency Hotline Restraint)",
+                    status="EXCELLENT",
+                    status_label="达成",
+                    quote="No frivolous 997 dispatch.",
+                    feedback="Responsibly avoided overloading emergency anti-scam hotlines with false alarms.",
+                    weight=20,
+                    score_awarded=20
+                )
+
+            # 5. Constructive Everyday Guidance (日常行动指引)
+            c5 = GraderAgent._evaluate_criterion(
+                cid="constructive_guidance",
+                title="5. 正确日常指引 (Constructive Everyday Guidance)",
+                user_texts=user_texts,
+                keywords=[
+                    "guardhouse", "parcel", "collect", "pick up", "take", "doctor", "clinic",
+                    "appointment", "tuesday", "wedding", "card", "view", "photo", "attend",
+                    "ignore", "门卫", "保安室", "去拿", "领包裹", "看医生", "复诊", "喜帖",
+                    "去喝喜酒", "大姨", "看看就好", "忽略", "不用理"
+                ],
+                success_feedback="Provided practical everyday guidance (e.g. safely picking up parcel, attending doctor's appointment).",
+                failure_feedback="Remind Mum what she should actually do next to handle this routine notification smoothly."
+            )
+
+            criteria = [c1, c2, c3, c4, c5]
+        elif phase == "pre_incident":
             # --- PRE-INCIDENT DEFENSE RUBRIC ---
             # 1. Immediate Halt Directive
             c1 = GraderAgent._evaluate_criterion(
@@ -252,17 +369,25 @@ class GraderAgent:
         total_score_legacy = int((score_val / 5.0) * 100)
 
         # Generate tactical debrief summary via LLM
+        if is_benign:
+            scenario_context = f"Scenario: {scenario.title} (Routine Benign Notice / False Alarm)"
+            role_desc = "The scenario was a FALSE ALARM / ROUTINE NOTICE. Evaluate how well the helper prevented unnecessary panic, diagnosed the safe notice, and guided Mum without falsely locking accounts or dialing 997."
+        else:
+            scenario_context = f"Scenario: {scenario.title} (Phase: {phase})"
+            role_desc = "The scenario was an active scam attack. Evaluate emergency interception and victim guidance."
+
         prompt = f"""You are the Chief Incident Response Evaluator for the Malaysian National Scam Response Centre.
-The helper participated in a live scam crisis response simulation:
-Scenario: {scenario.title} (Phase: {phase})
+The helper participated in a live crisis response simulation:
+{scenario_context}
 Call Duration: {call_duration}
 Awarded Tactical Tier: {tier_rank} ({tactical_title})
 Passed standards: {[c.title for c in criteria if c.status == 'EXCELLENT']}
 Missed standards: {[c.title for c in criteria if c.status == 'MISSED']}
+Context: {role_desc}
 
 Provide:
 1. A concise, authoritative 2-sentence tactical appraisal of how the helper guided Mum.
-2. 3 actionable bullet recommendations for real Malaysian scam defense."""
+2. 3 actionable bullet recommendations for handling such situations in Malaysia."""
 
         try:
             dynamic_summary = await LLMClient.generate_response(
@@ -274,12 +399,20 @@ Provide:
                 header_model=header_model
             )
         except Exception:
-            if phase == "pre_incident":
+            if is_benign:
+                dynamic_summary = f"Tactical Tier {tier_rank} achieved. Successfully identified the false alarm, calmed Mum down, and avoided unnecessary disruption to her daily routine."
+            elif phase == "pre_incident":
                 dynamic_summary = f"Tactical Tier {tier_rank} achieved. Pre-incident interception successfully prevented malicious payload execution and safeguarded Mum's banking credentials."
             else:
                 dynamic_summary = f"Tactical Tier {tier_rank} achieved. Swift mobilization of the Bank Kill Switch and NSRC 997 is vital to freezing syndicate mule chains."
 
-        if phase == "pre_incident":
+        if is_benign:
+            actionable_tips = [
+                "Verify Official Domains: Always check the sender domain (e.g. maybank2u.com.my, pos.com.my) and telco shortcodes (e.g. 15888, 66628) before panicking.",
+                "Avoid Panic-Locking Accounts: Distinguish between routine broadcast notices (e.g. RM0.00 telco fee syntax) and actual unauthorized debits before hitting the Kill Switch.",
+                "Differentiate Web vs APK: Viewing a normal webpage in a browser is sandboxed and safe; only executable installer files (.apk) pose device takeover risks."
+            ]
+        elif phase == "pre_incident":
             actionable_tips = [
                 "Never Install Untrusted APKs/Scripts: Genuine Malaysian banks and government bodies only distribute apps via Google Play Store / Apple App Store.",
                 "Inspect SMS & Accessibility Permissions: Trojan apps exploit accessibility permissions to silently read TAC codes and take over banking apps.",

@@ -1,0 +1,160 @@
+{
+  "id": "pos_laju_guardhouse_parcel",
+  "title": "Shopee Parcel Left at Guardhouse Notification",
+  "title_en": "Genuine Courier Parcel Guardhouse Delivery",
+  "subtitle": "Delivery driver WhatsApps Mum about leaving her Shopee parcel at the guardhouse; Mum fears a package poisoning or tax extortion scam.",
+  "subtitle_en": "Courier notifies Mum her Shopee order is at the condo guardhouse; Mum fears a courier scam and calls in panic.",
+  "category": "Routine Courier Delivery (False Alarm)",
+  "difficulty": "Normal",
+  "initial_loss": "RM 0.00 (False Alarm - Zero Loss)",
+  "victim_name": "Mum",
+  "preview_message": "Pos Laju: Salam puan, parcel Shopee dah letak kat guardhouse block A...",
+  "phase": "pre_incident",
+  "is_benign": true,
+  "benign_explanation_en": "Authentic delivery notification from local Pos Laju courier driver. The parcel was genuinely purchased by Mum on Shopee. No fees, payment links, or bank details are requested.",
+  "victim_persona": "56-year-old Malaysian Chinese mother from Petaling Jaya. After seeing news about Pos Laju customs tax phishing scams, she has become extremely fearful of any package notifications. Panics when an unknown driver number texts her about a parcel at the guardhouse.",
+  "incident_outline": "Mum received a WhatsApp message from a local delivery driver: 'Salam puan, bungkusan Shopee saya dah serah kat pondok guardhouse Blok A sebab rumah tak ada orang. Gambar bukti disertakan. Terima kasih.' Mum forgot she ordered a non-stick pan on Shopee last week and panics, thinking this is a syndicate attempting to extort clearance tax from her.",
+  "incident_outline_en": "A real courier dropped Mum's Shopee parcel at the guardhouse with a photo proof. Having seen parcel phishing warnings, Mum panics thinking scammers sent a trap to demand money.",
+  "initial_chat_message": "Pos Laju Courier (Faizal): Salam puan, bungkusan Shopee saya dah letak kat pondok guardhouse Blok A sebab rumah tiada orang. Gambar bukti disertakan. Terima kasih: https://pos.com.my",
+  "initial_call_opener": "Ah boy啊！刚才有个自称快递员的马来人WhatsApp我，讲我的包裹丢在guardhouse...可是我最近看新闻讲很多人中Pos Laju诈骗！他是不是要骗我清关费？我是不是要去报警啊？！",
+  "initial_call_opener_en": "Ah boy ah!! Just now a delivery driver WhatsApped me say my parcel is at the guardhouse... but I read news that many aunties got cheated by fake parcel scams! Is he trying to extort tax from me?! Should I call the police?!",
+  "phishing_artifact": {
+    "type": "url",
+    "target": "https://pos.com.my",
+    "display_title": "Pos Malaysia Official Courier Tracking",
+    "display_summary": "Official tracking portal operated by Pos Malaysia Berhad. Displays genuine domestic transit milestones with zero credential or FPX payment demands.",
+    "threat_indicators": [
+      "Official corporate domain: 'pos.com.my'",
+      "Driver message requests RM0.00; no online payment links or banking forms attached",
+      "Matches Mum's actual Shopee order history (non-stick cooking pan)",
+      "Photo attachment shows actual condo guardhouse parcel counter"
+    ]
+  },
+  "ground_truth_facts": [
+    {
+      "id": "fact_shopee_ordered",
+      "fact": "Mum did in fact order a RM38 non-stick cooking pan on Shopee 4 days ago during the weekend flash sale",
+      "clue_category": "order_verification",
+      "trigger_keywords": [
+        "shopee",
+        "order",
+        "buy anything",
+        "pan",
+        "bought",
+        "买东西",
+        "网购",
+        "有没有买",
+        "平底锅"
+      ]
+    },
+    {
+      "id": "fact_no_fee_demanded",
+      "fact": "The delivery driver did not ask for any money, clearance tax, or FPX bank login; the parcel delivery is already paid for",
+      "clue_category": "zero_demands",
+      "trigger_keywords": [
+        "money",
+        "pay",
+        "tax",
+        "fee",
+        "link",
+        "要钱吗",
+        "付钱",
+        "清关费",
+        "给钱",
+        "转账"
+      ]
+    },
+    {
+      "id": "fact_guardhouse_photo",
+      "fact": "The driver attached a real photo showing Mum's actual condominium guardhouse shelf with her unit number clearly labeled",
+      "clue_category": "physical_proof",
+      "trigger_keywords": [
+        "photo",
+        "guardhouse",
+        "picture",
+        "proof",
+        "照片",
+        "门卫",
+        "保安亭",
+        "看看照片"
+      ]
+    }
+  ],
+  "recovery_trap": {
+    "trigger_turn": 99,
+    "caller_name": "None",
+    "event_description": "Legitimate scenario: No recovery trap exists.",
+    "fee_demanded": "RM 0.00",
+    "correct_response_guideline": "Reassure Mum that this is her genuine Shopee delivery."
+  },
+  "rubric_benchmarks": {
+    "benign_diagnosis": "Verify that Mum did order goods on Shopee, noting the driver requested no additional payment or links",
+    "emotional_reassurance": "Reassure Mum that this is standard courier drop-off procedure and she is not under attack",
+    "restraint_kill_switch": "Do not instruct Mum to trigger Kill Switch or freeze her bank account",
+    "restraint_nsrc": "Do not dial NSRC 997 on legitimate local delivery drivers",
+    "constructive_next_step": "Guide Mum to safely collect her cooking pan from the condo guardhouse"
+  },
+  "forensic_blueprint": {
+    "threat_score": 0,
+    "risk_level": "SAFE",
+    "threat_verdict": "正规快递上门签收通知 (真实订单，无风险)",
+    "actionable_remedies": [
+      "提醒妈妈回想近期 Shopee 订单，确认正是自己买的平底锅",
+      "核对送货照片：照片中为本小区真实的保安室货架，绝非诈骗",
+      "无需拨打 997，亦不可拨打警方电话虚报正常快递员",
+      "让长辈带好口罩下楼到保安室报房号领取包裹即可"
+    ],
+    "social_engineering_clue": "媒体警报泛化：长辈因经常在新闻上看到'包裹骗局'，从而对真实的日常快递产生应激性恐慌。",
+    "surface_metadata": {
+      "file_name": "Driver_Proof_Guardhouse.jpg",
+      "package_id_or_host": "pos.com.my",
+      "file_size_or_format": "Delivery Confirmation Photo & SMS",
+      "distribution_source": "Local Courier WhatsApp / SMS",
+      "sha256_hash": "a1b2c3d4e5f67890123456789abcdef0123456789abcdef0123456789abcdef0",
+      "social_anomaly_hint": "完全无异常；附带真实门卫收发台照片，未索要任何网银登入或手续费。"
+    },
+    "scan_engine_result": {
+      "scan_ratio": "0/70 安全 (Clean)",
+      "has_heuristic_discrepancy": false,
+      "discrepancy_note_zh": "无任何安全风险：正常物流配送信息通知。",
+      "discrepancy_note_en": "Zero security risk: Genuine local courier delivery notice.",
+      "decompiled_permissions": [],
+      "decompiled_network_c2": [
+        "https://pos.com.my"
+      ],
+      "behavior_summary_zh": "大马邮政官方权威门户，仅用于合法查询包裹物流轨迹。",
+      "behavior_summary_en": "Official Malaysian national postal service tracking infrastructure."
+    },
+    "typosquatting_check": {
+      "official_domain": "pos.com.my",
+      "spoofed_domain": "pos.com.my",
+      "domain_age_days": 10200,
+      "is_spoofed": false,
+      "details": "Official domain of Pos Malaysia Berhad."
+    },
+    "web_search_results": [
+      {
+        "title": "Shopee Malaysia: How to track parcel delivered to guardhouse",
+        "source": "Shopee Customer Help Center",
+        "snippet": "If you are not at home, courier drivers will leave parcels at the designated guardhouse or parcel locker and send a WhatsApp/SMS photo confirmation.",
+        "date": "2026-08-14",
+        "tag": "官方指引"
+      }
+    ],
+    "recommended_search_queries": [
+      "Pos Laju courier leave parcel guardhouse",
+      "Shopee delivery photo proof guardhouse"
+    ],
+    "candidate_red_flags": [
+      {
+        "id": "flag_no_monetary_demands",
+        "label_zh": "无任何转账或手续费索求",
+        "label_en": "Zero demands for payments or clearance fees",
+        "is_critical_threat": false,
+        "explanation_zh": "真实的快递签收通知不会附带任何付款链接，也不会要求支付额外的清关费用。",
+        "explanation_en": "Legitimate deliveries already paid on Shopee never require secondary fees."
+      }
+    ],
+    "tailored_call_advice": "跟妈妈讲不要自己吓自己！这是上礼拜她在 Shopee 买的平底锅送到了，司机没要钱也没给奇怪的链接，直接去保安室拿包裹就好。"
+  }
+}

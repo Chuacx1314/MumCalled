@@ -37,6 +37,7 @@ class ScenarioSummary(BaseModel):
     subtitle_en: Optional[str] = None
     news_source_citation: Optional[str] = None
     is_existing: Optional[bool] = False
+    is_benign: Optional[bool] = False  # True if this is a benign / false alarm scenario
 
 class ScenarioDetail(ScenarioSummary):
     victim_persona: str
@@ -51,3 +52,5 @@ class ScenarioDetail(ScenarioSummary):
     recovery_trap: RecoveryTrap
     rubric_benchmarks: Dict[str, Any]
     forensic_blueprint: Optional[ForensicBlueprint] = None
+    is_benign: Optional[bool] = False
+    benign_explanation_en: Optional[str] = None

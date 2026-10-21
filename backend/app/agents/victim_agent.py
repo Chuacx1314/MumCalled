@@ -180,11 +180,20 @@ class VictimAgent:
         loss_amount = None
         phase_transition = None
 
-        # Relax pre_incident escalation to turn 5 to give players adequate investigation window
-        if phase == "pre_incident" and (has_bad_advice or (turn_count >= 5 and not (has_halt or has_threat or has_disposal))):
+        # Relax pre_incident escalation to turn 5 to give players adequate investigation window (scam scenarios only)
+        is_benign = getattr(scenario, "is_benign", False)
+        if not is_benign and phase == "pre_incident" and (has_bad_advice or (turn_count >= 5 and not (has_halt or has_threat or has_disposal))):
             crisis_escalated = True
             loss_amount = "RM 3,800.00"
             phase_transition = "post_incident"
+        
+        # Check for reassurance in benign scenarios
+        has_benign_reassurance = any(k in user_msg_lower for k in [
+            "safe", "not scam", "not a scam", "real", "genuine", "maintenance", "delivery",
+            "shopee", "canva", "appointment", "clinic", "kkm", "rm0", "free", "don't worry",
+            "dont worry", "calm down", "放心", "别慌", "不是骗局", "不是诈骗", "正常", "真的",
+            "维护", "快递", "平底锅", "喜帖", "复诊", "不用怕", "没事", "安啦", "不用按", "假警报", "虚惊"
+        ])
         
         # 4. Determine emotional state & auto-hangup
         user_said_goodbye = any(k in user_message.lower() for k in [
@@ -198,6 +207,16 @@ class VictimAgent:
         elif user_said_goodbye or has_goodbye:
             emotional_state = "RESOLVED"
             suggest_hangup = True
+        elif is_benign:
+            if has_benign_reassurance:
+                emotional_state = "RESOLVED"
+                suggest_hangup = True
+            elif turn_count >= 2:
+                emotional_state = "CALMED"
+                suggest_hangup = False
+            else:
+                emotional_state = "DISTRESSED"
+                suggest_hangup = False
         elif phase == "pre_incident":
             # In pre-incident: Mum resolves if told not to install/open and told to delete/block or explained it's a scam
             if has_halt and (has_disposal or has_threat or turn_count >= 2):
@@ -266,13 +285,17 @@ Your reaction: You are desperate to get your money back, so you are very tempted
         lang_lower = (language or "english").lower().strip()
         if lang_lower in ["chinese", "zh"]:
             lang_instruction = "LANGUAGE REQUIREMENT: You MUST speak in colloquial Malaysian Chinese (大马华语). Use authentic phrasing ('哎哟 ah boy', '好彩打来问你', '那个apk原来是木马啊', '我现在立刻去删掉拉黑'). Do NOT speak English except for technical terms like 'APK', 'Kill Switch', 'TAC'."
-            if phase == "pre_incident":
+            if is_benign:
+                hangup_phrase = "You MUST finish by clearly stating you are relieved that it's just a false alarm/routine matter and hanging up the phone to continue your day (e.g. '哎哟好彩有问你 ah boy！吓死我以为被偷钱，原来越是虚惊一场！我现在放心了，先盖电话了啊，bye bye！')."
+            elif phase == "pre_incident":
                 hangup_phrase = "You MUST finish by clearly stating you are relieved and hanging up the phone right now to delete the file/message and block the scammer (e.g. '好彩有打来问你 ah boy！我现在立刻去把它删掉拉黑，先盖电话了啊，bye bye！')."
             else:
                 hangup_phrase = "You MUST finish by clearly stating you are hanging up the phone right now (e.g. '好彩有你在 ah boy，我现在立刻去按那个 Kill Switch 还有打 997！我先盖电话去弄了啊，bye bye！')."
         else:
             lang_instruction = "LANGUAGE REQUIREMENT: You MUST speak in authentic English with natural colloquial warmth (Malaysian mother talking to her child): 'Aiyo boy ah...', 'so lucky I ask you first', 'alamak', 'lor', 'mah', 'lah'."
-            if phase == "pre_incident":
+            if is_benign:
+                hangup_phrase = "You MUST finish by clearly stating you are relieved that it's just a harmless false alarm and hanging up the phone happily (e.g. 'Aiyoyo so lucky I ask you first boy ah! Scared me die, so it is just a normal notice! I am relieved now, hang up first ah, bye bye!')."
+            elif phase == "pre_incident":
                 hangup_phrase = "You MUST finish by clearly stating you are relieved and hanging up the phone right now to delete the file and block the scammer (e.g. 'So lucky I called you first boy ah! I go delete the file and block this scammer now, hang up first ah, bye bye!')."
             else:
                 hangup_phrase = "You MUST finish by clearly stating you are hanging up the phone right now (e.g. 'Okay okay, I go open Maybank app now and press Kill Switch, then call 997! I hang up first ah, bye bye!')."

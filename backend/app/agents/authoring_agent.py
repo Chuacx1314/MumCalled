@@ -258,13 +258,20 @@ class AutoHydrationService:
         raw_data["phishing_artifact"] = artifact
 
         # 5. Validate/Hydrate Forensic Blueprint
+        is_benign = bool(raw_data.get("is_benign", False))
+        raw_data["is_benign"] = is_benign
         bp = raw_data.get("forensic_blueprint") or {}
-        if not bp.get("threat_score"):
-            bp["threat_score"] = 98
-        if not bp.get("risk_level"):
-            bp["risk_level"] = "CRITICAL"
-        if not bp.get("threat_verdict"):
-            bp["threat_verdict"] = "高危恶意程序 / 凭据窃取钓鱼攻击"
+        if is_benign:
+            bp["threat_score"] = 0
+            bp["risk_level"] = "SAFE"
+            bp["threat_verdict"] = "正规日常通知 (无风险)"
+        else:
+            if not bp.get("threat_score"):
+                bp["threat_score"] = 98
+            if not bp.get("risk_level"):
+                bp["risk_level"] = "CRITICAL"
+            if not bp.get("threat_verdict"):
+                bp["threat_verdict"] = "高危恶意程序 / 凭据窃取钓鱼攻击"
 
         # Surface Metadata
         surface = bp.get("surface_metadata") or {}

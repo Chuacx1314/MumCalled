@@ -54,6 +54,24 @@ FALLBACK_LEADS = [
         "date": "2026-04-03",
         "threat_vector": "zip_vbs",
         "summary": "Victim received a ZIP archive disguised as EPF authorization documents containing double-extension keylogger scripts."
+    },
+    {
+        "headline": "Maybank clarifies routine system maintenance SMS broadcasts, confirms RM0.00 indicates zero telco charge",
+        "headline_zh": "Maybank 官方澄清常规系统维护短讯，确认 RM0.00 仅代表电讯广播免收短信费而非存款归零",
+        "source": "Fintech News Malaysia",
+        "source_zh": "大马金融科技资讯 (Fintech News)",
+        "date": "2026-04-14",
+        "threat_vector": "sms",
+        "summary": "Bank assures public that routine maintenance SMS broadcasts showing RM0.00 fee syntax indicate free SMS reception and do not affect account savings."
+    },
+    {
+        "headline": "Shopee and Pos Laju advise consumers on genuine guardhouse parcel drop-off verification",
+        "headline_zh": "Shopee 与大马邮政提醒：真实快递员放包裹于公寓保安亭会有送达照片且绝不索取清关手续费",
+        "source": "The Star Consumer Guide",
+        "source_zh": "星洲日报日常消费专栏",
+        "date": "2026-04-11",
+        "threat_vector": "url",
+        "summary": "Logistics providers advise shoppers that genuine couriers leaving items at condo guardhouses send photo proof and never demand additional online tax or FPX payments."
     }
 ]
 
