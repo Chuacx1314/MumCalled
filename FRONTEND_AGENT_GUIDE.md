@@ -1,48 +1,82 @@
-# 🤖 Frontend AI Agent Development & UI Collaboration Guide
+# 🤖 Team & AI Agent Development Protocol (团队与 AI 协同开发指南)
 
-> **Target Audience**: Teammate and Teammate's AI Coding Agent (Cursor, Claude Code, Antigravity, Copilot, etc.)  
+> **Target Audience**: Team Members and AI Coding Agents (Cursor, Claude Code, Antigravity, Copilot, etc.)  
 > **Project**: ScamShield AI (Cyber Defense Training Simulator - Track 3)  
 > **Repository**: [https://github.com/chenxi1227/HackAi](https://github.com/chenxi1227/HackAi)  
-> **Live Production**: [https://hackai.chuachenxi7.workers.dev/](https://hackai.chuachenxi7.workers.dev/)
+> **Live Production**: [https://hackai.chuachenxi7.workers.dev/](https://hackai.chuachenxi7.workers.dev/)  
+> **Live Backend API**: [https://hackai-backend-9ltl.onrender.com](https://hackai-backend-9ltl.onrender.com) (Swagger Docs: [/docs](https://hackai-backend-9ltl.onrender.com/docs))  
+> **Central Change Ledger**: [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md)
 
 ---
 
-## 🎯 1. Division of Labor & Scope Boundaries
+## 🌟 1. Core Collaboration Principles & Scope
 
-- **Your Responsibility**: Everything inside `/frontend` (React 19 components, Tailwind CSS v4 styling, UX interactions, responsive layouts, audio UI).
-- **Backend Responsibility**: Managed by the backend teammate under `/backend` (FastAPI, Google Gemini Dual-Tier 3.x Flash agents, prompts, scoring rubrics).
-- **CRITICAL AGENT RULE**: **Do NOT modify or delete files in `/backend`**. All backend APIs are already deployed and running live on the cloud.
+- **Primary Teammate Domain**: `/frontend` (React 19, Tailwind CSS v4, Lucide icons, audio controls, WhatsApp simulator layout).
+- **Primary Backend Domain**: `/backend` (FastAPI, Google Gemini Dual-Tier 3.x Flash agents, scoring rubrics, NSRC 997 integration).
+- **Two-Way Flexibility**:
+  - The frontend teammate (and their agent) **IS PERMITTED** to modify backend code if needed for a feature!
+  - However, all modifications across stacks must follow the **Four Golden Rules** below to protect production stability.
 
 ---
 
-## ☁️ 2. Live Cloud Backend & API Contract
+## 🛡️ 2. The Four Golden Rules
 
-You **do NOT need to install Python, virtual environments, or configure Gemini API keys**. The backend is already deployed, authenticated, and kept alive 24/7 on the cloud:
+### Rule 1: Feature Branch Isolation (`frontend-dev` ➔ `main`)
+- Production branch `main` is tied directly to the live Cloudflare Pages and Render auto-deployments.
+- **Always develop in `frontend-dev` (or `feat/*`)**:
+  ```bash
+  git checkout -b frontend-dev
+  ```
+- Cloudflare automatically creates a preview URL for `frontend-dev`.
+- Once verified and clean, merge `frontend-dev` into `main` to trigger the production deployment.
 
-- **Live Backend API**: `https://hackai-backend-9ltl.onrender.com`
-- **Interactive Swagger API Docs**: [https://hackai-backend-9ltl.onrender.com/docs](https://hackai-backend-9ltl.onrender.com/docs)
-- **API Client Source of Truth**: All frontend API functions and TypeScript interfaces are defined in:
+### Rule 2: Dependency & Lockfile Governance
+- **Adding npm packages**: If an agent installs a new npm dependency, it **MUST commit both `package.json` AND `package-lock.json`**. Verify it is compatible with React 19.
+- **Adding Python packages**: If an agent installs a Python dependency, it **MUST update `backend/requirements.txt`**.
+- Any new dependency must be documented in `COLLABORATION_LOG.md`.
+
+### Rule 3: API Contract & Backward Compatibility
+- **Backward-Compatible First**: Always prefer adding new optional fields to API schemas rather than deleting or renaming existing fields.
+- **Single Source of Truth**: All frontend API client functions and TypeScript interfaces live in:
   📁 [`frontend/src/services/api.ts`](./frontend/src/services/api.ts)
+- If you make a breaking change or add a new endpoint, you **MUST**:
+  1. Update `backend/app/schemas/`.
+  2. Update `frontend/src/services/api.ts`.
+  3. Mark `[BREAKING CHANGE]` in `COLLABORATION_LOG.md`.
+  4. Test against the interactive Swagger docs: `https://hackai-backend-9ltl.onrender.com/docs`.
 
-### Local Environment Setup (1 Step)
-Create `frontend/.env` with the following contents:
-```env
-VITE_API_BASE=https://hackai-backend-9ltl.onrender.com
-VITE_APP_ACCESS_TOKEN=sk_live_NJEm4wrJtVJe9FFotC93SV8JjGRbJ9A4ipQaGQrFEj0
-```
-Run the local dev server:
-```bash
-cd frontend
-npm install
-npm run dev
-```
-`api.ts` automatically attaches `X-App-Security-Token` to all outgoing requests. Your local frontend will communicate seamlessly with the cloud AI!
+### Rule 4: Environment Variable Hygiene & Central Logging
+- **Never commit `.env`** (it is protected by `.gitignore`).
+- If you add any new environment variable:
+  1. Add it to `frontend/.env.example` or `backend/.env.example` with dummy values.
+  2. Document its purpose and default in `COLLABORATION_LOG.md`.
+  3. Update Cloudflare Pages / Render environment variables in their dashboards.
 
 ---
 
-## 🧩 3. Key Frontend Components Map
+## ⚡ 3. Local Setup for Frontend Development (Zero Python Needed)
 
-All UI code is located under `frontend/src/`:
+You do **NOT** need to install Python or configure Gemini keys locally:
+1. In `frontend/.env`:
+   ```env
+   VITE_API_BASE=https://hackai-backend-9ltl.onrender.com
+   VITE_APP_ACCESS_TOKEN=sk_live_NJEm4wrJtVJe9FFotC93SV8JjGRbJ9A4ipQaGQrFEj0
+   ```
+2. Install & run:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+3. Quality Gate check before committing:
+   ```bash
+   npm --prefix frontend run build
+   ```
+   (Must complete with **0 TypeScript / CSS build errors**).
+
+---
+
+## 🧩 4. Frontend Component Architecture
 
 | Component File | Role / Feature in Simulator |
 | :--- | :--- |
@@ -59,36 +93,20 @@ All UI code is located under `frontend/src/`:
 
 ---
 
-## 🛠️ 4. Tech Stack & Agent Coding Conventions
+## 📝 5. Mandatory Agent Protocol: Updating `COLLABORATION_LOG.md`
 
-- **Framework**: React 19 (`react`, `react-dom`)
-- **Build Tool**: Vite 8
-- **Styling**: Tailwind CSS v4 (native `@theme` and utility classes)
-- **Icons**: Lucide React (`lucide-react`)
-- **TypeScript**: Strict mode enabled
-
-### Quality Gate (Mandatory Before Push)
-Before committing any changes, the agent must run:
-```bash
-npm --prefix frontend run build
+Whenever an agent finishes a task, it must append an entry to [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md) before pushing:
+```markdown
+### [YYYY-MM-DD HH:MM] [Author / Agent] [Scope: Frontend / Backend / Fullstack]
+- **1. What was changed (改动内容)**:
+  - Exact files modified and new files added.
+- **2. Purpose & Why (改动用处)**:
+  - What problem does this solve? What feature does it enable?
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Code snippet, request/response payload example, or component prop usage.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend impact if backend changed (e.g. new field in `api.ts`).
+  - Backend impact if frontend changed (e.g. expecting a new header or param).
+- **5. Verification & Tests (测试状态)**:
+  - Exact command run (e.g., `npm run build`, `pytest backend/tests -v`) and outcome.
 ```
-Ensure `tsc -b && vite build` completes with **0 errors**.
-
----
-
-## 🚀 5. Git & Automated Cloud Deployment
-
-1. The repository uses GitHub `main` branch as the single source of truth.
-2. **Pull before starting work**:
-   ```bash
-   git pull origin main
-   ```
-3. **Pushing UI changes**:
-   ```bash
-   git add frontend/
-   git commit -m "feat(ui): your descriptive commit message"
-   git push origin main
-   ```
-4. **Instant Auto-Deploy**:
-   Cloudflare Pages is connected to `main`. Every time you push, Cloudflare **automatically rebuilds and redeploys the frontend within 45 seconds** to:
-   🔗 [https://hackai.chuachenxi7.workers.dev/](https://hackai.chuachenxi7.workers.dev/)

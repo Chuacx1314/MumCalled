@@ -5,16 +5,20 @@
 
 ---
 
-## 👥 Team Collaboration & Division of Labor
+## 👥 Team & AI Agent Collaboration Protocol
 
+- **Central Change Ledger**: [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md) (All changes, usage, and schema diffs are recorded here)
+- **Agent Guide**: [`FRONTEND_AGENT_GUIDE.md`](./FRONTEND_AGENT_GUIDE.md) & [`.cursorrules`](./.cursorrules)
 - **Frontend / UI**: Maintained under `/frontend` (React 19 + Vite 8 + Tailwind CSS v4)
 - **Backend / AI Engine**: Maintained under `/backend` (FastAPI + Google Gemini Dual-Tier 3.x Flash Architecture)
+- **Live Production URL**: [https://hackai.chuachenxi7.workers.dev/](https://hackai.chuachenxi7.workers.dev/)
+- **Live Backend API**: [https://hackai-backend-9ltl.onrender.com](https://hackai-backend-9ltl.onrender.com) (Swagger Docs: [/docs](https://hackai-backend-9ltl.onrender.com/docs))
 
 ---
 
 ## 🚀 Quickstart for UI Teammate (Zero-Python Setup)
 
-If you are developing the UI, you **do NOT need to install Python or configure Gemini API keys**. You can point your local frontend to the deployed backend:
+If you are developing the UI, you **do NOT need to install Python or configure Gemini API keys**. You can point your local frontend to the deployed cloud backend:
 
 1. Enter the frontend directory:
    ```bash
@@ -26,10 +30,12 @@ If you are developing the UI, you **do NOT need to install Python or configure G
      ```bash
      cp .env.example .env
      ```
-   - In `.env`, set `VITE_API_BASE` to the Cloud Backend URL (or leave default `http://127.0.0.1:8000` if running backend locally):
+   - In `.env`, set:
      ```env
-     VITE_API_BASE=https://your-backend-service.up.railway.app
+     VITE_API_BASE=https://hackai-backend-9ltl.onrender.com
+     VITE_APP_ACCESS_TOKEN=sk_live_NJEm4wrJtVJe9FFotC93SV8JjGRbJ9A4ipQaGQrFEj0
      ```
+
 3. Start the dev server:
    ```bash
    npm run dev

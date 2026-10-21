@@ -1,11 +1,21 @@
-# Cursor Rules for HackAi Project
+# Cursor Agent Rules for HackAi Project
 
-You are working on the **Frontend** of the HackAi ScamShield simulator.
-Please follow the comprehensive instructions in `FRONTEND_AGENT_GUIDE.md`:
+You are working on the HackAi ScamShield Cyber Defense simulator.
+Follow the collaborative guidelines in `FRONTEND_AGENT_GUIDE.md` and `COLLABORATION_LOG.md`:
 
-1. **Scope**: Only modify files inside `frontend/`. Do NOT modify files inside `backend/`.
-2. **API Contract**: The backend is deployed at `https://hackai-backend-9ltl.onrender.com`. All API functions and types are defined in `frontend/src/services/api.ts`.
-3. **Environment**: Ensure `frontend/.env` contains:
-   VITE_API_BASE=https://hackai-backend-9ltl.onrender.com
-   VITE_APP_ACCESS_TOKEN=sk_live_NJEm4wrJtVJe9FFotC93SV8JjGRbJ9A4ipQaGQrFEj0
-4. **Verification**: Always run `npm --prefix frontend run build` to verify 0 TypeScript/CSS build errors before finishing.
+1. **Before Starting**:
+   - Always read the latest entries in `COLLABORATION_LOG.md` to understand recent changes made by the other teammate or agent.
+2. **Branching**:
+   - Work in feature branches (e.g. `frontend-dev` or `feat/...`) rather than committing directly to `main`, to keep production stable.
+3. **Cross-Stack Modifications**:
+   - While your primary domain is `frontend/`, you ARE permitted to adjust `backend/` if necessary.
+   - If modifying `backend/`, ensure `pytest backend/tests -v` passes with 0 regressions.
+   - Maintain backward-compatible API contracts with `frontend/src/services/api.ts`.
+4. **Dependencies**:
+   - If adding an npm dependency, always commit both `package.json` and `package-lock.json`.
+   - If adding a Python dependency, update `backend/requirements.txt`.
+5. **Quality Gate**:
+   - Always verify that `npm --prefix frontend run build` completes with 0 errors before finishing.
+6. **Mandatory Logging**:
+   - Before completing your work, append a structured entry to `COLLABORATION_LOG.md` documenting:
+     1) What was changed, 2) Purpose/Why, 3) How to use, 4) Cross-stack impact, 5) Test command & status.
