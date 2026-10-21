@@ -8,8 +8,9 @@ Follow the full-stack collaborative guidelines in `AGENT_GUIDE.md` and `COLLABOR
 
 1. **Before Starting**:
    - Always read the latest entries in `COLLABORATION_LOG.md` to understand recent changes made by the other teammate or agent.
-2. **Branching**:
-   - Work in feature branches (e.g. `frontend-dev` or `feat/...`) rather than committing directly to `main`, to keep production stable.
+2. **Branching & Commit Protocol**:
+   - **Frontend UI**: Work in feature branches (`frontend-dev` or `feat/...`) to prevent broken styling on production.
+   - **Backend Fast-Path**: Direct push to `main` is permitted for routine backend tweaks IF AND ONLY IF `pytest backend/tests -v` passes 100% locally first. For large architectural changes, use a `backend-dev` branch.
 3. **Cross-Stack Modifications**:
    - You ARE permitted to adjust both `frontend/` and `backend/` as needed.
    - If modifying `backend/`, ensure `pytest backend/tests -v` passes with 0 regressions.

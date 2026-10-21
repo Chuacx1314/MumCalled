@@ -43,14 +43,15 @@ flowchart LR
 
 ## 🛡️ 2. The Four Golden Rules
 
-### Rule 1: Feature Branch Isolation (`frontend-dev` / `feat/*` ➔ `main`)
+### Rule 1: Branch Isolation & Fast-Path Protocol (分支与提交流程)
 - Production branch `main` is tied directly to the live Cloudflare Pages and Render auto-deployments.
-- **Develop in feature branches**:
-  ```bash
-  git checkout -b frontend-dev
-  ```
-- Cloudflare automatically creates a preview URL for non-main branches.
-- Once verified and clean, merge into `main` to trigger the production deployment.
+- **Frontend Work**:
+  - Because UI changes are visually iterative, developers/agents should use `frontend-dev` (or `feat/...`).
+  - Cloudflare automatically creates preview deployments for non-main branches.
+  - Once verified, merge into `main` to push live.
+- **Backend Work (Fast-Path vs Refactor)**:
+  - **Daily tweaks & features (Fast-Path)**: You can commit directly to `main` IF AND ONLY IF `pytest backend/tests -v` passes 100% locally. Never push untested backend code to `main`.
+  - **Large architectural refactors**: Create a `backend-dev` branch first, verify end-to-end, and merge into `main` after complete testing.
 
 ### Rule 2: Dependency & Lockfile Governance
 - **Adding npm packages**: If an agent installs a new npm dependency, it **MUST commit both `package.json` AND `package-lock.json`**. Verify compatibility with React 19.

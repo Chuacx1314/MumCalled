@@ -26,8 +26,9 @@
 
 1. **Read Log First**:
    Always read the recent entries in [`COLLABORATION_LOG.md`](./COLLABORATION_LOG.md) to understand current state, active API schemas, and teammate updates.
-2. **Branch Isolation**:
-   Develop new UI or experimental features in a feature branch (e.g. `frontend-dev` or `feat/...`). Merge into `main` only after tests pass.
+2. **Branching & Commit Protocol**:
+   - **Frontend UI**: Develop in `frontend-dev` (or `feat/...`) so work-in-progress styling doesn't break production. Merge to `main` when verified.
+   - **Backend Fast-Path**: You may push directly to `main` for routine tweaks IF AND ONLY IF `pytest backend/tests -v` passes 100% locally with 0 regressions. For large refactors, use a `backend-dev` branch.
 3. **Full-Stack Flexibility**:
    You are permitted to modify both `frontend/` and `backend/`. When adjusting backend schemas or adding endpoints, preserve backward-compatibility and update [`frontend/src/services/api.ts`](./frontend/src/services/api.ts).
 4. **Dependency Governance**:
