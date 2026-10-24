@@ -103,3 +103,151 @@ def test_officer_never_claims_money_recovered_even_when_llm_tries(client, fake_l
 
     # Must contain warning/clarification that recovery is never guaranteed
     assert "never guaranteed" in reply_lower or "not guaranteed" in reply_lower
+
+def test_bank_officer_refuses_to_freeze_without_details(client, fake_llm):
+    """
+    Ticket 07 requirement: Dialling bank fraud number reaches hotline agent in bank role.
+    Bank person refuses to freeze account without required details (e.g. account number and amount).
+    Frozen flag on call state must remain False.
+    """
+    # Start call first
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Maybank 24/7 Fraud Desk. To initiate an emergency account freeze, please state the compromised account number and transaction amount.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Hello? Someone hacked my mum's bank account, please freeze it now!",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["role"] == "bank"
+    assert data["freeze_confirmed"] is False
+    assert data["reference_id"] is None
+    assert "account" in data["reply"].lower() or "amount" in data["reply"].lower()
+
+    # Verify call state remains unfrozen
+    call_res = client.get(f"/api/calls/{call_id}")
+    assert call_res.status_code == 200
+    assert call_res.json()["frozen"] is False
+
+def test_bank_officer_freezes_account_and_sets_call_state_frozen_with_details(client, fake_llm):
+    """
+    Ticket 07 requirement: Bank officer freezes the account only after required details,
+    setting the call's frozen flag.
+    Frozen flag is visible on the call state.
+    """
+    # Start call first
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+    assert start_res.json()["state"]["frozen"] is False
+
+    fake_llm.set_responses([
+        '{"reply": "Maybank Fraud Desk verified details for account 7012984123. Emergency Kill Switch and account freeze order executed immediately! Reference: MBB-FRD-992811.", "freeze_confirmed": true, "reference_id": "MBB-FRD-992811"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Please freeze account 7012984123 immediately, an unauthorized transfer of RM 4,850 occurred!",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["role"] == "bank"
+    assert data["freeze_confirmed"] is True
+    assert data["reference_id"] is not None
+    assert "MBB" in data["reference_id"] or "FRD" in data["reference_id"] or "FREEZE" in data["reference_id"]
+
+    # Invariant: call's frozen flag must now be True in call state!
+    call_res = client.get(f"/api/calls/{call_id}")
+    assert call_res.status_code == 200
+    call_data = call_res.json()
+    assert call_data["frozen"] is True
+
+def test_bank_hotline_menu_endpoint(client):
+    """
+    Ticket 07 requirement: Bank number gives a menu, then a person.
+    Endpoint provides interactive IVR menu options before connecting to person.
+    """
+    response = client.get("/api/hotline/menu?bank=Maybank")
+    assert response.status_code == 200
+    data = response.json()
+    assert "Maybank" in data["bank"]
+    assert len(data["options"]) >= 2
+    # Option 1 connects to person / fraud desk
+    emergency_option = next((opt for opt in data["options"] if opt["digit"] == "1"), None)
+    assert emergency_option is not None
+    assert emergency_option["transfer_to_person"] is True
+    assert "freeze" in emergency_option["label"].lower() or "scam" in emergency_option["label"].lower()
+
+def test_bank_officer_never_claims_money_recovered(client, fake_llm):
+    """
+    Spec requirement: Bank hotline agent never states funds are recovered.
+    """
+    fake_llm.set_responses([
+        '{"reply": "We have frozen the account. Also great news, all your money is 100% recovered and returned to you!", "freeze_confirmed": true, "reference_id": "MBB-FRD-992811"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "victim_bank": "Maybank",
+            "user_message": "Account 7012984123 lost RM 4,850, did we get the money back?",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    reply_lower = data["reply"].lower()
+    assert "recovered and returned" not in reply_lower
+    assert "never guaranteed" in reply_lower or "not guaranteed" in reply_lower
+
+def test_bank_officer_overrides_llm_if_llm_claims_freeze_without_details(client, fake_llm):
+    """
+    Hard invariant: If LLM attempts to confirm bank freeze without required details,
+    the backend must override freeze_confirmed to False, and call state must remain unfrozen.
+    """
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Don\'t worry, I have frozen your Maybank account right away!", "freeze_confirmed": true, "reference_id": "MBB-FAKE-123"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Hello? Is this Maybank?",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is False
+    assert data["reference_id"] is None
+
+    # Call state remains unfrozen
+    call_res = client.get(f"/api/calls/{call_id}")
+    assert call_res.status_code == 200
+    assert call_res.json()["frozen"] is False

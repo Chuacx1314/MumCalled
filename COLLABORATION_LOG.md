@@ -203,3 +203,44 @@
 - **5. Verification & Tests (测试状态)**:
   - `pytest backend/tests -v`: **92/92 passed** in 1.66s.
   - `npm --prefix frontend run build`: **0 errors**, built in 342ms.
+
+---
+
+### [2026-10-24 18:05] [Full-Stack Implementer] [Scope: Ticket 07 - Bank Fraud Hotline]
+- **1. What was changed (改动内容)**:
+  - **Hotline Agent & Backend API**:
+    - Enhanced `HotlineAgent` in `backend/app/agents/hotline_agent.py` to specialize for `role="bank"`.
+    - Added `account_number` and `victim_account` fields to `HotlineTurnRequest` in `backend/app/schemas/hotline.py`.
+    - Implemented bank IVR interactive menu endpoint `GET /api/hotline/menu` in `backend/app/api/hotline.py` returning bank options, with option 1 transferring caller to a fraud operations specialist.
+    - Added bank details evaluation: bank officer requires account number and transaction/loss amount before freezing. If details are missing, freeze is refused (`freeze_confirmed = False`, `reference_id = None`).
+    - Enforced hard invariant: when bank officer confirms freeze (`freeze_confirmed = True`), backend sets `call_state.frozen = True` in `call_service.get_call(call_id)` and generates bank reference (e.g. `MBB-FRD-992811`).
+    - Enforced hard invariant: bank agent strictly never claims funds are recovered.
+  - **Frontend Bank Hotline & Frozen State UI**:
+    - Created `frontend/src/components/web/BankHotlineCallModal.tsx`:
+      - Ringing/dialing screen.
+      - IVR Menu screen first ("Press 1 for Emergency Account Freeze / Scam Report", "Press 2 for Lost Card", etc.) with DTMF tone support.
+      - Connected stage with Fraud Desk Specialist (person) enforcing required details before freezing.
+      - Freeze success card displaying reference number and action advice.
+      - Return to Mum in one tap at any point.
+    - Updated `PhoneDialerModal.tsx` routing in `App.tsx` via `onCallBank`.
+    - Added visual `[Account Frozen]` badge in `WhatsAppCallModal.tsx` (in both full call header and minimized badge) when `isFrozen` is true.
+    - Added active bank freeze order banner in `App.tsx`.
+  - **Testing**:
+    - Added 5 Seam 1 API tests in `backend/tests/test_hotline_agent.py`:
+      - `test_bank_officer_refuses_to_freeze_without_details`
+      - `test_bank_officer_freezes_account_and_sets_call_state_frozen_with_details`
+      - `test_bank_hotline_menu_endpoint`
+      - `test_bank_officer_never_claims_money_recovered`
+      - `test_bank_officer_overrides_llm_if_llm_claims_freeze_without_details`
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills all requirements of Ticket 07: dialling scenario bank fraud number reaches hotline agent in its bank role (menu first, then person), freeze occurs only with required details, call state's frozen flag is set and visible on call state and in UI.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `GET /api/hotline/menu?bank=Maybank`
+  - `POST /api/hotline/turn` with `{ "role": "bank", "call_id": "...", "victim_bank": "Maybank", "user_message": "...", "conversation_history": [] }`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend receives bank menu via `fetchBankMenu` and turn response via `sendHotlineTurn`.
+  - `CallState.frozen` is updated on the backend and returned via `GET /api/calls/{call_id}`.
+- **5. Verification & Tests (测试状态)**:
+  - `pytest backend/tests`: **113/113 passed** in 2.02s.
+  - `npm --prefix frontend run build`: **0 errors**, built in 373ms.
+  - `git diff --check`: 0 warnings, LF line endings preserved.

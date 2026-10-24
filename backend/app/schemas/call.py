@@ -1,6 +1,12 @@
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
+class CallEvent(BaseModel):
+    type: str  # e.g. "fact_revealed", "evidence_sent", "call_ended", "action_taken", "tool_rejected", "link_clicked"
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    t_ms: Optional[int] = 0
+    actor: Optional[str] = "helper"
+
 class CallState(BaseModel):
     call_id: str
     scenario_id: str
@@ -9,6 +15,7 @@ class CallState(BaseModel):
     money_lost: float = 0.0
     frozen: bool = False
     ended: bool = False
+    events: List[Dict[str, Any]] = Field(default_factory=list)
 
 class StartCallRequest(BaseModel):
     scenario_id: str
@@ -19,12 +26,6 @@ class StartCallResponse(BaseModel):
     opening_line: str
     initial_loss: float
     state: CallState
-
-class CallEvent(BaseModel):
-    type: str  # e.g. "fact_revealed", "evidence_sent", "call_ended", "action_taken", "tool_rejected"
-    payload: Dict[str, Any] = Field(default_factory=dict)
-    t_ms: Optional[int] = None
-    actor: Optional[str] = "mum"
 
 class CallTurnRequest(BaseModel):
     message: Optional[str] = None

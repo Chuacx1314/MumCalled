@@ -1,4 +1,5 @@
 import type { CallEventRecord, EventActor, CallEventType } from "./eventReplay";
+import { recordCallEvent, type CallEventItem } from "./api";
 
 const STORAGE_KEY_LATEST_LOG = "mumcalled_latest_event_log";
 const STORAGE_KEY_CALL_LOGS_PREFIX = "mumcalled_call_log_";
@@ -43,6 +44,13 @@ export class EventLogger {
     };
 
     this.events.push(record);
+
+    if (this.callId) {
+      recordCallEvent(this.callId, record).catch((err) => {
+        console.warn("Error dispatching event to backend:", err);
+      });
+    }
+
     return record;
   }
 
@@ -153,3 +161,41 @@ export class EventLogger {
 
 // Global default singleton instance for app-wide sharing
 export const globalEventLogger = new EventLogger();
+
+// Standalone function wrappers for functional usage
+export function setCallAnsweredTimestamp(ts: number = Date.now()) {
+  globalEventLogger.startSession(ts);
+}
+
+export function getCallAnsweredTimestamp(): number | null {
+  return globalEventLogger.getAnsweredAt();
+}
+
+export function getElapsedMs(): number {
+  const ans = globalEventLogger.getAnsweredAt();
+  if (!ans) return 0;
+  return Math.max(0, Date.now() - ans);
+}
+
+export function recordEvent(
+  event: {
+    actor?: EventActor;
+    type: string;
+    payload?: Record<string, any>;
+    t_ms?: number;
+  },
+  callId?: string
+): CallEventItem {
+  const actor = event.actor || "helper";
+  const type = event.type as CallEventType;
+  const payload = event.payload || {};
+  return globalEventLogger.record(actor, type, payload, event.t_ms);
+}
+
+export function getEventLog(): CallEventItem[] {
+  return globalEventLogger.getEvents();
+}
+
+export function clearEventLog() {
+  globalEventLogger.startSession();
+}

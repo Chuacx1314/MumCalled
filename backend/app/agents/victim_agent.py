@@ -101,7 +101,9 @@ class VictimAgent:
 
         actions_lines = []
         for act in scenario.actions:
-            actions_lines.append(f"- ID: {act.id} | Desc: {act.description} | Loss: RM {act.money_effect}")
+            guidance = f" | Trigger: {act.trigger_guidance}" if act.trigger_guidance else ""
+            status = "already taken" if act.id in call_state.actions_taken else "available"
+            actions_lines.append(f"- ID: {act.id} | [{status}] | Desc: {act.description} | Loss: RM {act.money_effect}{guidance}")
         actions_summary = "\n".join(actions_lines) if actions_lines else "None"
 
         return f"""You are "Mum", a distressed Malaysian mother in an emergency crisis phone call with your child (the helper).
@@ -292,12 +294,18 @@ CRITICAL CONVERSATION RULES:
                 if act_obj:
                     if action_id not in call_state.actions_taken:
                         call_state.actions_taken.append(action_id)
-                    if act_obj.money_effect:
-                        call_state.money_lost += act_obj.money_effect
+                        if act_obj.money_effect:
+                            call_state.money_lost += act_obj.money_effect
                     act_dict = act_obj.model_dump() if hasattr(act_obj, "model_dump") else act_obj.dict()
                     events.append(CallEvent(
                         type="action_taken",
-                        payload={"action_id": action_id, "action": act_dict},
+                        payload={
+                            "action_id": action_id,
+                            "action": act_dict,
+                            "sms_alert": act_obj.sms_alert,
+                            "money_effect": act_obj.money_effect,
+                            "money_lost": call_state.money_lost
+                        },
                         t_ms=t_ms
                     ))
                 else:

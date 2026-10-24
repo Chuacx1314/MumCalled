@@ -71,3 +71,121 @@ def test_lookup_alternative_field_names_and_get():
     res_get = client.get("/api/tools/lookup?name=semak_mule&input=7012984123&scenario=pos_laju_fpx")
     assert res_get.status_code == 200
     assert res_get.json()["found"] is True
+
+def test_lookup_scenario_domain_returns_age_and_registrant():
+    """
+    Seam 1: Domain lookup shows the scenario link's age, registrar, and registrant.
+    """
+    # 1. Lookup via direct domain
+    response = client.post("/api/tools/lookup", json={
+        "name": "domain_lookup",
+        "input": "poslaju-tracking-my.com",
+        "scenario": "pos_laju_fpx"
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert data["found"] is True
+    assert data["tool"] == "domain_lookup"
+    result = data["result"]
+    assert result["age_days"] == 2
+    assert result["registrar"] == "NameCheap"
+    assert "registrant" in result and len(result["registrant"]) > 0
+    assert result["is_spoofed"] is True
+
+    # 2. Lookup via full URL link
+    url_response = client.post("/api/tools/lookup", json={
+        "name": "domain_lookup",
+        "input": "https://poslaju-tracking-my.com/pay?track=MY883921092",
+        "scenario": "pos_laju_fpx"
+    })
+    assert url_response.status_code == 200
+    url_data = url_response.json()
+    assert url_data["found"] is True
+    assert url_data["result"]["age_days"] == 2
+    assert url_data["result"]["registrar"] == "NameCheap"
+    assert "registrant" in url_data["result"]
+
+    # 3. Lookup in second scenario (PDRM summons email sender)
+    pdrm_res = client.post("/api/tools/lookup", json={
+        "name": "domain_lookup",
+        "input": "notis@pdrm-saman-gov.my",
+        "scenario": "pdrm_saman_vbs_zip"
+    })
+    assert pdrm_res.status_code == 200
+    pdrm_data = pdrm_res.json()
+    assert pdrm_data["found"] is True
+    assert pdrm_data["result"]["age_days"] == 5
+    assert pdrm_data["result"]["registrar"] == "PublicDomainRegistry"
+    assert "registrant" in pdrm_data["result"]
+    assert pdrm_data["result"]["is_spoofed"] is True
+
+def test_lookup_unknown_domain_returns_established():
+    """
+    Seam 1: Unknown domain returns established legitimate registration details.
+    """
+    response = client.post("/api/tools/lookup", json={
+        "name": "domain_lookup",
+        "input": "https://www.pos.com.my/tracking",
+        "scenario": "pos_laju_fpx"
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert data["found"] is False
+    assert data["tool"] == "domain_lookup"
+    result = data["result"]
+    assert result["age_days"] >= 365
+    assert result["is_spoofed"] is False
+    assert "registrant" in result
+
+def test_lookup_scenario_file_returns_real_type():
+    """
+    Seam 1: File scanner shows the scenario file's real type (e.g. disguised vbs inside zip).
+    """
+    # 1. Query by outer zip archive name
+    res = client.post("/api/tools/lookup", json={
+        "name": "file_scan",
+        "input": "Saman_PDRM_WXX8839.zip",
+        "scenario": "pdrm_saman_vbs_zip"
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["found"] is True
+    assert data["tool"] == "file_scan"
+    result = data["result"]
+    assert result["filename"] == "Saman_PDRM_WXX8839.zip"
+    assert result["real_type"] == "vbs"
+    assert result["inner_file"] == "Saman_PDRM_Bukti.pdf.vbs"
+    assert result["detection_ratio"] == "63/70"
+    assert result["is_malicious"] is True
+    assert "trojan" in result["threat"].lower() or "vbs" in result["threat"].lower()
+
+    # 2. Query by inner extracted filename
+    res_inner = client.post("/api/tools/lookup", json={
+        "name": "file_scan",
+        "input": "Saman_PDRM_Bukti.pdf.vbs",
+        "scenario": "pdrm_saman_vbs_zip"
+    })
+    assert res_inner.status_code == 200
+    assert res_inner.json()["found"] is True
+    assert res_inner.json()["result"]["real_type"] == "vbs"
+
+def test_lookup_unknown_file_returns_clean():
+    """
+    Seam 1: Unknown or benign file returns clean scan result with 0/70 detection.
+    """
+    res = client.post("/api/tools/lookup", json={
+        "name": "file_scan",
+        "input": "annual_invoice.pdf",
+        "scenario": "pdrm_saman_vbs_zip"
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["found"] is False
+    assert data["tool"] == "file_scan"
+    result = data["result"]
+    assert result["detection_ratio"] == "0/70"
+    assert result["is_malicious"] is False
+    assert result["threat"].lower() == "clean"
+    assert "real_type" in result
+
+

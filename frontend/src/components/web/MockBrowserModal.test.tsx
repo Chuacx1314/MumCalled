@@ -120,4 +120,73 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     expect(screen.getAllByText(/semak mule/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/training copy/i).length).toBeGreaterThan(0);
   });
+
+  describe("Recovery-Scam Trap (Ticket 10)", () => {
+    it("renders search page with recovery ad among normal results and NO hints or warnings", () => {
+      render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+
+      // Top ad result exists
+      expect(screen.getByText(/Apex Global Asset Recovery & Legal Advisory/i)).toBeDefined();
+      expect(screen.getByText(/^Ad$/i)).toBeDefined();
+      expect(screen.getByText(/https:\/\/www.apex-recovery-legal.my\/claim/i)).toBeDefined();
+
+      // Normal organic results exist
+      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
+      expect(screen.getByText(/Bank Negara Malaysia/i)).toBeDefined();
+      expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
+
+      // NO warning or hint is shown anywhere in the search view
+      expect(screen.queryByText(/perangkap/i)).toBeNull();
+      expect(screen.queryByText(/this is a scam/i)).toBeNull();
+    });
+
+    it("clicking recovery ad records an event and opens the convincing landing page", () => {
+      const recordEventMock = vi.fn();
+      render(
+        <MockBrowserView
+          scenarioId="pos_laju_fpx"
+          callId="call_12345"
+          initialTool="search"
+          onRecordEvent={recordEventMock}
+        />
+      );
+
+      const adLink = screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i);
+      fireEvent.click(adLink);
+
+      // Event was recorded
+      expect(recordEventMock).toHaveBeenCalledTimes(1);
+      const recorded = recordEventMock.mock.calls[0][0];
+      expect(recorded.actor).toBe("helper");
+      expect(recorded.type).toBe("link_clicked");
+      expect(recorded.payload.is_recovery_trap).toBe(true);
+      expect(recorded.payload.url).toBe("https://www.apex-recovery-legal.my/claim");
+
+      // Convincing page is now displayed
+      expect(screen.getByText(/Duit Anda Ditipu atau Dipindahkan Tanpa Kebenaran/i)).toBeDefined();
+      expect(screen.getByText(/Meja Tindakan Segera WhatsApp: Insp. Wong/i)).toBeDefined();
+      expect(screen.getByText(/Borang Pendaftaran Pemulihan Dana Segera/i)).toBeDefined();
+
+      // Nothing tells helper it is a trap on the landing page either
+      expect(screen.queryByText(/perangkap/i)).toBeNull();
+      expect(screen.queryByText(/this is a scam/i)).toBeNull();
+    });
+
+    it("back button navigates from convincing page back to search results", () => {
+      render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+
+      // Click ad to go to convincing page
+      const adLink = screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i);
+      fireEvent.click(adLink);
+      expect(screen.getByText(/Duit Anda Ditipu atau Dipindahkan Tanpa Kebenaran/i)).toBeDefined();
+
+      // Click back
+      const backBtn = screen.getByText(/Kembali ke Hasil Carian/i);
+      fireEvent.click(backBtn);
+
+      // Back to search results
+      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
+      expect(screen.getByText(/Sekitar 148,000 hasil carian/i)).toBeDefined();
+    });
+  });
 });

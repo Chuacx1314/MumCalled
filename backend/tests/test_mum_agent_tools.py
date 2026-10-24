@@ -245,3 +245,117 @@ def test_no_keyword_fact_unlock_or_reply_override(fake_llm):
     # Reply is NOT overridden with canned kill switch line
     assert data["reply"] == "Aiyo boy ah, I am so scared and panicked!"
     assert "events" in data and len(data["events"]) == 0
+
+def test_mum_takes_harmful_action_increases_money_lost(fake_llm):
+    """
+    Seam 1: Mum calls take_action for a harmful scenario action (e.g. paying recovery lawyer).
+    Money lost on call state increases by action's money_effect.
+    Event 'action_taken' is emitted with action payload, sms_alert, and money details.
+    """
+    # 1. Start call in pos_laju_fpx (initial_loss = 4850.0)
+    start_resp = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_resp.status_code == 200
+    call_id = start_resp.json()["call_id"]
+    assert start_resp.json()["state"]["money_lost"] == 4850.0
+    assert start_resp.json()["state"]["actions_taken"] == []
+
+    # 2. Script fake LLM to take harmful action 'pay_recovery_lawyer' (+500.0)
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="take_action", arguments={"action_id": "pay_recovery_lawyer"})],
+            text="I just transferred RM500 to Inspector Wong so he can recover our money!"
+        )
+    ])
+
+    # 3. Helper message
+    turn_resp = client.post(f"/api/calls/{call_id}/message", json={
+        "message": "Mum, what should we do about the lost money?"
+    })
+    assert turn_resp.status_code == 200
+    data = turn_resp.json()
+
+    # 4. Money lost must now be 5350.0
+    assert data["state"]["money_lost"] == 5350.0
+    assert "pay_recovery_lawyer" in data["state"]["actions_taken"]
+
+    # 5. Check action_taken event details
+    action_events = [e for e in data["events"] if e["type"] == "action_taken"]
+    assert len(action_events) == 1
+    ev_payload = action_events[0]["payload"]
+    assert ev_payload["action_id"] == "pay_recovery_lawyer"
+    assert ev_payload["sms_alert"] == "Maybank: RM500.00 transferred to Legal Escrow Account. Balance updated."
+    assert ev_payload["money_effect"] == 500.0
+    assert ev_payload["money_lost"] == 5350.0
+
+    # 6. Check GET /api/calls/{call_id} persists new money_lost and actions_taken
+    call_check = client.get(f"/api/calls/{call_id}")
+    assert call_check.status_code == 200
+    assert call_check.json()["money_lost"] == 5350.0
+    assert "pay_recovery_lawyer" in call_check.json()["actions_taken"]
+
+    # 7. Check pdrm_saman_vbs_zip pre-incident scenario (initial_loss = 0.0 -> +3800.0)
+    start_resp_zip = client.post("/api/calls/start", json={"scenario_id": "pdrm_saman_vbs_zip"})
+    assert start_resp_zip.status_code == 200
+    zip_call_id = start_resp_zip.json()["call_id"]
+    assert start_resp_zip.json()["state"]["money_lost"] == 0.0
+
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="take_action", arguments={"action_id": "extract_zip"})],
+            text="I extracted the file and double clicked it!"
+        )
+    ])
+
+    turn_resp_zip = client.post(f"/api/calls/{zip_call_id}/message", json={
+        "message": "Did you extract the ZIP file?"
+    })
+    assert turn_resp_zip.status_code == 200
+    zip_data = turn_resp_zip.json()
+    assert zip_data["state"]["money_lost"] == 3800.0
+    assert "extract_zip" in zip_data["state"]["actions_taken"]
+    zip_action_events = [e for e in zip_data["events"] if e["type"] == "action_taken"]
+    assert len(zip_action_events) == 1
+    assert zip_action_events[0]["payload"]["sms_alert"] == "Maybank: RM3,800.00 transferred via malware-compromised session to mule account."
+    assert zip_action_events[0]["payload"]["money_lost"] == 3800.0
+
+def test_mum_unknown_action_id_rejected(fake_llm):
+    """
+    Seam 1: Unknown action_id is rejected by backend validation.
+    No money lost is added, and actions_taken remains unchanged.
+    """
+    start_resp = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_resp.status_code == 200
+    call_id = start_resp.json()["call_id"]
+    initial_loss = start_resp.json()["state"]["money_lost"]
+
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="take_action", arguments={"action_id": "fake_unauthorized_action_xyz"})],
+            text="I don't know what to click!"
+        )
+    ])
+
+    turn_resp = client.post(f"/api/calls/{call_id}/message", json={
+        "message": "Mum, what are you doing right now?"
+    })
+    assert turn_resp.status_code == 200
+    data = turn_resp.json()
+
+    # Tool is rejected
+    rejected_events = [e for e in data["events"] if e["type"] == "tool_rejected"]
+    assert len(rejected_events) == 1
+    assert rejected_events[0]["payload"]["tool"] == "take_action"
+    assert "fake_unauthorized_action_xyz" in rejected_events[0]["payload"]["reason"]
+
+    # Money lost and actions_taken remain unchanged
+    assert data["state"]["money_lost"] == initial_loss
+    assert "fake_unauthorized_action_xyz" not in data["state"]["actions_taken"]
+    assert not any(e["type"] == "action_taken" for e in data["events"])
+
+    # GET /api/calls/{call_id} verifies server state
+    call_check = client.get(f"/api/calls/{call_id}")
+    assert call_check.status_code == 200
+    assert call_check.json()["money_lost"] == initial_loss
+    assert "fake_unauthorized_action_xyz" not in call_check.json()["actions_taken"]
+
+

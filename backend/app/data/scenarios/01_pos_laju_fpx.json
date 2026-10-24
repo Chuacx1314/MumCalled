@@ -141,6 +141,7 @@
           "domain": "poslaju-tracking-my.com",
           "age_days": 2,
           "registrar": "NameCheap",
+          "registrant": "Privacy Protection Service Inc. / Redacted for Privacy",
           "is_spoofed": true,
           "details": "Lookalike domain registered 2 days ago impersonating pos.com.my"
         }
