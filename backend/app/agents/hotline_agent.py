@@ -160,7 +160,7 @@ class HotlineAgent:
         if role == "bank":
             officer_name = f"{bank_name} Fraud Desk"
             default_ref = cls.DEFAULT_BANK_REFERENCE
-            # Reference ids are unchanged: derive them from the same bank value as before (ticket x06).
+            # Named banks keep their ids; no bank named gives the neutral BNK prefix (z02).
             ref_bank_name = request.victim_bank or ""
             if not ref_bank_name:
                 # No bank given: neutral prefix, never Maybank's id.
