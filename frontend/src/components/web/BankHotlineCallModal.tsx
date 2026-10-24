@@ -47,10 +47,12 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   onClose,
   onCompletedFreeze,
   onReturnToMum,
-  bankName = "Maybank",
+  bankName,
   bankNumber = "03-5891 4744",
   callId,
 }) => {
+  // Never invent a bank name: with no bankName the screens say "Bank" and the backend gets no victim_bank.
+  const displayBank = bankName || "Bank";
   const [stage, setStage] = useState<"dialing" | "menu" | "connected" | "freeze_success">("dialing");
   const [menuOptions, setMenuOptions] = useState<HotlineMenuOption[]>([]);
   const [menuPrompt, setMenuPrompt] = useState<string>("");
@@ -84,14 +86,17 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
       menuShownRef.current = false;
       greetedRef.current = false;
 
-      // Fetch menu options from backend
-      fetchBankMenu(bankName)
+      // Fetch menu options from backend. With no bankName, skip the call: the backend defaults to Maybank.
+      const menuRequest = bankName
+        ? fetchBankMenu(bankName)
+        : Promise.reject(new Error("No bank name given"));
+      menuRequest
         .then((res) => {
           setMenuPrompt(res.menu_prompt);
           setMenuOptions(res.options);
         })
         .catch(() => {
-          setMenuPrompt(`Welcome to ${bankName} 24/7 Fraud Response Centre. Please select an option:`);
+          setMenuPrompt(`Welcome to ${displayBank} 24/7 Fraud Response Centre. Please select an option:`);
           setMenuOptions([
             {
               digit: "1",
@@ -149,7 +154,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
     greetedRef.current = true;
 
     const spoken = [
-      menuPrompt || `Welcome to ${bankName} 24/7 Fraud Response Centre.`,
+      menuPrompt || `Welcome to ${displayBank} 24/7 Fraud Response Centre.`,
       ...menuOptions.map((opt) => `For ${opt.label}, press ${opt.digit}.`),
     ].join(" ");
     speakTimeoutRef.current = setTimeout(() => {
@@ -192,7 +197,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
       setMenuNotice("");
       setStage("connected");
 
-      const officerGreeting = `${bankName} 24/7 Fraud Desk, Officer Sarah speaking. How can I help?`;
+      const officerGreeting = `${displayBank} 24/7 Fraud Desk, Officer Sarah speaking. How can I help?`;
       setMessages([{ role: "officer", content: officerGreeting, timestamp: "Just now" }]);
 
       speakTimeoutRef.current = setTimeout(() => {
@@ -324,7 +329,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-white text-sm tracking-wide">
-                  {bankName} Fraud Hotline
+                  {displayBank} Fraud Hotline
                 </span>
                 <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
                   24/7 Response
@@ -389,7 +394,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
 
               <h3 className="text-2xl font-bold text-white tracking-wide">{bankNumber}</h3>
               <p className="text-sm font-medium text-amber-400 mt-1">
-                {bankName} 24/7 Fraud Response Centre
+                {displayBank} 24/7 Fraud Response Centre
               </p>
               <p className="text-xs text-slate-400 mt-0.5 font-mono">
                 Pusat Respons Penipuan Bank 24 Jam
@@ -425,10 +430,10 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                 <Headphones size={24} />
               </div>
               <h3 className="text-base font-bold text-white">
-                {bankName} Automated Voice Menu (IVR)
+                {displayBank} Automated Voice Menu (IVR)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                {menuPrompt || `Welcome to ${bankName}. Please select an option below or press the key.`}
+                {menuPrompt || `Welcome to ${displayBank}. Please select an option below or press the key.`}
               </p>
             </div>
 
@@ -473,7 +478,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
               <div className="flex items-center gap-1.5 text-slate-300">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="font-semibold text-white">Officer Sarah</span>
-                <span className="text-[10px] text-slate-400">• {bankName} Fraud Desk</span>
+                <span className="text-[10px] text-slate-400">• {displayBank} Fraud Desk</span>
               </div>
               <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded flex items-center gap-1">
                 <Lock size={10} />
@@ -494,7 +499,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                     className={`flex flex-col ${isOfficer ? "items-start" : "items-end"}`}
                   >
                     <span className="text-[10px] text-slate-400 mb-0.5 px-1">
-                      {isOfficer ? `Officer Sarah (${bankName})` : "You"}
+                      {isOfficer ? `Officer Sarah (${displayBank})` : "You"}
                     </span>
                     <div
                       className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed shadow-sm ${

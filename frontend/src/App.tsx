@@ -716,7 +716,7 @@ export function App() {
         onClose={handleReturnToMumFromBankHotline}
         onReturnToMum={handleReturnToMumFromBankHotline}
         onCompletedFreeze={handleCompletedBankFreeze}
-        bankName={activeScenario?.victim_bank || "Maybank"}
+        bankName={activeScenario?.victim_bank || undefined}
         bankNumber={dialedBankNumber}
         callId={currentCallId}
         evidenceData={collectedEvidence || undefined}
