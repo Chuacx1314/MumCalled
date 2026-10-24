@@ -199,7 +199,8 @@ class DebriefService:
 
             elif mid == "stop_engaging_scammer":
                 disengage_patterns = [
-                    r"\b(stop|don'?t|do not)\s+(talk|reply|contact|engage|entertain|message)\b",
+                    r"\b(stop|don'?t|do not)\s+(talk\w*|reply|replying|contact\w*|engag\w*|entertain\w*|messag\w*|text\w*)\b",
+                    r"\bstop\s+(all\s+)?(talking|replying|texting)\b",
                     r"\b(hang\s*up|block|ignore|cut\s*off|scam|scammer|penipu|palsu)\b",
                     r"\b(jangan\s+(layan|balas|cakap|hubungi))\b",
                     r"\b(bukan\s+pos\s+laju)\b"
