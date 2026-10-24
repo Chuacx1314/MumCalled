@@ -1,4 +1,5 @@
 import { recordCallEvent, type CallEventItem, type CallEventType, type EventActor } from "./api";
+import { readJson, writeJson } from "./safeStorage";
 
 const STORAGE_KEY_LATEST_LOG = "mumcalled_latest_event_log";
 const STORAGE_KEY_CALL_LOGS_PREFIX = "mumcalled_call_log_";
@@ -111,16 +112,9 @@ export class EventLogger {
     this.recordCallEnded(reason, by);
     const finalEvents = [...this.events];
 
-    try {
-      if (typeof localStorage !== "undefined") {
-        const json = JSON.stringify(finalEvents);
-        localStorage.setItem(STORAGE_KEY_LATEST_LOG, json);
-        if (this.callId) {
-          localStorage.setItem(`${STORAGE_KEY_CALL_LOGS_PREFIX}${this.callId}`, json);
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to persist event log to localStorage:", e);
+    writeJson(STORAGE_KEY_LATEST_LOG, finalEvents);
+    if (this.callId) {
+      writeJson(`${STORAGE_KEY_CALL_LOGS_PREFIX}${this.callId}`, finalEvents);
     }
 
     return finalEvents;
@@ -130,31 +124,11 @@ export class EventLogger {
     if (this.events.length > 0 && this.events.some((e) => e.type === "call_ended")) {
       return [...this.events];
     }
-    try {
-      if (typeof localStorage !== "undefined") {
-        const stored = localStorage.getItem(STORAGE_KEY_LATEST_LOG);
-        if (stored) {
-          return JSON.parse(stored);
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to read latest finished log:", e);
-    }
-    return null;
+    return readJson<CallEventItem[]>(STORAGE_KEY_LATEST_LOG);
   }
 
   getStoredLogForCall(callId: string): CallEventItem[] | null {
-    try {
-      if (typeof localStorage !== "undefined") {
-        const stored = localStorage.getItem(`${STORAGE_KEY_CALL_LOGS_PREFIX}${callId}`);
-        if (stored) {
-          return JSON.parse(stored);
-        }
-      }
-    } catch (e) {
-      console.warn(`Failed to read stored log for call ${callId}:`, e);
-    }
-    return null;
+    return readJson<CallEventItem[]>(`${STORAGE_KEY_CALL_LOGS_PREFIX}${callId}`);
   }
 }
 
