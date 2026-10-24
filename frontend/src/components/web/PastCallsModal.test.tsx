@@ -186,4 +186,65 @@ describe("PastCallsModal", () => {
       expect(dots.every((d) => d.getAttribute("data-state") === "none")).toBe(true);
     });
   });
+
+  describe("call list duration and score trend", () => {
+    const makeCall = (id: string, score: number, date: string, duration: string, scenario_id = "pos_laju_fpx"): PastCallRecord => ({
+      ...mockCalls[0],
+      call_id: id,
+      score,
+      date,
+      scenario_id,
+      call_duration: duration,
+    });
+
+    const renderWith = (records: PastCallRecord[]) => {
+      vi.spyOn(pastCallsService, "getPastCalls").mockReturnValue(records);
+      render(<PastCallsModal isOpen={true} onClose={vi.fn()} onOpenDebrief={vi.fn()} />);
+    };
+
+    it("shows the Duration row when a real hang-up duration was saved", () => {
+      renderWith([makeCall("a", 75, "2026-10-24T10:00:00.000Z", "01:15")]);
+      expect(screen.getByText("Duration: 01:15")).toBeDefined();
+    });
+
+    it("hides the Duration row for 00:00 or empty, without showing a fake 00:00", () => {
+      renderWith([
+        makeCall("a", 75, "2026-10-24T10:00:00.000Z", "00:00"),
+        makeCall("b", 60, "2026-10-24T11:00:00.000Z", ""),
+      ]);
+      expect(screen.queryByText(/Duration:/)).toBeNull();
+      expect(screen.queryByText(/00:00/)).toBeNull();
+      // The rest of the row is still there.
+      expect(screen.getAllByText(/Key Step:/)).toHaveLength(2);
+    });
+
+    it("shows a plus trend on the later call and nothing on the first call", () => {
+      renderWith([
+        makeCall("new", 100, "2026-10-24T12:00:00.000Z", "01:00"),
+        makeCall("old", 75, "2026-10-24T10:00:00.000Z", "01:00"),
+      ]);
+      const trends = screen.getAllByTestId("score-trend");
+      expect(trends).toHaveLength(1);
+      expect(trends[0].textContent).toBe("+25% vs previous");
+      expect(trends[0].className).not.toMatch(/emerald|rose|red|green/);
+    });
+
+    it("shows a minus sign for a drop and 'same as previous' for no change", () => {
+      renderWith([
+        makeCall("c", 50, "2026-10-24T13:00:00.000Z", "01:00"),
+        makeCall("b", 50, "2026-10-24T12:00:00.000Z", "01:00"),
+        makeCall("a", 75, "2026-10-24T10:00:00.000Z", "01:00"),
+      ]);
+      const texts = screen.getAllByTestId("score-trend").map((el) => el.textContent);
+      expect(texts).toEqual(["same as previous", "−25% vs previous"]);
+    });
+
+    it("compares only with the previous call of the same scenario", () => {
+      renderWith([
+        makeCall("traffic", 90, "2026-10-24T12:00:00.000Z", "01:00", "pdrm_zip_vbs"),
+        makeCall("laju", 60, "2026-10-24T11:00:00.000Z", "01:00"),
+      ]);
+      expect(screen.queryByTestId("score-trend")).toBeNull();
+    });
+  });
 });

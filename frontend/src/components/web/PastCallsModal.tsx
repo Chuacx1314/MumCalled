@@ -12,6 +12,7 @@ import {
 import {
   getPastCalls,
   computeSkillTrends,
+  computeScoreDeltas,
   type PastCallRecord,
   type SkillTrend,
 } from "../../services/pastCallsService";
@@ -31,12 +32,14 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
 }) => {
   const [calls, setCalls] = React.useState<PastCallRecord[]>([]);
   const [trends, setTrends] = React.useState<SkillTrend[]>([]);
+  const [scoreDeltas, setScoreDeltas] = React.useState<Map<string, number>>(new Map());
 
   React.useEffect(() => {
     if (isOpen) {
       const records = getPastCalls();
       setCalls(records);
       setTrends(computeSkillTrends(records));
+      setScoreDeltas(computeScoreDeltas(records));
     }
   }, [isOpen]);
 
@@ -62,6 +65,18 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
     if (score >= 70) return "bg-teal-500/20 text-teal-300 border-teal-500/40";
     if (score >= 50) return "bg-amber-500/20 text-amber-300 border-amber-500/40";
     return "bg-rose-500/20 text-rose-300 border-rose-500/40";
+  };
+
+  // Older saves may hold "00:00" or nothing when no hang-up time was known: hide those, never show a fake 00:00.
+  const hasRealDuration = (duration: string | undefined) => {
+    const value = (duration ?? "").trim();
+    return value !== "" && value !== "00:00";
+  };
+
+  // Neutral ink only (no red/green): this is a comparison, not a verdict.
+  const formatScoreDelta = (delta: number) => {
+    if (delta === 0) return "same as previous";
+    return `${delta > 0 ? "+" : "−"}${Math.abs(delta)}% vs previous`;
   };
 
   return (
@@ -235,6 +250,11 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                         >
                           {call.score}%
                         </span>
+                        {scoreDeltas.has(call.call_id) && (
+                          <span data-testid="score-trend" className="text-xs text-[#8696a0]">
+                            {formatScoreDelta(scoreDeltas.get(call.call_id) ?? 0)}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#8696a0]">
@@ -242,8 +262,12 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                           <Clock className="h-3.5 w-3.5 text-[#8696a0]" />
                           <span>{formatDate(call.date)}</span>
                         </span>
-                        <span>•</span>
-                        <span>Duration: {call.call_duration || "00:00"}</span>
+                        {hasRealDuration(call.call_duration) && (
+                          <>
+                            <span>•</span>
+                            <span>Duration: {call.call_duration}</span>
+                          </>
+                        )}
                         <span>•</span>
                         <span className="text-teal-300 font-medium">
                           Key Step: {call.time_to_key_step || "N/A"}
