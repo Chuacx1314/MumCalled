@@ -344,28 +344,7 @@ CRITICAL CONVERSATION RULES:
         Backward-compatible adapter for /api/chat/turn callers.
         Uses process_call_turn under the hood.
         """
-        # Benign scenario reassurance handling
-        is_benign = getattr(scenario, "is_benign", False)
-        user_msg_lower = user_message.lower()
-        if is_benign and any(k in user_msg_lower for k in [
-            "safe", "relax", "not a scam", "not scam", "maintenance", "broadcast", "don't worry", "dont worry"
-        ]):
-            return ChatTurnResponse(
-                reply="Aiyoyo so lucky I ask you first boy ah! I am relieved now, hang up first ah, bye bye!",
-                emotional_state="RESOLVED",
-                emotional_label="Secured",
-                panic_index=5,
-                status_capsule="Threat Neutralized • Disconnecting",
-                new_disclosed_fact_ids=[],
-                recovery_trap_active=False,
-                suggest_hangup=True,
-                detected_intents=[],
-                crisis_escalated=False,
-                evidence_collected=False,
-                file_forwarded=False,
-                events=[]
-            )
-
+        # No keyword overrides: Mum's own reply and end_call decide how the call goes (spec S4).
         dummy_state = CallState(
             call_id=call_id or "legacy_call",
             scenario_id=scenario.id,

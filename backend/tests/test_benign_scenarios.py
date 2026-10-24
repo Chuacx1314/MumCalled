@@ -22,23 +22,58 @@ def test_benign_presets_exist_and_validate():
         assert scenario.rubric_benchmarks is not None
 
 @pytest.mark.asyncio
-async def test_benign_scenario_dialogue_reassurance_resolves_mum():
+async def test_benign_scenario_reassurance_is_judged_by_mum_not_keywords(fake_llm):
+    """
+    Spec S4: the legacy /api/chat/turn adapter has no keyword overrides. A reassurance
+    message does not resolve the call by itself; Mum's own reply (and end_call) decide.
+    """
+    from app.services.llm_client import ToolCall, ToolCallList
     scenario = scenario_service.get_scenario("maybank_maintenance_sms")
     assert scenario is not None
 
-    # Turn 1: User calms Mum down and explains RM0.00 is just free SMS notice
+    fake_llm.set_responses([
+        ToolCallList([], text="Are you sure? Why did RM0.00 come up on my phone then?")
+    ])
     res = await VictimAgent.process_turn(
         scenario=scenario,
-        user_message="Mum, don't worry, relax! The RM0.00 is just the bank's system maintenance broadcast notice. Your money is completely safe in your account, no hacker took it.",
+        user_message="Mum, don't worry, relax! The RM0.00 is just the bank's system maintenance broadcast notice.",
         conversation_history=[],
         disclosed_fact_ids=[],
         turn_count=1,
         language="english"
     )
-    # Mum should be relieved and resolved
+    assert res.reply == "Are you sure? Why did RM0.00 come up on my phone then?"
+    assert res.suggest_hangup is False
+    assert res.emotional_state != "RESOLVED"
+
+
+@pytest.mark.asyncio
+async def test_benign_scenario_mum_hangs_up_via_end_call_after_reassurance(fake_llm):
+    """
+    Spec S4: when Mum is satisfied she hangs up through the end_call tool, and the
+    legacy adapter reports the call as resolved.
+    """
+    from app.services.llm_client import ToolCall, ToolCallList
+    scenario = scenario_service.get_scenario("maybank_maintenance_sms")
+    assert scenario is not None
+
+    fake_llm.set_responses([
+        ToolCallList([ToolCall(name="end_call", arguments={"reason": "Reassured it is only a notice"})],
+                     text="Ok ok, I trust you. Bye bye!")
+    ])
+    res = await VictimAgent.process_turn(
+        scenario=scenario,
+        user_message="Mum, don't worry, relax! The RM0.00 is just the bank's system maintenance broadcast notice.",
+        conversation_history=[],
+        disclosed_fact_ids=[],
+        turn_count=1,
+        language="english"
+    )
+    assert res.reply == "Ok ok, I trust you. Bye bye!"
     assert res.emotional_state == "RESOLVED"
     assert res.suggest_hangup is True
     assert res.crisis_escalated is False
+
 
 def test_random_scenario_sampling_diversity():
     samples = [scenario_service.get_random_scenario() for _ in range(30)]

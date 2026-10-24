@@ -26,7 +26,7 @@ VALID_AUTH_HEADER = {"X-App-Security-Token": "sk_live_NJEm4wrJtVJe9FFotC93SV8JjG
 # ==============================================================================
 
 @pytest.mark.asyncio
-async def test_std_benign_call_reassurance_to_resolution():
+async def test_std_benign_call_reassurance_to_resolution(fake_llm):
     """
     [Standard Condition S1]
     Benign scenario (Maybank SMS) + Player gives reassuring explanation.
@@ -44,6 +44,13 @@ async def test_std_benign_call_reassurance_to_resolution():
         "You do not need to press the kill switch, and no need to call 997. "
         "Just check your official Maybank2u app directly later."
     )
+
+    from app.services.llm_client import ToolCall, ToolCallList
+    # Mum is satisfied and hangs up through the end_call tool (no keyword override, spec S4).
+    fake_llm.set_responses([
+        ToolCallList([ToolCall(name="end_call", arguments={"reason": "Reassured"})],
+                     text="Aiyoyo, okay lah, I trust you. Bye bye!")
+    ])
 
     mum_response = await VictimAgent.process_turn(
         scenario=scenario,
