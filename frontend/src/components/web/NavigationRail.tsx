@@ -181,7 +181,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                 ? "ring-2 ring-[#00a884] bg-[#00a884]/30 scale-110 shadow-[0_0_15px_rgba(0,168,132,0.5)]"
                 : "hover:ring-white/30"
             }`}
-            title="You • Online (Tip: 5 rapid clicks for Debug Panel)"
+            title="You • Online"
           >
             <WdsPersonFilled size={20} className={clickFeedback ? "text-[#25D366]" : "text-gray-300"} />
           </button>

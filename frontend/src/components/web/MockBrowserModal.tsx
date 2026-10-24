@@ -12,7 +12,6 @@ import {
   FileCode,
   X,
   AlertTriangle,
-  CheckCircle2,
   AlertCircle,
   Building2,
   User,
@@ -324,7 +323,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             }`}
           >
             <Shield className="h-3.5 w-3.5 text-blue-400 shrink-0" />
-            <span className="truncate max-w-[140px]">Semak Mule (CCID)</span>
+            <span className="truncate max-w-[140px]">Semak Mule</span>
             <span className="text-[10px] px-1 py-0.2 bg-amber-500/20 text-amber-300 rounded font-mono">Training</span>
           </button>
 
@@ -437,7 +436,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           }`}
         >
           <Shield className="h-3 w-3 text-blue-400" />
-          <span>Semak Mule (CCID)</span>
+          <span>Semak Mule (training copy)</span>
         </button>
         <button
           onClick={() => handleSelectTab("domain_lookup")}
@@ -480,7 +479,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
                     Training copy
                   </span>
-                  <span>SemakMule Portal Simulation (PDRM CCID)</span>
+                  <span>SemakMule Portal Simulation</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
                   This is a safety training copy. No official government logos are used. Check the account or phone number the caller gave you.
@@ -494,7 +493,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 <div>
                   <h1 className="text-lg font-bold text-white tracking-wide flex items-center space-x-2">
                     <Shield className="h-5 w-5 text-blue-400" />
-                    <span>SEMAKMULE CCID</span>
+                    <span>SEMAKMULE</span>
                   </h1>
                   <p className="text-xs text-slate-400">
                     Mule Account & Scammer Phone Number Database (Training Copy)
@@ -658,53 +657,40 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             {hasQueried && lookupResult && (
               <div className="animate-in fade-in slide-in-from-top-2 duration-200">
                 {lookupResult.found && (lookupResult.result?.reports > 0 || lookupResult.result?.status === "reported") ? (
-                  /* Red Alert Box: Police Records Found */
-                  <div className="rounded-xl border-2 border-red-500/80 bg-red-950/40 p-4.5 space-y-3.5 shadow-xl">
-                    <div className="flex items-center space-x-3 border-b border-red-800/60 pb-3">
-                      <div className="p-2 rounded-full bg-red-600/30 text-red-400 border border-red-500/50">
-                        <AlertTriangle className="h-6 w-6 text-red-400 animate-pulse" />
-                      </div>
+                  /* One neutral box for a found account record: facts only, no verdict colour */
+                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
+                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
+                      <Shield className="h-6 w-6 text-slate-400 shrink-0" />
                       <div>
-                        <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
-                          WARNING: POLICE RECORD FOUND
-                        </h2>
-                        <p className="text-xs text-red-200/90">
-                          This account has commercial police reports linked to fraud cases!
-                        </p>
+                        <h2 className="text-sm font-bold text-slate-200">Account record</h2>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
                       <div>
                         <span className="text-slate-400 block text-[11px]">Number of Police Reports:</span>
-                        <span className="text-red-300 font-bold text-sm">
+                        <span className="text-slate-200 font-bold">
                           {lookupResult.result?.reports != null
                             ? `${lookupResult.result.reports} Reports`
                             : "Not in record"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Record Status:</span>
-                        <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 font-semibold text-[11px] border border-red-500/40 inline-block">
-                          Suspected Mule Account
-                        </span>
-                      </div>
-                      <div>
                         <span className="text-slate-400 block text-[11px]">Bank:</span>
-                        <span className="text-white font-medium">
+                        <span className="text-slate-200">
                           {recordValue(lookupResult.result?.bank)}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Account Number:</span>
-                        <span className="text-white font-mono font-medium">
+                        <span className="text-white font-mono">
                           {lookupResult.result?.account || queryValue}
                         </span>
                       </div>
                       {lookupResult.result?.holder_name && (
                         <div className="col-span-2">
                           <span className="text-slate-400 block text-[11px]">Account Holder Name:</span>
-                          <span className="text-amber-200 font-semibold">
+                          <span className="text-slate-200 font-semibold">
                             {lookupResult.result.holder_name}
                           </span>
                         </div>
@@ -712,8 +698,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     </div>
 
                     {lookupResult.result?.warning && (
-                      <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
-                        <div className="font-bold flex items-center space-x-1.5 text-red-300">
+                      <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-300 space-y-1">
+                        <div className="font-bold flex items-center space-x-1.5 text-slate-300">
                           <AlertCircle className="h-4 w-4 shrink-0" />
                           <span>Remarks:</span>
                         </div>
@@ -721,38 +707,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                     )}
                   </div>
-                ) : !lookupResult.found ? (
-                  <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
                 ) : (
-                  /* Green / Neutral Box: No adverse records */
-                  <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
-                    <div className="flex items-center space-x-3 border-b border-emerald-800/40 pb-2.5">
-                      <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
-                      <div>
-                        <h2 className="text-sm font-bold text-emerald-300">
-                          NO RECORD FOUND (NO ADVERSE POLICE RECORD)
-                        </h2>
-                        <p className="text-xs text-emerald-200/80">
-                          No commercial police report has been filed against this account so far.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-emerald-900/30">
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Number Checked:</span>
-                        <span className="text-white font-mono">{queryValue}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Number of Reports:</span>
-                        <span className="text-emerald-300 font-bold">0 Reports</span>
-                      </div>
-                    </div>
-
-                    <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                      Reminder: even if no record is found, always be careful before making any money transfer. Make sure the receiver is genuine.
-                    </p>
-                  </div>
+                  /* No police report on file (or no record at all): neutral amber, never green */
+                  <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
                 )}
               </div>
             )}
@@ -926,7 +883,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <span>MULTI-ENGINE FILE SCANNER</span>
                   </h1>
                   <p className="text-xs text-slate-400">
-                    File Analyser & Disguised Trojan Detector (Training Copy)
+                    File Scanner (Training Copy)
                   </p>
                 </div>
                 <span className="text-[11px] font-mono text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/30">
@@ -955,7 +912,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       type="text"
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
-                      placeholder="Example: Saman_PDRM_WXX8839.zip or court_letter.pdf"
+                      placeholder="Enter a file name"
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
                     />
                     <FileCode className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
@@ -1288,7 +1245,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search for information or help recovering scam money..."
+                    placeholder="Search"
                     className="flex-1 bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none font-sans"
                   />
                   <button
@@ -1410,7 +1367,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
-                      Semak Mule CCID PDRM - Mule Account & Scammer Phone Database
+                      Semak Mule (training copy) - Mule Account & Scammer Phone Database
                     </h3>
                   </button>
                   <p className="text-xs text-slate-300 leading-relaxed">

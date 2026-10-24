@@ -143,7 +143,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(screen.getByText(/14 reports/i)).toBeDefined();
       expect(screen.getByText(/mohd ridzuan bin hassan/i)).toBeDefined();
       expect(screen.getAllByText(/cimb bank/i).length).toBeGreaterThan(0);
-      expect(screen.getByText(/warning: police record found/i)).toBeDefined();
+      expect(screen.getByText(/account record/i)).toBeDefined();
     });
   });
 
@@ -190,7 +190,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
 
   describe("Recovery-Scam Trap (Ticket 10)", () => {
     const searchFor = (term: string) => {
-      const input = screen.getByPlaceholderText(/search for information/i);
+      const input = screen.getByPlaceholderText(/^search$/i);
       fireEvent.change(input, { target: { value: term } });
       fireEvent.submit(input.closest("form")!);
     };
@@ -198,7 +198,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     it("opens with an empty search box, placeholder, and no recovery ad", () => {
       render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
 
-      expect((screen.getByPlaceholderText(/search for information/i) as HTMLInputElement).value).toBe("");
+      expect((screen.getByPlaceholderText(/^search$/i) as HTMLInputElement).value).toBe("");
       expect(screen.queryByText(/Apex Global Asset Recovery/i)).toBeNull();
       expect(screen.queryByText(/^Ad$/i)).toBeNull();
       expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
@@ -212,7 +212,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(screen.queryByText(/Apex Global Asset Recovery/i)).toBeNull();
       expect(screen.queryByText(/^Ad$/i)).toBeNull();
       expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
-      expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
+      expect(screen.getByText(/Scammer Phone Database/i)).toBeDefined();
     });
 
     it("renders search page with recovery ad among normal results and NO hints or warnings", () => {
@@ -227,7 +227,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       // Normal organic results exist
       expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
       expect(screen.getAllByText(/Bank Negara Malaysia/i).length).toBeGreaterThan(0);
-      expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
+      expect(screen.getByText(/Scammer Phone Database/i)).toBeDefined();
 
       // NO warning or hint is shown anywhere in the search view
       expect(screen.queryByText(/\btrap\b/i)).toBeNull();
@@ -437,7 +437,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     window.addEventListener("keydown", windowListener);
     try {
       render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
-      const input = screen.getByPlaceholderText(/example: saman_pdrm/i);
+      const input = screen.getByPlaceholderText("Enter a file name");
 
       fireEvent.keyDown(input, { key: "Enter" });
       fireEvent.keyDown(input, { key: "1" });
@@ -450,7 +450,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
 
   it("file scanner form submit starts a scan like the button", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
-    const input = screen.getByPlaceholderText(/example: saman_pdrm/i);
+    const input = screen.getByPlaceholderText("Enter a file name");
 
     fireEvent.change(input, { target: { value: "Saman_PDRM_WXX8839.zip" } });
     fireEvent.submit(input.closest("form")!);
@@ -496,7 +496,7 @@ describe("Semak Mule result uses only backend facts (F06-P4)", () => {
     fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText(/warning: police record found/i)).toBeDefined();
+      expect(screen.getByText(/account record/i)).toBeDefined();
     });
     expect(screen.queryByText(/14 reports/i)).toBeNull();
     expect(screen.getAllByText("Not in record").length).toBe(2);
@@ -534,5 +534,62 @@ describe("Semak Mule result uses only backend facts (F06-P4)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("no-record-card")).toBeDefined();
     });
+  });
+});
+
+describe("Final-review fixes: no hint leaks, facts-only training tools (R1)", () => {
+  it("file scanner placeholder is neutral and names no scenario file", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
+
+    expect(screen.getByPlaceholderText("Enter a file name")).toBeDefined();
+    expect(screen.queryByPlaceholderText(/saman_pdrm|\.zip/i)).toBeNull();
+    expect(screen.getByText("File Scanner (Training Copy)")).toBeDefined();
+    expect(screen.queryByText(/trojan detector/i)).toBeNull();
+  });
+
+  it("search box placeholder is plain Search with no recovery wording", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+
+    expect(screen.getByPlaceholderText("Search")).toBeDefined();
+    expect(screen.queryByPlaceholderText(/recover/i)).toBeNull();
+  });
+
+  it("a found record with reports shows a neutral Account record box with the backend count and no alarm text", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "semak_mule",
+      input: "5550002222",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { bank: "Maybank", account: "5550002222", reports: 3, status: "reported" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="5550002222" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/account record/i)).toBeDefined();
+      expect(screen.getByText("3 Reports")).toBeDefined();
+    });
+    expect(screen.queryByText(/police record found/i)).toBeNull();
+    expect(screen.queryByText(/suspected mule account/i)).toBeNull();
+    expect(screen.queryByTestId("no-record-card")).toBeNull();
+  });
+
+  it("a no-record result is an amber card with no green classes, no reminder and no fixed 0 Reports line", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="9998887776" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+    const card = await screen.findByTestId("no-record-card");
+    expect(card.className).not.toMatch(/emerald|green/);
+    expect(card.textContent).toMatch(/this does not mean the account is safe/i);
+    expect(card.textContent).not.toMatch(/reminder|adverse|0 reports/i);
+  });
+
+  it("tool tabs and bookmarks carry no CCID branding", () => {
+    const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    expect(screen.getAllByText("Semak Mule (training copy)").length).toBeGreaterThan(0);
+    expect(container.textContent).not.toMatch(/CCID/);
   });
 });

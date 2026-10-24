@@ -289,3 +289,26 @@
   - Not run against a real AI key; all LLM tests use the scripted fake.
   - Review fix: hotline calls no longer fake a freeze on API error (neutral "Line busy" line, no freeze event). Removed `fetchInvestigation`, `evaluateSandboxVerdict`, `fetchDebriefGrade`, `InvestigateModal.tsx`, and the legacy grade fallback in `DebriefModal`.
   - Review fix: removed every quick-reply / prefilled-answer chip from `NSRCHotlineCallModal` and `BankHotlineCallModal` (helper types their own replies; freeze must be earned). Added regression tests; backend 140 passed, vitest 36 passed (11 files), build passes.
+
+### [2026-10-24 21:55] [Frontend Agent R1] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`: scanner tagline is "File Scanner" and the placeholder is "Enter a file name" (no scenario file named). Search placeholder is "Search". Semak Mule result is facts-only: a found account with reports shows a neutral "Account record" box (reports, bank, account, holder name, remarks). Anything else shows the amber "No record in this training copy. This does not mean the account is safe." card. Removed the red WARNING box, the "Suspected Mule Account" pill, the green "NO RECORD FOUND" box, the hard-coded "0 Reports" and the "Reminder" line. Removed "(CCID)" and "PDRM CCID" from tab, bookmark and heading text.
+  - `frontend/src/components/web/NavigationRail.tsx`: profile tooltip no longer shows the debug "Tip".
+  - `frontend/src/components/web/DebugModal.tsx`: footer "Tip" line removed.
+  - `frontend/src/components/web/MockBrowserModal.test.tsx`: updated assertions for the new labels and placeholders; 5 new tests.
+- **2. Purpose & Why (改动用处)**:
+  - Final review found hint leaks in the training tools: red and green verdicts, a scenario file name in the scanner placeholder, recovery wording in the search box, and official PDRM CCID branding on training tabs. Round rules: no hints, facts only, training copy labelled as such.
+  - Round summary (e557dc6..HEAD): hints removed, English only, training tools facts-only, freeze earned via typed details, debrief and certificate state what actually happened.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - No new props. The Semak Mule card branches on `found` and `result.reports` / `result.status === "reported"`. `NoRecordCard` is the shared amber card.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only change for this ticket. No backend logic changed.
+  - API change, already on this branch and additive: optional `masked_by` (`"gateway" | "regex" | null`) on `POST /api/privacy/mask` and `GET /api/privacy/demo` (typed in `frontend/src/services/api.ts`). Clients that ignore it are unaffected.
+  - Training tool domain lookup may return `null` for `registrar` and `age_days` (`backend/app/services/training_tool_service.py`). The domain card shows "Not in record" for them.
+  - Organic result click still stores the title "Semak Mule CCID PDRM - ..." in the event payload under `title`. The debrief and replay read only `label` and `url`, so the title is not shown on screen.
+  - Not changed, follow-up: Semak placeholders "Example: 7012984123" and "Example: 01128941029" (`MockBrowserModal.tsx`) may hint at scenario data.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run`: **110 passed** (17 files).
+  - `cd frontend && npm run build`: passes.
+  - `cd backend && python -m pytest -q`: **195 passed**.
+  - Not run against a real AI key; all tests use mocked lookups.
