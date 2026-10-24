@@ -357,3 +357,76 @@ def test_bank_freeze_earned_by_details_typed_in_history(client, fake_llm):
     assert data["freeze_confirmed"] is True
     assert data["reference_id"] == "MBB-FRD-992811"
     assert call_id and client.get(f"/api/calls/{call_id}").json()["frozen"] is True
+
+
+def test_nsrc_freeze_not_earned_by_client_supplied_details(client, fake_llm):
+    """
+    F04-P4: For role=nsrc the backend ignores client-supplied loss_amount,
+    mule_bank and mule_account (old prefilled payload). The helper typed nothing,
+    so the officer must ask for the details and must not freeze, even when the
+    LLM says freeze_confirmed=true.
+    """
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Stop-payment dispatched. Reference: NSRC-2026-997812.", "freeze_confirmed": true, "reference_id": "NSRC-2026-997812"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Please stop the transfer now!",
+            "loss_amount": "RM 4,850.00",
+            "mule_bank": "CIMB Bank",
+            "mule_account": "7012984123",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is False
+    assert data["reference_id"] is None
+    assert "recipient bank" in data["required_details_missing"]
+    assert "recipient account number" in data["required_details_missing"]
+    assert "transferred amount" in data["required_details_missing"]
+
+    call_data = client.get(f"/api/calls/{call_id}").json()
+    assert call_data["frozen"] is False
+
+
+def test_nsrc_freeze_earned_by_details_typed_in_history(client, fake_llm):
+    """
+    F04-P4: Details the helper typed earlier (user turns in conversation_history)
+    count toward the NSRC freeze, even when the current message only says 'stop it'.
+    """
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Stop-payment dispatched. Reference: NSRC-2026-997812.", "freeze_confirmed": true, "reference_id": "NSRC-2026-997812"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Please stop it now!",
+            "conversation_history": [
+                {"role": "user", "content": "Mum sent RM 4,850 to CIMB account 7012984123."},
+                {"role": "assistant", "content": "Insp. Rozlan. Noted. Which bank received it?"}
+            ]
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is True
+    assert data["reference_id"] == "NSRC-2026-997812"
+    assert client.get(f"/api/calls/{call_id}").json()["frozen"] is True

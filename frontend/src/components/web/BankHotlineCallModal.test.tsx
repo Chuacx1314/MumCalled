@@ -141,3 +141,73 @@ describe("BankHotlineCallModal neutral IVR (F04-P1)", () => {
     expect(screen.queryByText(/account number|transaction amount/i)).toBeNull();
   }, 10000);
 });
+
+describe("BankHotlineCallModal freeze card (F04-P2)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("freeze card keeps status, reference and hang-up, with no Bank Officer Instructions block or police fallback", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Your account is frozen.",
+      freeze_confirmed: true,
+      reference_id: "MBB-FRD-123456",
+      next_action_advice: "Lodge a police report today.",
+    } as any);
+
+    render(
+      <BankHotlineCallModal
+        isOpen
+        onClose={vi.fn()}
+        onCompletedFreeze={vi.fn()}
+        evidenceData={{ mule_bank: "CIMB", mule_account: "7012984123", loss_amount: "RM 4,850.00" }}
+      />
+    );
+
+    fireEvent.click(
+      await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 })
+    );
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Bank Officer..."),
+      { timeout: 4000 }
+    );
+    fireEvent.change(input, { target: { value: "Account 7012984123, RM 4,850" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(screen.getByText("Emergency Kill Switch & Account Freeze Activated")).toBeTruthy()
+    );
+    expect(screen.getByText("MBB-FRD-123456")).toBeTruthy();
+    expect(screen.getByTitle("Copy Reference Number")).toBeTruthy();
+    expect(screen.getByText("Hang Up & Return to Mum's Call")).toBeTruthy();
+    expect(screen.queryByText(/Bank Officer Instructions/i)).toBeNull();
+    expect(screen.queryByText(/Lodge a police report today/i)).toBeNull();
+    expect(screen.queryByText(/police report/i)).toBeNull();
+  }, 10000);
+
+  it("does not show a police report fallback when the backend sends no advice", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Your account is frozen.",
+      freeze_confirmed: true,
+      reference_id: "MBB-FRD-654321",
+    } as any);
+
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    fireEvent.click(
+      await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 })
+    );
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Bank Officer..."),
+      { timeout: 4000 }
+    );
+    fireEvent.change(input, { target: { value: "Account 7012984123, RM 4,850" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(screen.getByText("Emergency Kill Switch & Account Freeze Activated")).toBeTruthy()
+    );
+    expect(screen.queryByText(/Bank Officer Instructions/i)).toBeNull();
+    expect(screen.queryByText(/police report/i)).toBeNull();
+  }, 10000);
+});
