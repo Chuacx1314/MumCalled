@@ -789,6 +789,10 @@ export function App() {
         eventLog={viewingPastDebrief?.event_log || lastCallEventLog}
         callId={viewingPastDebrief?.call_id || currentCallId}
         preloadedDebrief={viewingPastDebrief?.debrief || null}
+        phase={
+          scenarios.find((s) => s.id === (viewingPastDebrief?.scenario_id || activeScenarioId))?.phase ??
+          (viewingPastDebrief ? undefined : activeScenario?.phase)
+        }
       />
 
       {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}
