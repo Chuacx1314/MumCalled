@@ -69,6 +69,8 @@ interface WhatsAppCallModalProps {
   onInspectFile?: () => void;
   hasForwardedFile?: boolean;
   onForwardFile?: () => void;
+  callId?: string;
+  initialLoss?: string;
 }
 
 export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
@@ -81,7 +83,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   onExpand,
   onAdviceSent,
   onDurationChange,
-  scenarioId = "wedding_invitation_apk",
+  scenarioId = "pos_laju_fpx",
+  callId,
+  initialLoss,
   initialOpener,
   initialOpenerEn,
   onTurnComplete,
@@ -148,9 +152,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, [isOutgoingCall]);
 
   React.useEffect(() => {
-    if (evidenceData) {
-      setInternalEvidence(evidenceData as any);
-    }
+    setInternalEvidence(evidenceData ? (evidenceData as any) : null);
   }, [evidenceData]);
 
   React.useEffect(() => {
@@ -327,6 +329,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const prevCallModeRef = React.useRef(callMode);
   const prevStatusRef = React.useRef(status);
   const prevScenarioIdRef = React.useRef(scenarioId);
+  const prevCallIdRef = React.useRef(callId);
   const statusRef = React.useRef(status);
   React.useEffect(() => {
     statusRef.current = status;
@@ -369,10 +372,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     const isModeChangedToCallback = callMode === "callback_mum" && prevCallModeRef.current !== "callback_mum";
     const isCallInitiated = prevStatusRef.current === "hidden" && (status === "active" || status === "ringing");
     const isScenarioChanged = scenarioId !== prevScenarioIdRef.current;
+    const isCallIdChanged = Boolean(callId && callId !== prevCallIdRef.current);
 
     prevCallModeRef.current = callMode;
     prevStatusRef.current = status;
     prevScenarioIdRef.current = scenarioId;
+    prevCallIdRef.current = callId;
 
     if (status === "hidden") {
       isEndingCallRef.current = false;
@@ -390,7 +395,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       return;
     }
 
-    if (isCallInitiated || status === "ringing" || isModeChangedToCallback || isScenarioChanged || (transcript.length <= 1 && transcript[0]?.sender === "mum")) {
+    if (isCallInitiated || status === "ringing" || isCallIdChanged || isModeChangedToCallback || isScenarioChanged || (transcript.length <= 1 && transcript[0]?.sender === "mum")) {
+      setInternalEvidence(null);
       isEndingCallRef.current = false;
       clearAllCallTimers();
       if (hangupTimerRef.current) {
@@ -829,8 +835,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         if (res.evidence_collected || res.mule_bank) {
           const ev = {
             mule_bank: res.mule_bank || "CIMB Bank",
-            mule_account: res.mule_account || "7029-1082-8812",
-            loss_amount: res.loss_amount || escalatedLoss || "RM 3,800.00",
+            mule_account: res.mule_account || "7012984123",
+            loss_amount: res.loss_amount || escalatedLoss || initialLoss || "RM 4,850.00",
             victim_bank: "Maybank",
             isKillSwitchActive: res.kill_switch_confirmed ?? true,
           };
@@ -949,8 +955,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const handleTrigger997Flow = () => {
     const ev = internalEvidence || {
       mule_bank: "CIMB Bank",
-      mule_account: "7029-1082-8812",
-      loss_amount: escalatedLoss || "RM 3,800.00",
+      mule_account: "7012984123",
+      loss_amount: escalatedLoss || initialLoss || "RM 4,850.00",
       victim_bank: "Maybank",
       isKillSwitchActive: true,
     };
@@ -1309,7 +1315,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <span className="font-bold">
                 {language === "chinese"
                   ? `⚠️ 紧急险情: 遭遇盗刷转账! 涉案损失: ${escalatedLoss || "RM 3,800.00"}`
-                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || "RM 3,800.00"}`}
+                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || initialLoss || "RM 4,850.00"}`}
               </span>
             </div>
 

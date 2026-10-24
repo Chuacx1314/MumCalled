@@ -506,3 +506,37 @@ export async function checkSemakMule(payload: SemakMuleRequest): Promise<SemakMu
 
   return res.json();
 }
+
+
+export interface CallState {
+  call_id: string;
+  scenario_id: string;
+  disclosed_facts: string[];
+  actions_taken: string[];
+  money_lost: number;
+  frozen: boolean;
+  ended: boolean;
+}
+
+export interface StartCallResponse {
+  call_id: string;
+  scenario_id: string;
+  opening_line: string;
+  initial_loss: number;
+  state: CallState;
+}
+
+export async function startCall(scenarioId: string): Promise<StartCallResponse> {
+  const res = await fetch(`${API_BASE}/api/calls/start`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ scenario_id: scenarioId }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Start call failed: ${res.status}`);
+  }
+
+  return res.json();
+}

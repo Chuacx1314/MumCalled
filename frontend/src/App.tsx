@@ -23,6 +23,7 @@ import {
   type ChatMessageItem,
   type NSRCTurnResponse,
   sendChatTurn,
+  startCall,
 } from "./services/api";
 
 export function App() {
@@ -70,18 +71,31 @@ export function App() {
   // Scenario management
   const [scenarios, setScenarios] = React.useState<ScenarioSummary[]>([
     {
-      id: "wedding_invitation_apk",
-      title: "WhatsApp Wedding Invitation Malicious APK",
-      subtitle: "Mum received an APK on WhatsApp claiming to be a digital wedding invitation with photos.",
-      category: "Malicious Android Package (APK) Phishing",
+      id: "pos_laju_fpx",
+      title: "Pos Laju Parcel Tax & Fake Maybank2u FPX",
+      subtitle: "Unpaid RM3.50 clearance tax drained RM4,850 via fake gateway",
+      category: "Parcel Phishing & Credential Theft",
       difficulty: "Normal",
-      initial_loss: "RM 0.00 (Pre-Incident - Pending Installation)",
+      initial_loss: "RM 4,850.00",
       victim_name: "Mum",
-      preview_message: "Undangan Perkahwinan: Sila pasang fail jemputan digital...",
+      preview_message: "Pos Laju: Bungkusan anda (MY883921092) ditahan di cawangan...",
+      phase: "post_incident",
+    },
+    {
+      id: "pdrm_saman_vbs_zip",
+      title: "PDRM Traffic Summons ZIP with Hidden VBS Script",
+      subtitle: "Email summons notice with password-protected ZIP containing disguised VBS executable.",
+      category: "Malicious Script & Compressed Archive (ZIP/VBS)",
+      difficulty: "Hard",
+      initial_loss: "RM 0.00 (Pre-Incident - Pending Extraction)",
+      victim_name: "Mum",
+      preview_message: "PDRM Trafik: Notis Saman Tertunggak kenderaan WXX 8839...",
       phase: "pre_incident",
     },
   ]);
-  const [activeScenarioId, setActiveScenarioId] = React.useState<string>("wedding_invitation_apk");
+  const [activeScenarioId, setActiveScenarioId] = React.useState<string>("pos_laju_fpx");
+  const [currentCallId, setCurrentCallId] = React.useState<string>("");
+  const [currentCallOpening, setCurrentCallOpening] = React.useState<string>("");
   const [activeScenario, setActiveScenario] = React.useState<ScenarioDetail | null>(null);
 
   // Chat message stream with Mum
@@ -123,7 +137,7 @@ export function App() {
       .catch((e) => console.warn("Failed to load scenario detail:", e));
   }, [activeScenarioId]);
 
-  const handleConfirmLaunch = (id: string) => {
+  const handleConfirmLaunch = async (id: string) => {
     setActiveScenarioId(id);
     setMessages([]);
     setDebriefHistory([]);
@@ -137,6 +151,15 @@ export function App() {
     setCollectedEvidence(null);
     setNsrcFreezeOrder(null);
     setInjectedAdvice("");
+
+    try {
+      const callData = await startCall(id);
+      setCurrentCallId(callData.call_id);
+      setCurrentCallOpening(callData.opening_line);
+    } catch (e) {
+      console.warn("Failed to start call session:", e);
+    }
+
     // Explicit confirmation triggers the incoming emergency phone call!
     setCallStatus("ringing");
   };
@@ -544,7 +567,9 @@ export function App() {
         callDuration={callDuration}
         onDurationChange={(d) => setCallDuration(d)}
         scenarioId={activeScenarioId}
-        initialOpener={activeScenario?.initial_call_opener}
+        callId={currentCallId}
+        initialLoss={activeScenario?.initial_loss}
+        initialOpener={currentCallOpening || activeScenario?.initial_call_opener}
         initialOpenerEn={activeScenario?.initial_call_opener_en}
         onTurnComplete={handleTurnComplete}
         phase={activeScenario?.phase}
