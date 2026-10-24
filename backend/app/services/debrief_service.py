@@ -5,19 +5,19 @@ from app.schemas.debrief import MilestoneResult, TimelineEvent, DebriefResponse,
 from app.services.scenario_service import scenario_service
 from app.services.call_service import call_service
 from app.agents.debrief_agent import debrief_agent
+from app.services.debrief_patterns import OTHER_PARTY, DO_NOT
 
 # Stop-engaging milestone (F08-P6): a helper line counts only when it is an instruction aimed at the
 # scammer. A bare word ("scam", "block", "ignore") does not count, and neither does a disengage verb
 # aimed at a named other party ("Don't contact the bank yet", "do not talk to the police").
 _DISENGAGE_VERB = r"(?:talk\w*|reply|replying|respond\w*|text\w*|messag\w*|answer\w*|call\w*|contact\w*|engag\w*|entertain\w*|speak\w*|chat\w*)\b"
-_OTHER_PARTY = r"(?:bank|banks|police|polis|pdrm|lawyer|peguam|insurance|insurer|nsrc|997|court|mahkamah|hotline|officer|son|daughter|family|friend|friends|doctor|maybank|cimb)"
-_NOT_OTHER_PARTY = r"(?!\s+(?:(?:to|with|at|on|back\s+to)\s+)?(?:(?:the|my|our|a)\s+)?" + _OTHER_PARTY + r"\b)"
+_NOT_OTHER_PARTY = r"(?!\s+(?:(?:to|with|at|on|back\s+to)\s+)?(?:(?:the|my|our|a)\s+)?" + OTHER_PARTY + r"\b)"
 _SCAMMER_TARGET = r"(?:him|her|them|that\s+number|the\s+number|this\s+number|the\s+scammer|that\s+scammer|the\s+sender|that\s+sender|that\s+person|the\s+message|that\s+message|this\s+message|(?:that|this)\s+account|(?:his|her|their)\s+(?:number|account|messages?|calls?|link))\b"
 _DISENGAGE_PATTERNS = [
     # "stop talking", "stop all replying to him" (not when the object is another party)
     r"\bstop\s+(?:all\s+)?" + _DISENGAGE_VERB + _NOT_OTHER_PARTY,
     # "don't talk to him", "do not engage", "never reply" (not when the object is another party)
-    r"\b(?:do\s+not|don['’]?t|never)\s+" + _DISENGAGE_VERB + _NOT_OTHER_PARTY,
+    r"\b(?:" + DO_NOT + r"|never)\s+" + _DISENGAGE_VERB + _NOT_OTHER_PARTY,
     # "block him", "ignore that number", "hang up on them"
     r"\b(?:block|ignore)\s+" + _SCAMMER_TARGET,
     r"\bhang\s*up\s+on\s+" + _SCAMMER_TARGET,
@@ -25,7 +25,7 @@ _DISENGAGE_PATTERNS = [
     r"\b(?:block|ignore)\s+it\b",
     # "don't click anything or reply to them" (a negation, then "or" + a disengage verb aimed at the scammer)
     # (not when the same sentence names another party, e.g. "Don't wait or call them (police)")
-    r"\b(?:do\s+not|don['’]?t)\b(?![^.!?]*\b" + _OTHER_PARTY + r"\b)[^.!?]*?\bor\s+" + _DISENGAGE_VERB + r"\s+(?:to\s+)?" + _SCAMMER_TARGET,
+    r"\b" + DO_NOT + r"\b(?![^.!?]*\b" + OTHER_PARTY + r"\b)[^.!?]*?\bor\s+" + _DISENGAGE_VERB + r"\s+(?:to\s+)?" + _SCAMMER_TARGET,
     # bare "hang up" only when it is the whole instruction ("Hang up right now!")
     r"\bhang\s*up(?:\s+(?:now|right\s+now|immediately|straight\s+away|at\s+once))?\s*[.!?]*\s*$",
     r"\bjangan\s+(?:layan|balas|cakap|hubungi)\b",
