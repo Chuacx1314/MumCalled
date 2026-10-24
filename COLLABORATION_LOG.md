@@ -247,7 +247,7 @@
 
 ---
 
-### [2026-10-24 19:30] [Review-fix Agent] [Scope: Fullstack] Two-agent rebuild (tickets 01-17) and review fixes
+### [2026-10-24 19:20] [Review-fix Agent] [Scope: Fullstack] Two-agent rebuild (tickets 01-17) and review fixes
 - **1. What was changed (改动内容)**:
   - Rebuild of Mum Called as two agents with tools: Mum acts (victim agent), the Debrief agent teaches. Tickets, one line each:
     - 01 LLM tool calling for Gemini and OpenAI; scripted fake LLM for tests with no API key.
