@@ -26,6 +26,7 @@ import {
   type HotlineTurnResponse,
   sendChatTurn,
   startCall,
+  sendCallMessage,
 } from "./services/api";
 
 export function App() {
@@ -247,28 +248,44 @@ export function App() {
     if (callStatus === "hidden" || callStatus === "minimized") {
       setIsMumTyping(true);
       try {
-        const historyForApi: ChatMessageItem[] = messages.concat(userMsg).map((m) => ({
-          role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
-          content: m.text,
-          timestamp: m.time,
-        }));
-        const res = await sendChatTurn({
-          scenario_id: activeScenarioId,
-          user_message: text,
-          conversation_history: historyForApi,
-          disclosed_fact_ids: [],
-          turn_count: messages.length + 1,
-          call_mode: false,
-          language: "english",
-        });
-        if (res && res.reply) {
-          const mumTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-          setMessages((prev) => [
-            ...prev,
-            { id: (Date.now() + 1).toString(), sender: "mum" as const, text: res.reply, time: mumTime },
-          ]);
-          if ((res.file_forwarded || /forward|转发|发给你了/i.test(res.reply)) && !hasForwardedFile) {
-            handleForwardFile();
+        if (currentCallId) {
+          const res = await sendCallMessage(currentCallId, text);
+          if (res && res.reply) {
+            const mumTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+            setMessages((prev) => [
+              ...prev,
+              { id: (Date.now() + 1).toString(), sender: "mum" as const, text: res.reply, time: mumTime },
+            ]);
+            for (const ev of res.events || []) {
+              if (ev.type === "evidence_sent" && !hasForwardedFile) {
+                handleForwardFile();
+              }
+            }
+          }
+        } else {
+          const historyForApi: ChatMessageItem[] = messages.concat(userMsg).map((m) => ({
+            role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+            content: m.text,
+            timestamp: m.time,
+          }));
+          const res = await sendChatTurn({
+            scenario_id: activeScenarioId,
+            user_message: text,
+            conversation_history: historyForApi,
+            disclosed_fact_ids: [],
+            turn_count: messages.length + 1,
+            call_mode: false,
+            language: "english",
+          });
+          if (res && res.reply) {
+            const mumTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+            setMessages((prev) => [
+              ...prev,
+              { id: (Date.now() + 1).toString(), sender: "mum" as const, text: res.reply, time: mumTime },
+            ]);
+            if ((res.file_forwarded || /forward|转发|发给你了/i.test(res.reply)) && !hasForwardedFile) {
+              handleForwardFile();
+            }
           }
         }
       } catch (err) {
@@ -598,7 +615,7 @@ export function App() {
             setMessages(
               fullTranscript.map((t, idx) => ({
                 id: `${Date.now()}_${idx}`,
-                sender: t.sender,
+                sender: t.sender === "user" ? ("user" as const) : ("mum" as const),
                 text: t.text,
                 time: t.time,
               }))
@@ -720,6 +737,7 @@ export function App() {
           setActiveNavTab("chats");
         }}
         scenarioId={activeScenarioId}
+        callId={currentCallId}
       />
 
       {/* Post-Call Debrief Scorecard Modal */}

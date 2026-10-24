@@ -31,14 +31,14 @@ import {
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
-import { sendChatTurn, type ChatMessageItem } from "../../services/api";
+import { sendChatTurn, sendCallMessage, type ChatMessageItem } from "../../services/api";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
   isOutgoingCall?: boolean;
   onAccept: () => void;
   onDecline: () => void;
-  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user"; text: string; time: string }>) => void;
+  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user" | "bank" | "system"; text: string; time: string }>) => void;
   onMinimize: () => void;
   onExpand: () => void;
   onAdviceSent?: (text: string) => void;
@@ -139,6 +139,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // Dynamic Crisis Escalation & Loss states
   const [isCrisisEscalated, setIsCrisisEscalated] = React.useState(false);
   const [escalatedLoss, setEscalatedLoss] = React.useState<string | null>(null);
+  const [bankSmsAlert, setBankSmsAlert] = React.useState<string | null>(null);
   const [nsrcCountdown, setNsrcCountdown] = React.useState(3600); // 1-Hour Golden Window (3600s)
   const [currentPhase, setCurrentPhase] = React.useState(phase);
   const isCrisisActive = isCrisisEscalated || currentPhase === "post_incident";
@@ -250,40 +251,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       return "喂？Ah boy！997 那边怎样了？！钱截住了没有啊？！妈咪急到心都要跳出来了！";
     }
     if (lang === "english" || lang === "manglish") {
-      if (initialOpenerEn) {
-        if (!/forward/i.test(initialOpenerEn)) {
-          return `${initialOpenerEn} Wait ah, I just forwarded the file to your WhatsApp! Take a look!`;
-        }
-        return initialOpenerEn;
-      }
-      if (initialOpener && !/[\u4e00-\u9fa5]/.test(initialOpener)) {
-        if (!/forward/i.test(initialOpener)) {
-          return `${initialOpener} Wait ah, I just forwarded the file to your WhatsApp! Take a look!`;
-        }
-        return initialOpener;
-      }
-      if (scenarioId === "macau_pdrm_call") {
-        return "Hello? Ah boy... (crying softly) Big trouble already! Bukit Aman police called me, sent my IC and an arrest warrant saying I'm involved in RM2.4M money laundering in Penang! Wait ah, I just forwarded the warrant PDF to your WhatsApp! Should I transfer now?!";
-      } else if (scenarioId === "kwsp_fake_bonus") {
-        return "Hello? Ah boy ah! My phone is possessed! Just now I downloaded an app for RM1,000 EPF bonus from WhatsApp. Wait ah, I just forwarded the message to your WhatsApp! Now a popup said RM1,600 was transferred! What should I do?!";
-      }
-      return (
-        "Hello? Ah boy ah!! Just now cousin Mei Ling sent a wedding invitation APK on WhatsApp asking me to install it to view the photo album... But my phone popped up a warning saying unknown source application! Wait ah, I just forwarded the file to your WhatsApp! Should I confirm install or not ah?!"
-      );
+      return initialOpenerEn || initialOpener || "Hello? Ah boy ah!! Die already lah! What should I do now?!";
     }
     // Chinese
-    if (initialOpener) {
-      if (!/转发|发给/i.test(initialOpener)) {
-        return `${initialOpener} 等等啊，我把那个文件转发给你了！你看一下！`;
-      }
-      return initialOpener;
-    }
-    if (scenarioId === "macau_pdrm_call") {
-      return "喂？Ah boy...（哭着小声讲）妈咪发生大事了！刚才警察打电话来，还发了法庭逮捕令！等等啊，我把逮捕令转发给你了！我现在该不该转啊？！";
-    } else if (scenarioId === "kwsp_fake_bonus") {
-      return "喂？Ah boy啊！我的手机中邪了！刚才我看WhatsApp拿KWSP一千块援助金下载那个app...等等啊，我把消息转发给你了！手机突然跳出扣钱通知！怎么办啊？！";
-    }
-    return "喂？Ah boy啊！刚才表姨在WhatsApp发了一个什么'结婚喜帖.apk'给我，叫我按进去看请柬跟照片...可是我手机跳出警告讲'未知来源应用'！等等啊，我把那个文件转发给你了！我该不该安装啊？！";
+    return initialOpener || "喂？Ah boy啊！妈咪不知道怎么办，你快点救我啊！";
   };
 
   const activeOpener = getOpenerByLanguage(language);
@@ -299,7 +270,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   // Dialogue transcript inside the call window
   const [transcript, setTranscript] = React.useState<
-    { sender: "mum" | "user"; text: string; time: string }[]
+    { sender: "mum" | "user" | "bank" | "system"; text: string; time: string }[]
   >([
     {
       sender: "mum",
@@ -336,6 +307,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const prevScenarioIdRef = React.useRef(scenarioId);
   const prevCallIdRef = React.useRef(callId);
   const statusRef = React.useRef(status);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const isSendingRef = React.useRef(false);
   React.useEffect(() => {
     statusRef.current = status;
   }, [status]);
@@ -432,6 +405,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setInputText("");
       setIsCrisisEscalated(false);
       setEscalatedLoss(null);
+      setBankSmsAlert(null);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
 
@@ -762,8 +736,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // Send player's spoken advice turn to Mum (Victim Agent)
   const handleSendTurn = async (overrideText?: string) => {
     const text = overrideText || inputText;
-    if (!text.trim() || isLoading) return;
+    if (!text.trim() || isSendingRef.current || isLoading) return;
 
+    isSendingRef.current = true;
     stopListening();
     setInputText("");
     const currentDuration = formatTimer(seconds);
@@ -784,25 +759,104 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     setIsLoading(true);
 
     try {
-      const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
-        role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
-        content: t.text,
-        timestamp: t.time,
-      }));
-
       let replyContent = "";
-      let emotionalStateVal = "RESOLVED";
-      let emotionalLabelVal = language === "chinese" ? "脱离险境" : "Secured";
-      let panicIndexVal: number | null = 0;
-      let statusCapsuleVal = language === "chinese" ? "跨行止付生效 • 资金安全" : "Freeze Order Active • Safe";
-      let suggestHangupVal = true;
+      let emotionalStateVal = "DISTRESSED";
+      let emotionalLabelVal = language === "chinese" ? "焦急" : "Distressed";
+      let panicIndexVal: number | null = 75;
+      let statusCapsuleVal = language === "chinese" ? "慌乱待援" : "Awaiting Guidance";
+      let suggestHangupVal = false;
 
       if (callMode === "callback_mum") {
         replyContent = language === "chinese"
-          ? "真的吗？！谢天谢地！好彩有你啊 Ah boy！那三千八截住了我就彻底安心了！我以后绝对不会乱按陌生链接了！我先准备下等你去警局做正式笔录，你路上小心啊，bye bye！"
-          : "Really?! Oh thank God! Thank goodness you acted so fast Ah boy! The RM 3,800 is saved! I will never click suspicious links again! I'll get ready for the police report, take care on the road, bye bye!";
+          ? "真的吗？！谢天谢地！好彩有你啊 Ah boy！那笔钱截住了我就彻底安心了！我以后绝对不会乱按陌生链接了！我先准备下等你去警局做正式笔录，你路上小心啊，bye bye！"
+          : "Really?! Oh thank God! Thank goodness you acted so fast Ah boy! The money is saved! I will never click suspicious links again! I'll get ready for the police report, take care on the road, bye bye!";
         suggestHangupVal = true;
+      } else if (callId) {
+        const res = await sendCallMessage(callId, text, seconds * 1000);
+        replyContent = res.reply;
+        suggestHangupVal = res.state.ended;
+
+        if (res.events && res.events.length > 0) {
+          for (const ev of res.events) {
+            if (ev.type === "fact_revealed" && ev.payload?.fact_id) {
+              setDisclosedFacts((prev) => [...new Set([...prev, ev.payload.fact_id])]);
+            } else if (ev.type === "evidence_sent") {
+              if (onForwardFile) {
+                onForwardFile();
+              }
+              const evidenceData = ev.payload?.evidence;
+              if (evidenceData) {
+                const muleTruth = evidenceData.tool_truth?.semak_mule;
+                const internalEv = {
+                  mule_bank: muleTruth?.bank || "CIMB Bank",
+                  mule_account: muleTruth?.account || "7012984123",
+                  loss_amount: escalatedLoss || initialLoss || "RM 4,850.00",
+                  victim_bank: "Maybank",
+                  isKillSwitchActive: false,
+                };
+                setInternalEvidence(internalEv);
+                if (onEvidenceCollected) onEvidenceCollected(internalEv);
+              }
+            } else if (ev.type === "call_ended") {
+              suggestHangupVal = true;
+            } else if (ev.type === "action_taken") {
+              const actPayload = ev.payload;
+              const smsAlert = actPayload?.sms_alert || actPayload?.action?.sms_alert;
+              const newLoss = typeof actPayload?.money_lost === "number"
+                ? actPayload.money_lost
+                : (typeof res.state?.money_lost === "number" ? res.state.money_lost : null);
+
+              let formattedLoss = "";
+              if (newLoss !== null && newLoss !== undefined) {
+                formattedLoss = `RM ${newLoss.toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`;
+                setEscalatedLoss(formattedLoss);
+                setIsCrisisEscalated(true);
+
+                setInternalEvidence((prev) => {
+                  const updated = {
+                    mule_bank: prev?.mule_bank || "CIMB Bank",
+                    mule_account: prev?.mule_account || "7012984123",
+                    loss_amount: formattedLoss,
+                    victim_bank: prev?.victim_bank || "Maybank",
+                    isKillSwitchActive: prev?.isKillSwitchActive || false,
+                  };
+                  if (onEvidenceCollected) onEvidenceCollected(updated);
+                  return updated;
+                });
+              }
+
+              if (smsAlert) {
+                setBankSmsAlert(smsAlert);
+                const smsTime = formatTimer(seconds + 1);
+                setTranscript((prev) => [
+                  ...prev,
+                  {
+                    sender: "bank",
+                    text: smsAlert,
+                    time: smsTime,
+                  },
+                ]);
+              }
+            }
+          }
+        }
+        if (res.state && typeof res.state.money_lost === "number" && res.state.actions_taken && res.state.actions_taken.length > 0) {
+          const totalLoss = `RM ${res.state.money_lost.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`;
+          setEscalatedLoss(totalLoss);
+          setIsCrisisEscalated(true);
+        }
       } else {
+        const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
+          role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
+          content: t.text,
+          timestamp: t.time,
+        }));
         const res = await sendChatTurn({
           scenario_id: scenarioId,
           user_message: text,
@@ -836,7 +890,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           ]);
         }
 
-        // Strictly verify evidence disclosure from Agent response (no eager guessing!)
         if (res.evidence_collected || res.mule_bank) {
           const ev = {
             mule_bank: res.mule_bank || "CIMB Bank",
@@ -849,7 +902,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           if (onEvidenceCollected) onEvidenceCollected(ev);
         }
 
-        // Check if Mum forwarded the file in this turn
         if ((res.file_forwarded || /forward|转发|发给你了/i.test(replyContent)) && onForwardFile) {
           onForwardFile();
         }
@@ -939,10 +991,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
     } catch (err: any) {
       console.error("Chat turn error:", err);
-      const fallbackReply =
-        language === "chinese"
-          ? "哎哟 ah boy，电话线好差听不清楚...现在到底要怎么办啊？！"
-          : "Aiyo boy ah, line very noisy I cannot hear clearly... what did you say ah?!";
+      const fallbackReply = "Sorry, line bad, say again?";
       setTranscript((prev) => [
         ...prev,
         { sender: "mum", text: fallbackReply, time: currentDuration },
@@ -950,6 +999,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       audioManager.speak(fallbackReply);
     } finally {
       setIsLoading(false);
+      isSendingRef.current = false;
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
     }
   };
 
@@ -1238,8 +1291,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
               <span className="font-bold">
                 {language === "chinese"
-                  ? `⚠️ 紧急险情: 遭遇盗刷转账! 涉案损失: ${escalatedLoss || "RM 3,800.00"}`
-                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || "RM 3,800.00"}`}
+                  ? `⚠️ 紧急险情: 遭遇盗刷转账! 涉案损失: ${escalatedLoss || initialLoss || "RM 4,850.00"}`
+                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || initialLoss || "RM 4,850.00"}`}
               </span>
             </div>
 
@@ -1361,6 +1414,38 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   </span>
                 )}
               </div>
+
+              {/* Bank SMS Alert Card */}
+              {bankSmsAlert && (
+                <div
+                  data-testid="bank-sms-alert"
+                  className="mt-3.5 w-full max-w-sm rounded-2xl border border-amber-500/60 bg-amber-950/95 p-3.5 shadow-2xl backdrop-blur-md flex items-start justify-between gap-2.5 animate-in slide-in-from-top-2 fade-in duration-300 ring-1 ring-amber-500/40"
+                >
+                  <div className="flex items-start space-x-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400 shrink-0 border border-amber-500/30">
+                      <MessageSquare className="h-4.5 w-4.5" />
+                    </div>
+                    <div className="text-left">
+                      <div className="text-xs font-bold text-amber-300 flex items-center space-x-1.5">
+                        <span>Bank SMS Alert</span>
+                        <span className="text-[9px] bg-red-500/20 text-red-300 px-1.5 py-0.2 rounded border border-red-500/30 font-semibold">
+                          Transaction
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-amber-100 mt-1 leading-snug font-mono select-text">
+                        {bankSmsAlert}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setBankSmsAlert(null)}
+                    className="text-gray-400 hover:text-white p-1 rounded-full hover:bg-white/10 cursor-pointer shrink-0"
+                    title="Dismiss SMS alert"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
 
               {/* Pre-incident: Forwarded File Banner - ONLY shown when Mum forwarded the file */}
               {hasForwardedFile && !isCrisisActive && callMode !== "callback_mum" && (
@@ -1613,40 +1698,56 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Scrollable Dialogue Stream */}
               <div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
-                {transcript.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={`flex flex-col ${
-                      item.sender === "user" ? "items-end text-right" : "items-start text-left"
-                    }`}
-                  >
-                    <div className="flex items-center space-x-1 text-[10px] text-gray-400 mb-0.5">
-                      <span className="font-semibold text-gray-300">
-                        {item.sender === "user" ? (language === "chinese" ? "你" : "You") : "Mum"}
-                      </span>
-                      <span>• {item.time}</span>
-                      {item.sender === "mum" && (
-                        <button
-                          onClick={() => handleReplayVoice(item.text)}
-                          className="ml-1 inline-flex items-center space-x-1 rounded bg-black/30 border border-white/10 px-1.5 py-0.5 text-[9px] text-gray-300 hover:text-[#25D366] hover:border-[#25D366]/40 transition cursor-pointer"
-                          title="Replay speech"
-                        >
-                          <Volume2 className="h-2.5 w-2.5" />
-                          <span>{language === "chinese" ? "重播" : "Replay"}</span>
-                        </button>
-                      )}
-                    </div>
+                {transcript.map((item, idx) => {
+                  if ((item.sender as string) === "bank" || (item.sender as string) === "system") {
+                    return (
+                      <div key={idx} className="flex flex-col items-center w-full my-1.5 animate-in fade-in">
+                        <div className="flex items-center space-x-1.5 text-[10px] text-amber-400 mb-1">
+                          <MessageSquare className="w-3 h-3" />
+                          <span className="font-semibold uppercase tracking-wider">Bank SMS Alert</span>
+                          <span>• {item.time}</span>
+                        </div>
+                        <div className="w-full max-w-[90%] rounded-xl p-2.5 text-xs bg-amber-950/60 border border-amber-500/40 text-amber-100 font-mono shadow-sm">
+                          {item.text}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
                     <div
-                      className={`max-w-[85%] rounded-2xl p-2.5 text-xs leading-relaxed shadow-sm ${
-                        item.sender === "user"
-                          ? "rounded-tr-xs bg-[#005c4b] text-white"
-                          : "rounded-tl-xs bg-[#202c33] text-gray-100 border border-white/5"
+                      key={idx}
+                      className={`flex flex-col ${
+                        item.sender === "user" ? "items-end text-right" : "items-start text-left"
                       }`}
                     >
-                      {item.text}
+                      <div className="flex items-center space-x-1 text-[10px] text-gray-400 mb-0.5">
+                        <span className="font-semibold text-gray-300">
+                          {item.sender === "user" ? (language === "chinese" ? "你" : "You") : "Mum"}
+                        </span>
+                        <span>• {item.time}</span>
+                        {item.sender === "mum" && (
+                          <button
+                            onClick={() => handleReplayVoice(item.text)}
+                            className="ml-1 inline-flex items-center space-x-1 rounded bg-black/30 border border-white/10 px-1.5 py-0.5 text-[9px] text-gray-300 hover:text-[#25D366] hover:border-[#25D366]/40 transition cursor-pointer"
+                            title="Replay speech"
+                          >
+                            <Volume2 className="h-2.5 w-2.5" />
+                            <span>{language === "chinese" ? "重播" : "Replay"}</span>
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        className={`max-w-[85%] rounded-2xl p-2.5 text-xs leading-relaxed shadow-sm ${
+                          item.sender === "user"
+                            ? "rounded-tr-xs bg-[#005c4b] text-white"
+                            : "rounded-tl-xs bg-[#202c33] text-gray-100 border border-white/5"
+                        }`}
+                      >
+                        {item.text}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {isLoading && (
                   <div className="flex items-center space-x-1.5 text-[11px] text-[#25D366] italic py-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#25D366] animate-pulse" />
@@ -1701,11 +1802,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 {/* Text and Voice Input */}
                 <div className="flex items-center space-x-2 pt-1">
                   <input
+                    ref={inputRef}
                     type="text"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSendTurn()}
-                    disabled={isLoading || suggestHangup}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        handleSendTurn();
+                      }
+                    }}
+                    disabled={suggestHangup}
                     placeholder={
                       suggestHangup
                         ? language === "chinese"
@@ -1757,6 +1864,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             <div className="flex-1 min-w-[360px] md:min-w-[560px] border-l border-white/10 bg-[#182229] flex flex-col overflow-hidden animate-in slide-in-from-right-4 duration-200">
               <MockBrowserView
                 scenarioId={scenarioId}
+                callId={callId}
                 initialTool="semak_mule"
                 onClose={() => setIsBrowserOpen(false)}
               />

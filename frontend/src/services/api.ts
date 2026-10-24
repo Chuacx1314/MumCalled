@@ -628,6 +628,19 @@ export interface StartCallResponse {
   state: CallState;
 }
 
+export interface CallEvent {
+  type: string;
+  payload: Record<string, any>;
+  t_ms?: number;
+}
+
+export interface CallTurnResponse {
+  call_id: string;
+  reply: string;
+  events: CallEvent[];
+  state: CallState;
+}
+
 export async function startCall(scenarioId: string): Promise<StartCallResponse> {
   const res = await fetch(`${API_BASE}/api/calls/start`, {
     method: "POST",
@@ -638,6 +651,25 @@ export async function startCall(scenarioId: string): Promise<StartCallResponse> 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.detail || `Start call failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function sendCallMessage(
+  callId: string,
+  message: string,
+  t_ms: number = 0
+): Promise<CallTurnResponse> {
+  const res = await fetch(`${API_BASE}/api/calls/${callId}/message`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ message, t_ms }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Send call message failed: ${res.status}`);
   }
 
   return res.json();
@@ -669,6 +701,32 @@ export async function lookupTrainingTool(payload: ToolLookupRequest): Promise<To
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.detail || `Tool lookup failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export interface CallEventItem {
+  t_ms: number;
+  actor: "helper" | "mum" | "nsrc" | "bank" | "system";
+  type: string;
+  payload: Record<string, any>;
+}
+
+export async function recordCallEvent(callId: string, event: CallEventItem): Promise<CallEventItem> {
+  if (!callId) {
+    return event;
+  }
+  const res = await fetch(`${API_BASE}/api/calls/${callId}/events`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(event),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    console.warn(`Failed to record call event: ${res.status}`, errData);
+    return event;
   }
 
   return res.json();

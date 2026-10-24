@@ -1,87 +1,135 @@
 import pytest
 from app.services.scenario_service import scenario_service
 from app.agents.victim_agent import VictimAgent
+from app.services.llm_client import ToolCall, ToolCallList
+from app.schemas.call import CallState
 
-def test_detect_hidden_facts():
+@pytest.mark.asyncio
+async def test_victim_agent_reveals_hidden_fact_via_tool(fake_llm):
     scenario = scenario_service.get_scenario("pos_laju_fpx")
     assert scenario is not None
 
-    # Test TAC keyword trigger
-    unlocked = VictimAgent.detect_hidden_facts(
-        user_message="Mum, did you receive any SMS with a 6 digit TAC number?",
-        scenario=scenario,
-        already_disclosed=[]
+    call_state = CallState(
+        call_id="test_call_01",
+        scenario_id="pos_laju_fpx",
+        disclosed_facts=[],
+        actions_taken=[],
+        money_lost=4850.0,
+        frozen=False,
+        ended=False
     )
-    assert "fact_tac_disclosed" in unlocked
 
-    # Test APK keyword trigger
-    unlocked_apk = VictimAgent.detect_hidden_facts(
-        user_message="Did you download any APK or install an app?",
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="reveal_fact", arguments={"fact_id": "fact_tac_disclosed"})],
+            text="I received a 6-digit TAC code and keyed it into the webpage!"
+        )
+    ])
+
+    turn_resp = await VictimAgent.process_call_turn(
+        call_state=call_state,
         scenario=scenario,
-        already_disclosed=[]
-    )
-    assert "fact_no_apk" in unlocked_apk
-
-def test_detect_defensive_guidance():
-    # Kill switch detection
-    guidance = VictimAgent.detect_defensive_guidance("Open your Maybank app and activate Kill Switch right now!")
-    assert guidance["kill_switch"] is True
-    assert guidance["nsrc"] is False
-
-    # NSRC 997 detection
-    guidance_nsrc = VictimAgent.detect_defensive_guidance("We must call 997 NSRC immediately within 24 hours!")
-    assert guidance_nsrc["nsrc"] is True
-
-    # Recovery trap defense detection
-    guidance_trap = VictimAgent.detect_defensive_guidance("Don't pay him! Insp Wong is another scammer trying to take more money!")
-    assert guidance_trap["trap_defense"] is True
-
-@pytest.mark.asyncio
-async def test_crisis_escalation_on_bad_advice():
-    scenario = scenario_service.get_scenario("wedding_invitation_apk")
-    assert scenario is not None
-    assert scenario.phase == "pre_incident"
-
-    # User gives bad advice telling Mum to install/click it
-    res = await VictimAgent.process_turn(
-        scenario=scenario,
-        user_message="Go ahead and just install it to see what photos are inside.",
+        user_message="Did you receive any TAC number or SMS code?",
         conversation_history=[],
-        disclosed_fact_ids=[],
-        turn_count=1,
-        language="english"
+        t_ms=1000
     )
-    assert res.crisis_escalated is True
-    assert res.loss_amount == "RM 3,800.00"
-    assert res.phase_transition == "post_incident"
-    assert res.emotional_state == "PANIC_MAX"
-    assert "3,800" in res.reply
+
+    assert "fact_tac_disclosed" in call_state.disclosed_facts
+    assert "keyed it into the webpage" in turn_resp.reply
+    assert any(e.type == "fact_revealed" and e.payload["fact_id"] == "fact_tac_disclosed" for e in turn_resp.events)
 
 @pytest.mark.asyncio
-async def test_evidence_collection_and_kill_switch():
+async def test_victim_agent_sends_evidence_via_tool(fake_llm):
     scenario = scenario_service.get_scenario("pos_laju_fpx")
     assert scenario is not None
 
-    # 1. User asks for evidence
-    res_ev = await VictimAgent.process_turn(
-        scenario=scenario,
-        user_message="Mum, what does the bank SMS notification say? Which bank and account number was it transferred to?",
-        conversation_history=[],
-        disclosed_fact_ids=[],
-        turn_count=1,
-        language="english"
+    call_state = CallState(
+        call_id="test_call_02",
+        scenario_id="pos_laju_fpx",
+        disclosed_facts=[],
+        actions_taken=[],
+        money_lost=4850.0,
+        frozen=False,
+        ended=False
     )
-    assert res_ev.evidence_collected is True
-    assert res_ev.mule_bank == "CIMB Bank"
-    assert res_ev.mule_account == "7029-1082-8812"
 
-    # 2. User guides Mum to press Kill Switch in her Maybank app
-    res_ks = await VictimAgent.process_turn(
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="send_sms", arguments={"evidence_id": "sms_parcel_link"})],
+            text="Here, I just forwarded the SMS link to your chat!"
+        )
+    ])
+
+    turn_resp = await VictimAgent.process_call_turn(
+        call_state=call_state,
         scenario=scenario,
-        user_message="Mum, open your Maybank MAE app right now and hit the Kill Switch in settings!",
+        user_message="Can you forward me the link?",
         conversation_history=[],
-        disclosed_fact_ids=[],
-        turn_count=2,
-        language="english"
+        t_ms=2000
     )
-    assert res_ks.kill_switch_confirmed is True
+
+    assert any(e.type == "evidence_sent" and e.payload["evidence_id"] == "sms_parcel_link" for e in turn_resp.events)
+
+@pytest.mark.asyncio
+async def test_victim_agent_ends_call_via_tool(fake_llm):
+    scenario = scenario_service.get_scenario("pos_laju_fpx")
+    assert scenario is not None
+
+    call_state = CallState(
+        call_id="test_call_03",
+        scenario_id="pos_laju_fpx",
+        disclosed_facts=[],
+        actions_taken=[],
+        money_lost=4850.0,
+        frozen=False,
+        ended=False
+    )
+
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="end_call", arguments={"reason": "Going to bank right away"})],
+            text="Okay ah boy, I am hanging up now to go to Maybank!"
+        )
+    ])
+
+    turn_resp = await VictimAgent.process_call_turn(
+        call_state=call_state,
+        scenario=scenario,
+        user_message="Hang up and run to the bank now!",
+        conversation_history=[],
+        t_ms=3000
+    )
+
+    assert call_state.ended is True
+    assert any(e.type == "call_ended" for e in turn_resp.events)
+
+@pytest.mark.asyncio
+async def test_victim_agent_llm_failure_gives_neutral_line(fake_llm):
+    scenario = scenario_service.get_scenario("pos_laju_fpx")
+    assert scenario is not None
+
+    call_state = CallState(
+        call_id="test_call_04",
+        scenario_id="pos_laju_fpx",
+        disclosed_facts=[],
+        actions_taken=[],
+        money_lost=4850.0,
+        frozen=False,
+        ended=False
+    )
+
+    fake_llm.set_responses([
+        RuntimeError("Timeout 1"),
+        RuntimeError("Timeout 2")
+    ])
+
+    turn_resp = await VictimAgent.process_call_turn(
+        call_state=call_state,
+        scenario=scenario,
+        user_message="Hello?",
+        conversation_history=[],
+        t_ms=4000
+    )
+
+    assert "line bad, say again" in turn_resp.reply.lower()
+    assert turn_resp.events == []
