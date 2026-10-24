@@ -1,7 +1,8 @@
 import re
 import uuid
 from typing import Dict, Optional, List, Any
-from app.schemas.call import CallEvent, CallState, StartCallResponse, CallTurnResponse
+from app.schemas.call import CallEvent, CallState, StartCallResponse, CallTurnResponse, PrivacyPreview
+from app.services.privacy import PrivacyService
 from app.services.scenario_service import scenario_service
 
 class CallService:
@@ -93,6 +94,14 @@ class CallService:
             header_provider=header_provider,
             header_model=header_model
         )
+
+        # Privacy preview: what the AI received for this message after DLP masking.
+        # Optional and best-effort; a masking error must not fail the turn.
+        try:
+            masked_text, masked_by = await PrivacyService.mask_text_with_source_async(user_message)
+            response.privacy_preview = PrivacyPreview(masked_text=masked_text, masked_by=masked_by)
+        except Exception:
+            response.privacy_preview = None
 
         # Update server-side call history
         call_hist = self._call_histories.setdefault(call_id, [])
