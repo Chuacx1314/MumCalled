@@ -161,21 +161,7 @@ export class EventLogger {
 // Global default singleton instance for app-wide sharing
 export const globalEventLogger = new EventLogger();
 
-// Standalone function wrappers for functional usage
-export function setCallAnsweredTimestamp(ts: number = Date.now()) {
-  globalEventLogger.startSession(ts);
-}
-
-export function getCallAnsweredTimestamp(): number | null {
-  return globalEventLogger.getAnsweredAt();
-}
-
-export function getElapsedMs(): number {
-  const ans = globalEventLogger.getAnsweredAt();
-  if (!ans) return 0;
-  return Math.max(0, Date.now() - ans);
-}
-
+// Used by MockBrowserModal to record an event against the call that is currently running.
 export function recordEvent(
   event: {
     actor?: EventActor;
@@ -195,12 +181,4 @@ export function recordEvent(
     });
   }
   return rec;
-}
-
-export function getEventLog(): CallEventItem[] {
-  return globalEventLogger.getEvents();
-}
-
-export function clearEventLog() {
-  globalEventLogger.startSession();
 }
