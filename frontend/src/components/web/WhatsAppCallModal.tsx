@@ -98,7 +98,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   callMode = "normal",
   evidenceData,
   onEvidenceCollected,
-  onTriggerDialer997: _onTriggerDialer997,
+  onTriggerDialer997,
   onInspectFile,
   hasForwardedFile = false,
   onForwardFile,
@@ -1487,6 +1487,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 title="Add People"
               >
                 <UserPlus className="h-4 w-4" />
+              </button>
+
+              {/* Phone Dialer Button (Always-available dialer) */}
+              <button
+                type="button"
+                onClick={onTriggerDialer997}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-emerald-400 hover:text-white hover:bg-[#2a3942] transition cursor-pointer"
+                title="Open Phone Dialer"
+                aria-label="Open Phone Dialer"
+              >
+                <PhoneCall className="h-4 w-4" />
               </button>
 
               {/* Mock Browser Toggle Button (opens browser alongside call) */}
