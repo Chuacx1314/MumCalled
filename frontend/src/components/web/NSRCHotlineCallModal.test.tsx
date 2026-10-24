@@ -115,3 +115,44 @@ describe("NSRCHotlineCallModal has no prefilled-answer buttons", () => {
     expect(screen.getByPlaceholderText("Speak to Insp. Rozlan...")).toBeTruthy();
   }, 10000);
 });
+
+describe("NSRCHotlineCallModal turn payload", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("does not send scenario transaction details, so the officer only uses what the helper typed", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Which bank received the money?",
+      freeze_confirmed: false,
+    } as any);
+
+    render(
+      <NSRCHotlineCallModal
+        isOpen
+        onClose={vi.fn()}
+        onCompletedFreeze={vi.fn()}
+        evidenceData={{ mule_bank: "CIMB", mule_account: "7012984123", loss_amount: "RM 4,850.00" }}
+      />
+    );
+
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Insp. Rozlan..."),
+      { timeout: 4000 }
+    );
+
+    fireEvent.change(input, { target: { value: "Please stop the transfer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(sendHotlineTurn).toHaveBeenCalledTimes(1);
+    });
+
+    const payload = vi.mocked(sendHotlineTurn).mock.calls[0][0] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("loss_amount");
+    expect(payload).not.toHaveProperty("mule_bank");
+    expect(payload).not.toHaveProperty("mule_account");
+    expect(payload).not.toHaveProperty("account_number");
+    expect(payload.role).toBe("nsrc");
+  }, 10000);
+});
