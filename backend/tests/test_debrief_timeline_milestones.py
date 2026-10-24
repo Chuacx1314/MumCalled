@@ -331,12 +331,14 @@ STOP_ENGAGING_REACHED = [
     "jangan layan",
     "Block his number",
     "Block their number",
-    "Block the account",
+    "Block that account",
+    "Block his account",
     "Ignore his messages",
     "Ignore her calls",
     "Ignore it",
     "Block it",
     "Don't click anything or reply to them",
+    "Don't pay or talk to him",
     "Hang up the phone and don't call back",
     "Delete the message and block that sender",
 ]
@@ -357,6 +359,10 @@ STOP_ENGAGING_MISSED = [
     "Stop talking to the bank.",
     "Ignore the bank for now",
     "bukan pos laju",
+    "Ask the bank to block the account",
+    "Please block the account now",
+    "Don't wait or call them (police)",
+    "Don't panic or call the bank",
 ]
 
 
