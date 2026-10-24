@@ -54,7 +54,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   const [stage, setStage] = useState<"dialing" | "menu" | "connected" | "freeze_success">("dialing");
   const [menuOptions, setMenuOptions] = useState<HotlineMenuOption[]>([]);
   const [menuPrompt, setMenuPrompt] = useState<string>("");
-  const [menuWarning, setMenuWarning] = useState<string>("");
+  const [menuNotice, setMenuNotice] = useState<string>("");
   const [messages, setMessages] = useState<Array<{ role: "officer" | "user"; content: string; timestamp?: string }>>([]);
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -68,6 +68,8 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   const dialTimeoutRef = useRef<any>(null);
   const speakTimeoutRef = useRef<any>(null);
   const copiedTimeoutRef = useRef<any>(null);
+  const menuShownRef = useRef(false);
+  const greetedRef = useRef(false);
 
   // Initialize on open: 2s dialing, then show IVR menu
   useEffect(() => {
@@ -78,7 +80,9 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
       setIsLoading(false);
       setCallSeconds(0);
       setFreezeResult(null);
-      setMenuWarning("");
+      setMenuNotice("");
+      menuShownRef.current = false;
+      greetedRef.current = false;
 
       // Fetch menu options from backend
       fetchBankMenu(bankName)
@@ -116,16 +120,8 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
       dialTimeoutRef.current = setTimeout(() => {
         audioManager.stopOutgoingRingtone();
         audioManager.playConnectTone();
+        menuShownRef.current = true;
         setStage("menu");
-
-        const greeting = `Welcome to ${bankName} 24/7 Fraud Response Centre. For emergency account freeze and scam reports, press 1.`;
-        speakTimeoutRef.current = setTimeout(() => {
-          audioManager.speak(
-            greeting,
-            () => setIsSpeaking(true),
-            () => setIsSpeaking(false)
-          );
-        }, 300);
       }, 2000);
     } else {
       if (dialTimeoutRef.current) clearTimeout(dialTimeoutRef.current);
@@ -145,6 +141,25 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [isOpen, bankName]);
+
+  // Speak the IVR menu once it is shown. It reads the same prompt and options as the screen, in menu order.
+  useEffect(() => {
+    if (!isOpen || !menuShownRef.current || stage !== "menu") return;
+    if (menuOptions.length === 0 || greetedRef.current) return;
+    greetedRef.current = true;
+
+    const spoken = [
+      menuPrompt || `Welcome to ${bankName} 24/7 Fraud Response Centre.`,
+      ...menuOptions.map((opt) => `For ${opt.label}, press ${opt.digit}.`),
+    ].join(" ");
+    speakTimeoutRef.current = setTimeout(() => {
+      audioManager.speak(
+        spoken,
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false)
+      );
+    }, 300);
+  }, [isOpen, stage, menuOptions, menuPrompt, bankName]);
 
   // Call duration timer
   useEffect(() => {
@@ -171,12 +186,13 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   const handleSelectMenuOption = (option: HotlineMenuOption) => {
     audioManager.playDTMFTone(option.digit);
     audioManager.stopSpeaking();
+    if (speakTimeoutRef.current) clearTimeout(speakTimeoutRef.current);
 
     if (option.transfer_to_person || option.digit === "1") {
-      setMenuWarning("");
+      setMenuNotice("");
       setStage("connected");
 
-      const officerGreeting = `${bankName} 24/7 Fraud Desk, Officer Sarah on duty. I understand you are reporting an emergency scam on your account. To activate the Kill Switch and freeze the account, please state your account number and the transaction amount.`;
+      const officerGreeting = `${bankName} 24/7 Fraud Desk, Officer Sarah speaking. How can I help?`;
       setMessages([{ role: "officer", content: officerGreeting, timestamp: "Just now" }]);
 
       speakTimeoutRef.current = setTimeout(() => {
@@ -187,10 +203,9 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         );
       }, 400);
     } else {
-      setMenuWarning(
-        `Option ${option.digit} selected. For emergency account freezing and unauthorized scam transfers, please press 1 to reach a Fraud Specialist.`
-      );
-      audioManager.speak("For emergency fraud response, please press 1.");
+      const notice = `You selected option ${option.digit}, ${option.label}.`;
+      setMenuNotice(notice);
+      audioManager.speak(notice);
     }
   };
 
@@ -417,47 +432,34 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
               </p>
             </div>
 
-            {menuWarning && (
-              <div className="mb-3 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs animate-fade-in">
-                {menuWarning}
+            {menuNotice && (
+              <div className="mb-3 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-200 text-xs animate-fade-in">
+                {menuNotice}
               </div>
             )}
 
             <div className="space-y-2.5 flex-1 flex flex-col justify-center">
-              {menuOptions.map((opt) => {
-                const isEmergency = opt.transfer_to_person || opt.digit === "1";
-                return (
-                  <button
-                    key={opt.digit}
-                    onClick={() => handleSelectMenuOption(opt)}
-                    className={`w-full p-3.5 rounded-2xl border text-left transition-all active:scale-98 flex items-center gap-3.5 cursor-pointer shadow-md ${
-                      isEmergency
-                        ? "bg-gradient-to-r from-red-950/60 via-amber-950/50 to-slate-900 border-red-500/50 hover:border-red-400 ring-1 ring-red-500/30 text-white"
-                        : "bg-slate-900/70 border-slate-800 hover:border-slate-700 text-slate-300"
-                    }`}
-                  >
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center font-mono font-bold text-base shrink-0 ${
-                        isEmergency
-                          ? "bg-red-500 text-white shadow-lg shadow-red-500/30"
-                          : "bg-slate-800 text-slate-300 border border-slate-700"
-                      }`}
-                    >
-                      {opt.digit}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs sm:text-sm text-white block truncate">
-                          {opt.label}
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-slate-400 block mt-0.5 line-clamp-1">
-                        {opt.description}
+              {menuOptions.map((opt) => (
+                <button
+                  key={opt.digit}
+                  onClick={() => handleSelectMenuOption(opt)}
+                  className="w-full p-3.5 rounded-2xl border text-left transition-all active:scale-98 flex items-center gap-3.5 cursor-pointer shadow-md bg-slate-900/70 border-slate-800 hover:border-slate-700 text-slate-300"
+                >
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center font-mono font-bold text-base shrink-0 bg-slate-800 text-slate-300 border border-slate-700">
+                    {opt.digit}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs sm:text-sm text-white block truncate">
+                        {opt.label}
                       </span>
                     </div>
-                  </button>
-                );
-              })}
+                    <span className="text-[11px] text-slate-400 block mt-0.5 line-clamp-1">
+                      {opt.description}
+                    </span>
+                  </div>
+                </button>
+              ))}
             </div>
 
           </div>

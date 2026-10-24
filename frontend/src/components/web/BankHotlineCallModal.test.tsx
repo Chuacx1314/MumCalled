@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { BankHotlineCallModal } from "./BankHotlineCallModal";
 import { sendHotlineTurn } from "../../services/api";
+import { audioManager } from "../../utils/audioEffects";
 
 vi.mock("../../services/api", async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -80,5 +81,63 @@ describe("BankHotlineCallModal has no prefilled-answer buttons", () => {
     );
     expect(prefilledAfter.map((b) => b.textContent)).toEqual([]);
     expect(screen.getByPlaceholderText("Speak to Bank Officer...")).toBeTruthy();
+  }, 10000);
+});
+
+describe("BankHotlineCallModal neutral IVR (F04-P1)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("gives all three menu options the same neutral style", async () => {
+    const { container } = render(
+      <BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />
+    );
+    await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+
+    const options = Array.from(container.querySelectorAll("button.rounded-2xl"));
+    expect(options).toHaveLength(3);
+    expect(new Set(options.map((b) => b.className)).size).toBe(1);
+    options.forEach((b) => expect(b.className).not.toMatch(/red|amber/));
+  }, 10000);
+
+  it("speaks the menu prompt and all three options in list order", async () => {
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+    await waitFor(() => expect(audioManager.speak).toHaveBeenCalled(), { timeout: 4000 });
+
+    const spoken = vi.mocked(audioManager.speak).mock.calls[0][0] as string;
+    const i1 = spoken.indexOf("For Emergency Account Freeze / Report Scam, press 1.");
+    const i2 = spoken.indexOf("For Lost or Stolen ATM / Credit Card, press 2.");
+    const i3 = spoken.indexOf("For General Online Banking Support, press 3.");
+    expect(i1).toBeGreaterThanOrEqual(0);
+    expect(i2).toBeGreaterThan(i1);
+    expect(i3).toBeGreaterThan(i2);
+    expect(spoken).not.toMatch(/emergency account freeze and scam reports/i);
+  }, 10000);
+
+  it("option 2 shows a neutral notice, speaks the same words, and does not steer to press 1", async () => {
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+    const option2 = await waitFor(() => screen.getByText(/Lost or Stolen ATM/i), { timeout: 4000 });
+    fireEvent.click(option2);
+
+    const notice = "You selected option 2, Lost or Stolen ATM / Credit Card.";
+    expect(screen.getByText(notice)).toBeTruthy();
+    expect(screen.queryByText(/press 1/i)).toBeNull();
+    expect(notice).not.toMatch(/press 1|fraud|specialist|scam/i);
+    expect(audioManager.speak).toHaveBeenLastCalledWith(notice);
+    expect(screen.queryByPlaceholderText("Speak to Bank Officer...")).toBeNull();
+  }, 10000);
+
+  it("option 1 opens with the neutral officer line and does not ask for account or amount", async () => {
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+    const option1 = await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+    fireEvent.click(option1);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Maybank 24/7 Fraud Desk, Officer Sarah speaking. How can I help?")
+      ).toBeTruthy()
+    );
+    expect(screen.queryByText(/account number|transaction amount/i)).toBeNull();
   }, 10000);
 });

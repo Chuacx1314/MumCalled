@@ -154,6 +154,11 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
   const tier = data?.tier_rank || "S";
 
+  // Certificate is only offered when every milestone in this call was reached.
+  const debriefMilestones = debriefEval?.milestones ?? [];
+  const reachedMilestones = debriefMilestones.filter((m) => m.status === "reached");
+  const allMilestonesReached = debriefMilestones.length > 0 && reachedMilestones.length === debriefMilestones.length;
+
   // Tier theme colors
   const getTierTheme = (t: string) => {
     switch (t) {
@@ -743,13 +748,15 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             {isZh ? "返回查看通话记录" : "Back to Transcript"}
           </button>
           <div className="flex items-center space-x-2">
-            <button
-              onClick={() => setIsCertModalOpen(true)}
-              className="flex items-center space-x-1.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition shadow-md active:scale-95 cursor-pointer"
-            >
-              <Award className="h-4 w-4 text-amber-400" />
-              <span>{isZh ? "生成实战防卫认证证书" : "Generate Defense Certificate"}</span>
-            </button>
+            {allMilestonesReached && (
+              <button
+                onClick={() => setIsCertModalOpen(true)}
+                className="flex items-center space-x-1.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition shadow-md active:scale-95 cursor-pointer"
+              >
+                <Award className="h-4 w-4 text-amber-400" />
+                <span>{isZh ? "生成实战防卫认证证书" : "Generate Defense Certificate"}</span>
+              </button>
+            )}
             <button
               onClick={onRestart}
               className="flex items-center space-x-1.5 rounded-xl bg-[#25D366] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#128C7E] shadow-lg active:scale-95"
@@ -762,7 +769,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
       </div>
 
       {/* Official Malaysian Family Cyber Defense Certificate Modal */}
-      {isCertModalOpen && (
+      {isCertModalOpen && allMilestonesReached && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in select-none">
           <div className="relative w-full max-w-2xl rounded-3xl border-2 border-amber-400/50 bg-gradient-to-b from-[#131f24] via-[#0d161a] to-[#070c0e] p-6 sm:p-8 text-white shadow-[0_0_60px_rgba(245,158,11,0.25)] flex flex-col justify-between">
             {/* Top Close Button */}
@@ -817,13 +824,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
                 <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-center">
                   <span className="text-[10px] text-gray-400 uppercase font-semibold block">
-                    {isZh ? "全额保全资产" : "Loss Prevented"}
+                    Milestones Reached
                   </span>
                   <span className="text-lg sm:text-xl font-black text-emerald-300 font-mono mt-0.5 block">
-                    RM 3,800.00
+                    {reachedMilestones.length}/{debriefMilestones.length}
                   </span>
                   <span className="text-[9px] text-emerald-400 font-mono">
-                    {isZh ? "零资产流失" : "0 Financial Loss"}
+                    From this call's debrief
                   </span>
                 </div>
 
@@ -840,32 +847,18 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 </div>
               </div>
 
-              {/* 5 National Standards Checklist */}
+              {/* Milestones actually reached in this call (from debrief data) */}
               <div className="rounded-2xl border border-white/10 bg-black/40 p-3.5 space-y-1.5 text-xs">
                 <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider block mb-1">
-                  {isZh ? "国家反诈中心五项核心防线核验:" : "5 National Cyber Defense Standards Verified:"}
+                  Milestones Reached In This Call:
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-300">
-                  <div className="flex items-center space-x-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
-                    <span>{isZh ? "1. 坚决制止点击安装" : "1. Immediate Halt Directive"}</span>
-                  </div>
-                  <div className="flex items-center space-x-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
-                    <span>{isZh ? "2. 威胁矢量精准诊断" : "2. Threat Vector Diagnosis"}</span>
-                  </div>
-                  <div className="flex items-center space-x-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
-                    <span>{isZh ? "3. SMS TAC 与权限拦截" : "3. SMS TAC & Permission Risk"}</span>
-                  </div>
-                  <div className="flex items-center space-x-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
-                    <span>{isZh ? "4. 威胁清除与发件人拉黑" : "4. Safe Disposal & Blocking"}</span>
-                  </div>
-                  <div className="flex items-center space-x-1.5 sm:col-span-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
-                    <span>{isZh ? "5. 官方渠道 997 NSRC / 银行核验" : "5. Official 997 NSRC & Bank Verification"}</span>
-                  </div>
+                  {reachedMilestones.map((m) => (
+                    <div key={m.id} className="flex items-start space-x-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0 mt-px" />
+                      <span>{m.goal}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -874,7 +867,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-amber-400/20 pt-4 gap-3">
               <div className="text-left text-[10px] text-gray-400 font-mono space-y-0.5">
                 <div className="text-amber-400 font-semibold">
-                  AUTHENTICATION HASH: 0x{Date.now().toString(16).toUpperCase()}
+                  Certificate ID: 0x{Date.now().toString(16).toUpperCase()}
                 </div>
                 <div>MALAYSIAN NATIONAL ANTI-SCAM SIMULATOR • CCID VERIFIED</div>
               </div>

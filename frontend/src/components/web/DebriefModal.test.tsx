@@ -1,7 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { DebriefModal } from "./DebriefModal";
-import type { CallEventItem } from "../../services/api";
+import type {
+  CallEventItem,
+  DebriefEvaluationResponse,
+  DebriefMilestoneResult,
+} from "../../services/api";
 
 vi.mock("../../services/api", async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -290,5 +294,78 @@ describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
         screen.getByText(/In this call, at 00:35 you dialled 997/i)
       ).toBeDefined();
     });
+  });
+});
+
+describe("Defense certificate only after every milestone is reached (F08-P1)", () => {
+  const makeDebrief = (statuses: Array<DebriefMilestoneResult["status"]>): DebriefEvaluationResponse => {
+    const milestones: DebriefMilestoneResult[] = statuses.map((status, i) => ({
+      id: `milestone_${i}`,
+      goal: `Goal number ${i}`,
+      status,
+      t_ms: status === "missed" ? null : 1000 * (i + 1),
+      time_formatted: status === "missed" ? null : `00:0${i + 1}`,
+      deadline_seconds: null,
+      source: "Test source",
+      details: null,
+    }));
+    return {
+      scenario_id: "pos_laju_fpx",
+      milestones,
+      timeline: [],
+      critique: [],
+      harmful_advice: [],
+      total_milestones: milestones.length,
+      reached_count: statuses.filter((s) => s === "reached").length,
+      late_count: statuses.filter((s) => s === "late").length,
+      missed_count: statuses.filter((s) => s === "missed").length,
+    };
+  };
+
+  const renderWith = (debrief: DebriefEvaluationResponse) =>
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={debrief}
+      />
+    );
+
+  it("hides the certificate button when only 2 of 5 milestones are reached", async () => {
+    renderWith(makeDebrief(["reached", "reached", "late", "missed", "missed"]));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(screen.queryByText(/Generate Defense Certificate/i)).toBeNull();
+  });
+
+  it("shows the certificate button when all 5 of 5 milestones are reached", async () => {
+    renderWith(makeDebrief(["reached", "reached", "reached", "reached", "reached"]));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Generate Defense Certificate/i)).toBeDefined();
+    });
+  });
+
+  it("certificate lists only reached milestones and makes no money or hash claims", async () => {
+    renderWith(makeDebrief(["reached", "reached", "reached", "reached", "reached"]));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Generate Defense Certificate/i)).toBeDefined();
+    });
+    fireEvent.click(screen.getByText(/Generate Defense Certificate/i));
+
+    expect(screen.getByText(/Milestones Reached In This Call/i)).toBeDefined();
+    expect(screen.getByText(/Certificate ID:/)).toBeDefined();
+    expect(screen.queryByText(/AUTHENTICATION HASH/)).toBeNull();
+    expect(screen.queryByText(/3,800/)).toBeNull();
+    expect(screen.queryByText(/Financial Loss/i)).toBeNull();
+    expect(screen.queryByText(/Loss Prevented/i)).toBeNull();
+    expect(screen.getAllByText(/Goal number 4/).length).toBeGreaterThan(0);
   });
 });
