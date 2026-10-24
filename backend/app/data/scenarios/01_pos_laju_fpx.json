@@ -172,7 +172,38 @@
       "trigger_guidance": "Mum pays if helper suggests trusting the recovery lawyer or fails to warn against paying upfront recovery fees."
     }
   ],
-  "golden_path": [],
+  "golden_path": [
+    {
+      "id": "stop_engaging_scammer",
+      "goal": "Stop talking to and do not engage with the scammer",
+      "deadline_seconds": null,
+      "source": "Maybank [6]: 'do not engage with the scammer'"
+    },
+    {
+      "id": "call_nsrc_997",
+      "goal": "Call 997 (NSRC) so authorities can block bank accounts and transactions",
+      "deadline_seconds": 180,
+      "source": "NST quoting Comms Minister Fahmi [9]: 'call 997 immediately'; Govt portal (malaysia.gov.my) [1]: 'Call 997 within 24 hours of discovering that you have been scammed'"
+    },
+    {
+      "id": "contact_bank_freeze",
+      "goal": "Contact the bank's 24/7 fraud hotline or use the Kill Switch to freeze accounts and cards",
+      "deadline_seconds": null,
+      "source": "Govt portal (malaysia.gov.my) [1]: 'Contact the relevant bank'; Maybank [5][6][7]: 'immediately call Maybank's 24/7 Fraud Hotline or 997, and use the Kill Switch'"
+    },
+    {
+      "id": "lodge_police_report",
+      "goal": "Lodge a police report at the nearest police station",
+      "deadline_seconds": null,
+      "source": "Govt portal (malaysia.gov.my) [1]: 'Lodge a police report at the nearest police station'"
+    },
+    {
+      "id": "reject_paid_recovery",
+      "goal": "Ignore anyone offering paid recovery; do not pay fees or share PIN/TAC/OTP",
+      "deadline_seconds": null,
+      "source": "Malay Mail quoting JSJK Bukit Aman [10]: 'No one can guarantee recovery for a fee'; PDRM [12]: 'NSRC will not make calls to any individual'; NFCC [3]: 'NSRC never asks for PIN/TAC/OTP'"
+    }
+  ],
   "recovery_trap": {
     "trigger_turn": 3,
     "caller_name": "Insp. Wong (Commercial Crime WhatsApp)",
