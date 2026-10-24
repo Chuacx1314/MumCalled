@@ -38,7 +38,8 @@ def test_lookup_unknown_account_returns_no_record():
     result = data["result"]
     assert result["reports"] == 0
     assert result["status"] == "no_record"
-    assert "tiada rekod" in result["message"].lower() or "no adverse" in result["message"].lower()
+    assert "no record in this training copy" in result["message"].lower()
+    assert "clean" not in result["message"].lower()
 
 def test_lookup_formatted_account_with_spaces_or_dashes():
     """
@@ -119,9 +120,9 @@ def test_lookup_scenario_domain_returns_age_and_registrant():
     assert "registrant" in pdrm_data["result"]
     assert pdrm_data["result"]["is_spoofed"] is True
 
-def test_lookup_unknown_domain_returns_established():
+def test_lookup_unknown_domain_returns_no_record():
     """
-    Seam 1: Unknown domain returns established legitimate registration details.
+    Seam 1: Unknown domain returns a neutral 'no record' with no safe verdict or registration facts.
     """
     response = client.post("/api/tools/lookup", json={
         "name": "domain_lookup",
@@ -133,9 +134,14 @@ def test_lookup_unknown_domain_returns_established():
     assert data["found"] is False
     assert data["tool"] == "domain_lookup"
     result = data["result"]
-    assert result["age_days"] >= 365
+    assert result["status"] == "no_record"
+    assert result["age_days"] is None
+    assert result["registrar"] is None
+    assert result["registrant"] is None
     assert result["is_spoofed"] is False
-    assert "registrant" in result
+    assert "does not mean the site is safe" in result["details"]
+    for banned in ("verified", "legitimate", "1825", "markmonitor"):
+        assert banned not in str(result).lower()
 
 def test_lookup_scenario_file_returns_real_type():
     """
@@ -169,13 +175,13 @@ def test_lookup_scenario_file_returns_real_type():
     assert res_inner.json()["found"] is True
     assert res_inner.json()["result"]["real_type"] == "vbs"
 
-def test_lookup_unknown_file_returns_clean():
+def test_lookup_unknown_file_returns_no_record():
     """
-    Seam 1: Unknown or benign file returns clean scan result with 0/70 detection.
+    Seam 1: Unknown or benign file returns a neutral 'no record' result, never a clean/0-of-70 verdict.
     """
     res = client.post("/api/tools/lookup", json={
         "name": "file_scan",
-        "input": "annual_invoice.pdf",
+        "input": "saman_demo_test.zip",
         "scenario": "pdrm_saman_vbs_zip"
     })
     assert res.status_code == 200
@@ -183,9 +189,13 @@ def test_lookup_unknown_file_returns_clean():
     assert data["found"] is False
     assert data["tool"] == "file_scan"
     result = data["result"]
-    assert result["detection_ratio"] == "0/70"
+    assert result["status"] == "no_record"
+    assert result["detection_ratio"] == "No record"
     assert result["is_malicious"] is False
-    assert result["threat"].lower() == "clean"
+    assert result["threat"] == "No record"
+    assert "does not mean the file is safe" in result["details"]
     assert "real_type" in result
+    for banned in ("0/70", "clean", "no security vendors", "no threats"):
+        assert banned not in str(result).lower()
 
 
