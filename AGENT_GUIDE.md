@@ -18,25 +18,29 @@ flowchart LR
     subgraph FrontendStack["Frontend (React 19 + Vite 8 + Tailwind v4)"]
         UI["WhatsApp Simulator UI"]
         CallStage["Voice Call & Web Speech TTS"]
-        Sandbox["Threat Sandbox Inspector"]
+        Browser["Mock browser & training tools"]
         APICall["src/services/api.ts"]
     end
 
     subgraph BackendStack["Backend (FastAPI + Dual-Tier Gemini 3.x Flash)"]
         Router["FastAPI Endpoints"]
         Sec["3-Tier Security & Token Guard"]
-        Victim["Victim Agent (Mum) - 3.5 Flash Lite"]
-        NSRC["NSRC Agent (Insp. Rozlan)"]
+        Victim["Victim Agent (Mum) - 3.5 Flash Lite, tools"]
+        Hotline["Hotline Agent (997 / bank roles)"]
+        Debrief["Debrief Agent (timeline, milestones, critique)"]
         Author["Authoring Agent - 3.5 Flash"]
-        Grader["Grader & Rubric Agent"]
+        Privacy["DLP masking before every LLM call"]
     end
 
     APICall -->|X-App-Security-Token| Sec
     Sec --> Router
     Router --> Victim
-    Router --> NSRC
+    Router --> Hotline
+    Router --> Debrief
     Router --> Author
-    Router --> Grader
+    Victim --> Privacy
+    Hotline --> Privacy
+    Debrief --> Privacy
 ```
 
 ---
@@ -128,11 +132,13 @@ You do **NOT** need to install Python or configure Gemini keys locally:
 | **`src/App.tsx`** | Main shell, WhatsApp web layout, global modal state management. |
 | **`src/components/web/ChatArea.tsx`** | WhatsApp chat bubble window, scam forward messages, quick inspect button. |
 | **`src/components/web/WhatsAppCallModal.tsx`** | Real-time phone dialogue with Mum, audio waveform, transcript, panic index meter, tactical directives. |
-| **`src/components/web/InvestigateModal.tsx`** | Threat Sandbox Inspector: Tab 1 Surface Facts, Tab 2 User Forensic Triage, Tab 3 NSRC Remedies. |
 | **`src/components/web/NSRCHotlineCallModal.tsx`** | NSRC 997 hotline call stage with Insp. Rozlan, PayNet freeze order dispatch. |
-| **`src/components/web/DebriefModal.tsx`** | Tactical after-action review scorecard, rubric benchmarks, defense certificate. |
+| **`src/components/web/DebriefModal.tsx`** | After-call debrief: count-up timeline, milestone results, critique with official sources, questions. |
+| **`src/components/web/MockBrowserModal.tsx`** | Mock browser with bookmarks and a search page; Semak Mule, domain and file training copies. |
+| **`src/components/web/PastCallsModal.tsx`** | Past calls kept in this browser: per-skill trends and opening a past debrief. |
+| **`src/services/eventLogger.ts`, `eventReplay.ts`, `safeStorage.ts`** | Call event log (recording, pure screen replay at any time, safe localStorage). |
 | **`src/components/web/BankKillSwitchModal.tsx`** | Malaysian Bank Kill Switch simulation (Maybank/CIMB/Public Bank). |
-| **`src/components/web/PhoneDialerModal.tsx`** | Keypad dialer with 997 autofill. |
+| **`src/components/web/PhoneDialerModal.tsx`** | Always-available keypad dialer for 997 and the bank; no autofill. |
 | **`src/components/web/MissionHubModal.tsx`** | Pre-incident vs post-incident scenario selector & live scam news crawler. |
 | **`src/components/web/SettingsModal.tsx`** | Voice selection (Bella/Matilda/Jessica), Speech synthesis mode, engine latency test. |
 
@@ -142,10 +148,15 @@ You do **NOT** need to install Python or configure Gemini keys locally:
 | **`app/main.py`** | FastAPI app entrypoint, CORS middleware, `/health` and `/api/llm/test` probes. |
 | **`app/config.py`** | Hot-reloading settings (`.env`), model selection, rate limit and security tokens. |
 | **`app/services/security.py`** | 3-tier security: `X-App-Security-Token` guard & in-memory sliding-window IP rate limiter. |
-| **`app/agents/victim_agent.py`** | Mum persona dialogue agent (emotional states, panic index, clue disclosure). |
+| **`app/agents/victim_agent.py`** | Mum: one LLM turn per message, with tools `reveal_fact`, `send_sms`, `take_action`, `end_call`. The backend validates each tool call against the scenario. |
 | **`app/agents/authoring_agent.py`** | Scenario authoring engine (4-pillar framework, Spymax/Trojan synthesis). |
-| **`app/agents/nsrc_agent.py`** | Inspector Rozlan 997 police agent (incident evidence, PayNet stop-payment freeze order). |
-| **`app/agents/grader_agent.py`** | Evaluation rubric grader (S/A/B/C/F tier ranking against Malaysian benchmarks). |
+| **`app/agents/nsrc_agent.py`** | Older 997 agent behind `/api/nsrc/turn`. No UI calls it now; the hotline agent covers 997. |
+| **`app/agents/hotline_agent.py`** | Hotline agent, role `nsrc` or `bank`. Acts only after the required details are given, never claims recovered funds, and sets the call's frozen flag. |
+| **`app/agents/debrief_agent.py`** | Debrief agent: critique items with sources, harmful-advice flags, answers to the helper's questions. |
+| **`app/services/debrief_service.py`** | Deterministic milestone results (reached / late / missed) read straight from the event log. |
+| **`app/services/training_tool_service.py`** | Mock Semak Mule, domain, file and search tools. Results come from the scenario's evidence truth. |
+| **`app/services/call_service.py`** | Per-call state (facts, actions, money lost, frozen, ended) and the call's event log. A new call starts from the scenario only. |
+| **`app/services/privacy.py`** | DLP masking: the gateway at `DLP_GATEWAY_URL` if set, otherwise the built-in regex masker. |
 | **`app/services/live_threat_crawler.py`** | Autonomous crawler fetching live Malaysian scam news (Google News MY, Bernama, PDRM CCID). |
 
 ---
