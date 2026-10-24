@@ -746,6 +746,17 @@ describe("Training browser restyle, part 2: the four portal pages (y01b)", () =>
     expect(holder.closest("dl")).not.toBeNull();
     expect(screen.getByText("Number of Police Reports:").tagName).toBe("DT");
   });
+
+  it("the recovery trap landing page keeps the Escrow Portal status line beside Back", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+    const input = screen.getByPlaceholderText(/^search$/i);
+    fireEvent.change(input, { target: { value: "recover my money" } });
+    fireEvent.submit(input.closest("form")!);
+    fireEvent.click(screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i));
+
+    const status = screen.getByText("Escrow Portal Active • SSL 256-Bit");
+    expect(screen.getByText("Back to Search Results").closest("div")!.contains(status)).toBe(true);
+  });
 });
 
 describe("Missing values: 0 is shown as 0, only null or empty shows Not in record (x03)", () => {

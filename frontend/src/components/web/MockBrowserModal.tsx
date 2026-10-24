@@ -829,7 +829,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             {isViewingAdPage ? (
               /* Convincing Recovery Agency Webpage (The Trap) - NO HINTS OR WARNINGS */
               <div className="space-y-4">
-                <div className="flex items-center gap-3 pb-2 border-b border-[var(--page-border)]">
+                <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--page-border)]">
                   <button
                     type="button"
                     onClick={handleBack}
@@ -838,6 +838,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Back to Search Results</span>
                   </button>
+                  <span className="text-xs font-mono text-[var(--page-muted)]">Escrow Portal Active • SSL 256-Bit</span>
                 </div>
 
                 <div className="rounded border border-[var(--page-border)] bg-white p-5 space-y-5">
