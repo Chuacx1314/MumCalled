@@ -89,6 +89,9 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const [currentQuestion, setCurrentQuestion] = React.useState<string>("");
   const [isAsking, setIsAsking] = React.useState<boolean>(false);
   const [qaError, setQaError] = React.useState<string | null>(null);
+  // Used only when the parent gives no callId. Kept in a ref so every re-run of loadDebrief
+  // uses the same id, which lets the call exclude itself and dedupe on save.
+  const fallbackCallIdRef = React.useRef<string | null>(null);
 
   const handleAskQuestion = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -133,16 +136,24 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     setIsLoading(true);
     setError(null);
 
+    if (!fallbackCallIdRef.current) {
+      fallbackCallIdRef.current = `call-${Date.now()}`;
+    }
+    const debriefCallId = callId || fallbackCallIdRef.current;
+
     // 1. Fetch deterministic debrief evaluation (milestones & timeline)
     let evalData: DebriefEvaluationResponse | null = null;
     try {
-      const pastSummaries = getPastSummaries();
-      evalData = await fetchDebriefEvaluation(scenarioId, eventLog || [], callId, pastSummaries);
+      // Earlier calls only: this call is excluded, so a re-run after save never counts itself.
+      const pastSummaries = getPastSummaries(debriefCallId);
+      const rawEval = await fetchDebriefEvaluation(scenarioId, eventLog || [], callId, pastSummaries);
+      // No earlier calls means nothing can repeat, so drop any repeated-mistakes text.
+      evalData = pastSummaries.length > 0 ? rawEval : { ...rawEval, repeated_mistakes: [] };
       setDebriefEval(evalData);
 
       // Save finished call to browser storage
       savePastCall({
-        call_id: callId || `call-${Date.now()}`,
+        call_id: debriefCallId,
         date: new Date().toISOString(),
         scenario_id: scenarioId,
         scenario_title:
