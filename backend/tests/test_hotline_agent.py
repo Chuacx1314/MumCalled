@@ -430,3 +430,103 @@ def test_nsrc_freeze_earned_by_details_typed_in_history(client, fake_llm):
     assert data["freeze_confirmed"] is True
     assert data["reference_id"] == "NSRC-2026-997812"
     assert client.get(f"/api/calls/{call_id}").json()["frozen"] is True
+
+# --- Ticket x06: the hotline prompt must not invent transaction facts ---
+
+INVENTED_FACTS = ["7012984123", "RM 4,850", "CIMB Bank", "Maybank"]
+
+
+def _prompt_text(fake):
+    call = fake.calls[-1]
+    return call["system_instruction"] + "\n" + "\n".join(m["content"] for m in call["messages"])
+
+
+def test_nsrc_prompt_marks_missing_details_unknown_not_invented(client, fake_llm):
+    fake_llm.set_responses([
+        '{"reply": "Please provide the recipient bank, account and amount.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "user_message": "Hello officer, my mum just fell for a scam!",
+            "victim_bank": None,
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    prompt = _prompt_text(fake_llm)
+    for fact in INVENTED_FACTS:
+        assert fact not in prompt
+    assert "Recipient Bank: UNKNOWN" in prompt
+    assert "Recipient Account: UNKNOWN" in prompt
+    assert "Loss Amount: UNKNOWN" in prompt
+    data = response.json()
+    assert data["mule_bank"] is None
+    assert data["mule_account"] is None
+    assert data["loss_amount"] is None
+
+
+def test_bank_prompt_marks_missing_details_unknown_not_invented(client, fake_llm):
+    fake_llm.set_responses([
+        '{"reply": "Please state the account number and transaction amount.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "user_message": "Please freeze it now!",
+            "victim_bank": None,
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    prompt = _prompt_text(fake_llm)
+    for fact in INVENTED_FACTS:
+        assert fact not in prompt
+    assert "Account Number: UNKNOWN" in prompt
+    assert "Loss Amount: UNKNOWN" in prompt
+    # Reference ids are unchanged by ticket x06
+    assert "MBB-FRD-992811" in prompt
+    assert response.json()["freeze_confirmed"] is False
+
+
+def test_nsrc_typed_details_still_reach_the_prompt(client, fake_llm):
+    fake_llm.set_responses([
+        '{"reply": "Details logged.", "freeze_confirmed": true, "reference_id": "NSRC-2026-997812"}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "user_message": "Officer, my mum transferred RM 4,850 to CIMB account 7012984123!",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    prompt = _prompt_text(fake_llm)
+    assert "Recipient Bank: CIMB Bank" in prompt
+    assert "Recipient Account: [ACCOUNT MASKED]" in prompt  # typed value captured; masked before cloud AI
+    assert "Loss Amount: RM 4,850" in prompt
+
+
+def test_bank_typed_details_still_reach_the_prompt(client, fake_llm):
+    fake_llm.set_responses([
+        '{"reply": "Need more.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "user_message": "Account 7012984123 lost RM 4,850, please freeze it!",
+            "victim_bank": "Maybank",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    prompt = _prompt_text(fake_llm)
+    assert "at Maybank 24/7" in prompt
+    assert "Account Number: [ACCOUNT MASKED]" in prompt  # typed value captured; masked before cloud AI
+    assert "Loss Amount: RM 4,850" in prompt
+    # Bank role never invents a recipient bank (old fallback returned "CIMB Bank" here)
+    assert response.json()["mule_bank"] is None
