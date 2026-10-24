@@ -435,7 +435,7 @@ export function App() {
         setCallStatus("hidden");
         if (debriefHistory.length === 0) {
           setDebriefHistory([
-            { role: "assistant", content: "Undangan Perkahwinan: Sila pasang fail APK...", timestamp: "12:42" },
+            { role: "assistant", content: "Wedding invitation: Please install the APK file...", timestamp: "12:42" },
             { role: "user", content: "Mum! Don't install or open that file! It's a trojan virus!", timestamp: "12:43" },
             { role: "assistant", content: "Okay! I'll call 997 on Dad's old phone right now and ask them to freeze it! Bye for now!", timestamp: "12:44" },
           ]);

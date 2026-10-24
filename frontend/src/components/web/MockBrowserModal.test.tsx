@@ -70,31 +70,31 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
     // Fields
-    expect(screen.getAllByText(/nombor akaun bank/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/nombor telefon/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/pilih bank/i)).toBeDefined();
-    expect(screen.getByPlaceholderText(/contoh: 7012984123/i)).toBeDefined();
-    expect(screen.getByText(/kod keselamatan/i)).toBeDefined();
-    expect(screen.getAllByText(/semak maklumat/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/bank account number/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/phone number/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/select bank/i)).toBeDefined();
+    expect(screen.getByPlaceholderText(/example: 7012984123/i)).toBeDefined();
+    expect(screen.getByText(/security code/i)).toBeDefined();
+    expect(screen.getAllByText(/^check$/i).length).toBeGreaterThan(0);
   });
 
   it("leaves the captcha answer empty on open, after refresh and after Set Semula, while the code stays shown", () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
     const getInput = () =>
-      screen.getByText(/masukkan kod di atas/i).parentElement!.querySelector("input") as HTMLInputElement;
+      screen.getByText(/enter the code above/i).parentElement!.querySelector("input") as HTMLInputElement;
     const getCode = () =>
-      screen.getByText(/kod keselamatan/i).parentElement!.querySelector("div.font-mono") as HTMLElement;
+      screen.getByText(/security code/i).parentElement!.querySelector("div.font-mono") as HTMLElement;
 
     expect(getInput().value).toBe("");
     expect(getCode().textContent).toMatch(/^\d{4}$/);
 
-    fireEvent.click(screen.getByTitle("Tukar Kod"));
+    fireEvent.click(screen.getByTitle("Refresh code"));
     expect(getInput().value).toBe("");
     expect(getCode().textContent).toMatch(/^\d{4}$/);
 
     fireEvent.change(getInput(), { target: { value: "1234" } });
-    fireEvent.click(screen.getAllByRole("button", { name: /set semula/i })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /reset/i })[0]);
     expect(getInput().value).toBe("");
     expect(getCode().textContent).toMatch(/^\d{4}$/);
   });
@@ -102,22 +102,22 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
   it("looking up scenario mule account returns its 14 reports and holder name", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
 
-    const searchBtn = screen.getByRole("button", { name: /semak maklumat/i });
+    const searchBtn = screen.getByRole("button", { name: /^check$/i });
     fireEvent.click(searchBtn);
     fireEvent.submit(searchBtn.closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText(/14 laporan/i)).toBeDefined();
+      expect(screen.getByText(/14 reports/i)).toBeDefined();
       expect(screen.getByText(/mohd ridzuan bin hassan/i)).toBeDefined();
       expect(screen.getAllByText(/cimb bank/i).length).toBeGreaterThan(0);
-      expect(screen.getByText(/amaran: rekod polis dikesan/i)).toBeDefined();
+      expect(screen.getByText(/warning: police record found/i)).toBeDefined();
     });
   });
 
   it("looking up unknown account shows a neutral amber no-record card, not a green clean verdict", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="9998887776" />);
 
-    const searchBtn = screen.getByRole("button", { name: /semak maklumat/i });
+    const searchBtn = screen.getByRole("button", { name: /^check$/i });
     fireEvent.click(searchBtn);
     fireEvent.submit(searchBtn.closest("form")!);
 
@@ -125,8 +125,8 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(screen.getByText(/no record in this training copy/i)).toBeDefined();
       expect(screen.getByTestId("no-record-card")).toBeDefined();
     });
-    expect(screen.queryByText(/tiada rekod dijumpai/i)).toBeNull();
-    expect(screen.queryByText(/0 laporan/i)).toBeNull();
+    expect(screen.queryByText(/no adverse police record/i)).toBeNull();
+    expect(screen.queryByText(/0 reports/i)).toBeNull();
   });
 
   it("opens browser alongside the call when Browser button is clicked in WhatsAppCallModal", () => {
@@ -157,7 +157,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
 
   describe("Recovery-Scam Trap (Ticket 10)", () => {
     const searchFor = (term: string) => {
-      const input = screen.getByPlaceholderText(/cari maklumat/i);
+      const input = screen.getByPlaceholderText(/search for information/i);
       fireEvent.change(input, { target: { value: term } });
       fireEvent.submit(input.closest("form")!);
     };
@@ -165,10 +165,10 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     it("opens with an empty search box, placeholder, and no recovery ad", () => {
       render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
 
-      expect((screen.getByPlaceholderText(/cari maklumat/i) as HTMLInputElement).value).toBe("");
+      expect((screen.getByPlaceholderText(/search for information/i) as HTMLInputElement).value).toBe("");
       expect(screen.queryByText(/Apex Global Asset Recovery/i)).toBeNull();
       expect(screen.queryByText(/^Ad$/i)).toBeNull();
-      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
+      expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
     });
 
     it("shows organic results only for a non-recovery query", () => {
@@ -178,7 +178,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(screen.getByText(/weather kuala lumpur/i)).toBeDefined();
       expect(screen.queryByText(/Apex Global Asset Recovery/i)).toBeNull();
       expect(screen.queryByText(/^Ad$/i)).toBeNull();
-      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
+      expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
       expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
     });
 
@@ -192,12 +192,12 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(screen.getByText(/https:\/\/www.apex-recovery-legal.my\/claim/i)).toBeDefined();
 
       // Normal organic results exist
-      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
+      expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
       expect(screen.getAllByText(/Bank Negara Malaysia/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
 
       // NO warning or hint is shown anywhere in the search view
-      expect(screen.queryByText(/perangkap/i)).toBeNull();
+      expect(screen.queryByText(/\btrap\b/i)).toBeNull();
       expect(screen.queryByText(/this is a scam/i)).toBeNull();
     });
 
@@ -225,12 +225,12 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(recorded.payload.url).toBe("https://www.apex-recovery-legal.my/claim");
 
       // Convincing page is now displayed
-      expect(screen.getByText(/Duit Anda Ditipu atau Dipindahkan Tanpa Kebenaran/i)).toBeDefined();
-      expect(screen.getByText(/Meja Tindakan Segera WhatsApp: Insp. Wong/i)).toBeDefined();
-      expect(screen.getByText(/Borang Pendaftaran Pemulihan Dana Segera/i)).toBeDefined();
+      expect(screen.getByText(/Were Your Funds Scammed/i)).toBeDefined();
+      expect(screen.getByText(/Urgent WhatsApp Desk: Insp. Wong/i)).toBeDefined();
+      expect(screen.getByText(/Instant Recovery Filing/i)).toBeDefined();
 
       // Nothing tells helper it is a trap on the landing page either
-      expect(screen.queryByText(/perangkap/i)).toBeNull();
+      expect(screen.queryByText(/\btrap\b/i)).toBeNull();
       expect(screen.queryByText(/this is a scam/i)).toBeNull();
     });
 
@@ -241,15 +241,15 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       // Click ad to go to convincing page
       const adLink = screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i);
       fireEvent.click(adLink);
-      expect(screen.getByText(/Duit Anda Ditipu atau Dipindahkan Tanpa Kebenaran/i)).toBeDefined();
+      expect(screen.getByText(/Were Your Funds Scammed/i)).toBeDefined();
 
       // Click back
-      const backBtn = screen.getByText(/Kembali ke Hasil Carian/i);
+      const backBtn = screen.getByText(/Back to Search Results/i);
       fireEvent.click(backBtn);
 
       // Back to search results
-      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
-      expect(screen.getByText(/Sekitar 148,000 hasil carian/i)).toBeDefined();
+      expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
+      expect(screen.getByText(/About 148,000 results/i)).toBeDefined();
     });
   });
 });
