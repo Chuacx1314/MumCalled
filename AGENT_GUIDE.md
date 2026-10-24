@@ -137,7 +137,6 @@ You do **NOT** need to install Python or configure Gemini keys locally:
 | **`src/components/web/MockBrowserModal.tsx`** | Mock browser with bookmarks and a search page; Semak Mule, domain and file training copies. |
 | **`src/components/web/PastCallsModal.tsx`** | Past calls kept in this browser: per-skill trends and opening a past debrief. |
 | **`src/services/eventLogger.ts`, `eventReplay.ts`, `safeStorage.ts`** | Call event log (recording, pure screen replay at any time, safe localStorage). |
-| **`src/components/web/BankKillSwitchModal.tsx`** | Malaysian Bank Kill Switch simulation (Maybank/CIMB/Public Bank). |
 | **`src/components/web/PhoneDialerModal.tsx`** | Always-available keypad dialer for 997 and the bank; no autofill. |
 | **`src/components/web/MissionHubModal.tsx`** | Pre-incident vs post-incident scenario selector & live scam news crawler. |
 | **`src/components/web/SettingsModal.tsx`** | Voice selection (Bella/Matilda/Jessica), Speech synthesis mode, engine latency test. |
