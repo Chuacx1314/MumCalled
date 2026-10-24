@@ -7,7 +7,11 @@ from app.schemas.scenario import ScenarioSummary, ScenarioDetail
 SCENARIOS_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "scenarios")
 GENERATED_DIR = os.path.join(SCENARIOS_DIR, "generated")
 
+MVP_SCENARIO_IDS = ["pos_laju_fpx", "pdrm_saman_vbs_zip"]
+
 class ScenarioService:
+    MVP_SCENARIO_IDS = MVP_SCENARIO_IDS
+
     def __init__(self):
         self._scenarios: Dict[str, ScenarioDetail] = {}
         self._load_all_scenarios()
@@ -38,9 +42,11 @@ class ScenarioService:
         """Registers or updates a scenario in the runtime service dictionary."""
         self._scenarios[scenario.id] = scenario
 
-    def list_scenarios(self, phase: Optional[str] = None) -> List[ScenarioSummary]:
+    def list_scenarios(self, phase: Optional[str] = None, include_hidden: bool = False) -> List[ScenarioSummary]:
         results = []
         for s in self._scenarios.values():
+            if not include_hidden and s.id not in self.MVP_SCENARIO_IDS:
+                continue
             if phase and s.phase != phase:
                 continue
             results.append(
@@ -134,4 +140,3 @@ class ScenarioService:
         self._load_all_scenarios()
 
 scenario_service = ScenarioService()
-

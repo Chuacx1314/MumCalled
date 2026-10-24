@@ -2,13 +2,17 @@ import pytest
 from app.services.scenario_service import scenario_service
 
 def test_all_scenarios_loaded():
-    scenarios = scenario_service.list_scenarios()
-    assert len(scenarios) >= 3, "Expected at least 3 scenarios"
-    
-    ids = [s.id for s in scenarios]
-    assert "pos_laju_fpx" in ids
-    assert "macau_pdrm_call" in ids
-    assert "kwsp_fake_bonus" in ids
+    mvp_scenarios = scenario_service.list_scenarios()
+    assert len(mvp_scenarios) == 2, "Expected exactly 2 MVP scenarios"
+    mvp_ids = [s.id for s in mvp_scenarios]
+    assert "pos_laju_fpx" in mvp_ids
+    assert "pdrm_saman_vbs_zip" in mvp_ids
+
+    all_scenarios = scenario_service.list_scenarios(include_hidden=True)
+    assert len(all_scenarios) >= 3, "Expected at least 3 scenarios when including hidden"
+    all_ids = [s.id for s in all_scenarios]
+    assert "macau_pdrm_call" in all_ids
+    assert "kwsp_fake_bonus" in all_ids
 
 def test_pos_laju_scenario_details():
     scenario = scenario_service.get_scenario("pos_laju_fpx")
