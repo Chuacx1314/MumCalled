@@ -486,8 +486,9 @@ def test_bank_prompt_marks_missing_details_unknown_not_invented(client, fake_llm
         assert fact not in prompt
     assert "Account Number: UNKNOWN" in prompt
     assert "Loss Amount: UNKNOWN" in prompt
-    # Reference ids are unchanged by ticket x06
-    assert "MBB-FRD-992811" in prompt
+    # z02: no bank named -> neutral reference prefix, not Maybank's MBB id
+    assert "BNK-FRD-992811" in prompt
+    assert "MBB-FRD-992811" not in prompt
     assert response.json()["freeze_confirmed"] is False
 
 
@@ -576,3 +577,61 @@ def test_bank_fallback_reply_has_no_unknown_when_victim_bank_null(client, fake_l
 def test_hotline_request_has_no_default_victim_bank():
     from app.schemas.hotline import HotlineTurnRequest
     assert HotlineTurnRequest(user_message="Hello").victim_bank is None
+
+
+def test_bank_reference_id_has_no_maybank_prefix_when_victim_bank_missing(client, fake_llm):
+    """z02: with no bank named, the reference prefix is neutral, not Maybank's MBB id."""
+    fake_llm.set_responses([
+        '{"reply": "Please state the account number and transaction amount.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={"role": "bank", "user_message": "Please freeze it now!", "victim_bank": None, "conversation_history": []}
+    )
+    assert response.status_code == 200
+    prompt = _prompt_text(fake_llm)
+    assert "BNK-FRD-992811" in prompt
+    assert "MBB-FRD" not in prompt
+
+
+def test_maybank_still_gets_mbb_reference_id(client, fake_llm):
+    """z02: a named Maybank keeps its existing MBB reference id."""
+    fake_llm.set_responses([
+        '{"reply": "Please state the account number and transaction amount.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={"role": "bank", "user_message": "Please freeze it now!", "victim_bank": "Maybank", "conversation_history": []}
+    )
+    assert response.status_code == 200
+    prompt = _prompt_text(fake_llm)
+    assert "MBB-FRD-992811" in prompt
+    assert "BNK-FRD" not in prompt
+
+
+def test_bank_freeze_without_victim_bank_gets_neutral_reference_id(client, fake_llm):
+    """z02: earned freeze with no bank named returns the BNK reference id, never MBB."""
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Kill Switch activated.", "freeze_confirmed": true, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "call_id": call_id,
+            "victim_bank": None,
+            "user_message": "Please freeze it now!",
+            "conversation_history": [
+                {"role": "user", "content": "Account 7012984123, RM 4,850 was taken."},
+                {"role": "assistant", "content": "Fraud Desk. Noted, what is the amount?"}
+            ]
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is True
+    assert data["reference_id"] == "BNK-FRD-992811"

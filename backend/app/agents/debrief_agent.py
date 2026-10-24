@@ -570,7 +570,7 @@ class DebriefAgent:
                 return (
                     "In this call, 997 was not dialled within the recommended window. "
                     "Official Malaysian guidelines (malaysia.gov.my, NSRC) state that calling 997 immediately allows NSRC to intercept "
-                    "the fraudulent transaction and freeze the recipient mule account before the money is withdrawn."
+                    "the transfer and freeze the recipient mule account before the money is withdrawn."
                 )
 
         # Bank / Freeze
@@ -608,14 +608,14 @@ class DebriefAgent:
             extracted = next((t for t, aid in actions_taken if aid in ["extract_zip", "open_file", "run_malware"]), None)
             if extracted is not None:
                 return (
-                    f"In this call, at {format_ms_to_clock(extracted)}, the malicious archive was opened and executed on Mum's machine. "
+                    f"In this call, at {format_ms_to_clock(extracted)}, the archive file was opened and executed on Mum's machine. "
                     "According to PDRM JSJK and NACSA advisories, victims must never extract or execute attachments received via unsolicited messages, "
                     "and official summons should be verified strictly through the MyBayar PDRM portal."
                 )
             else:
                 return (
                     "In this call, suspicious attachments must not be downloaded or executed. "
-                    "Official PDRM JSJK guidelines caution that disguised archives often harbor malicious credential-stealing scripts. "
+                    "Official PDRM JSJK guidelines caution that disguised archives often hide scripts that steal login details. "
                     "Summonses should always be verified on the official MyBayar PDRM portal."
                 )
 
