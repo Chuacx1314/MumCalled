@@ -55,6 +55,17 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     expect(screen.getAllByText(/file scanner/i).length).toBeGreaterThan(0);
   });
 
+  it("uses training hosts and (training) bookmark names with no VirusTotal or Google text", () => {
+    const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    expect(screen.getByText("File Scanner (training)")).toBeDefined();
+    expect(screen.getByText("Search (training)")).toBeDefined();
+    expect(container.textContent).not.toMatch(/virustotal/i);
+    expect(container.textContent).not.toMatch(/google/i);
+    expect(container.textContent).not.toMatch(/\.gov\.my/i);
+    expect(container.textContent).toContain("semakmule.training-browser.my");
+  });
+
   it("mirrors real site fields: category selection, bank select, account number, captcha", () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
