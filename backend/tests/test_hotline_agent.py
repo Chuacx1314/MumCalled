@@ -530,3 +530,45 @@ def test_bank_typed_details_still_reach_the_prompt(client, fake_llm):
     assert "Loss Amount: RM 4,850" in prompt
     # Bank role never invents a recipient bank (old fallback returned "CIMB Bank" here)
     assert response.json()["mule_bank"] is None
+
+
+def test_bank_display_name_is_neutral_when_victim_bank_null(client, fake_llm):
+    """Ticket x06 rework: no 'UNKNOWN' in officer name or spoken lines; facts block keeps UNKNOWN."""
+    fake_llm.set_responses([
+        '{"reply": "Please state the account number and transaction amount.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "user_message": "Please freeze it now!",
+            "victim_bank": None,
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["officer_name"] == "Bank Fraud Desk"
+    assert "UNKNOWN Fraud Desk" not in data["officer_name"]
+    prompt = _prompt_text(fake_llm)
+    assert "UNKNOWN Fraud Desk" not in prompt
+    assert "Account Number: UNKNOWN" in prompt
+
+
+def test_bank_fallback_reply_has_no_unknown_when_victim_bank_null(client, fake_llm):
+    """Ticket x06 rework: the LLM-failure fallback reply must not say 'UNKNOWN Fraud Desk'."""
+    fake_llm.set_responses([RuntimeError("llm down")])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "user_message": "Please freeze it now!",
+            "victim_bank": None,
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert "UNKNOWN Fraud Desk" not in data["reply"]
+    assert "UNKNOWN" not in data["reply"]
+    assert data["freeze_confirmed"] is False

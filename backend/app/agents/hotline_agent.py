@@ -154,7 +154,8 @@ class HotlineAgent:
         header_model: Optional[str] = None
     ) -> HotlineTurnResponse:
         role = (request.role or "nsrc").lower()
-        bank_name = request.victim_bank or "UNKNOWN"
+        # Neutral display name when the bank is not given; "UNKNOWN" stays in the facts block only.
+        bank_name = request.victim_bank or "Bank"
 
         if role == "bank":
             officer_name = f"{bank_name} Fraud Desk"
