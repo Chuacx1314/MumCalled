@@ -69,3 +69,49 @@ describe("NSRCHotlineCallModal failed turn", () => {
     expect(freezeLogged).toBe(false);
   }, 10000);
 });
+
+describe("NSRCHotlineCallModal has no prefilled-answer buttons", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders only the free-text input, never a quick-reply button", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Noted. Which bank received the money?",
+      freeze_confirmed: false,
+    } as any);
+
+    const { container } = render(
+      <NSRCHotlineCallModal
+        isOpen
+        onClose={vi.fn()}
+        onCompletedFreeze={vi.fn()}
+        evidenceData={{ mule_bank: "CIMB", mule_account: "7012984123", loss_amount: "RM 4,850.00" }}
+      />
+    );
+
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Insp. Rozlan..."),
+      { timeout: 4000 }
+    );
+
+    // Opening state: no Step 1 chip.
+    const prefilledBefore = Array.from(container.querySelectorAll("button")).filter((b) =>
+      /report:|submit|officer[!,]|freeze/i.test(b.textContent ?? "")
+    );
+    expect(prefilledBefore.map((b) => b.textContent)).toEqual([]);
+
+    // After one real turn the Step 2 chip used to appear; it must not now.
+    fireEvent.change(input, { target: { value: "It went to CIMB account 7012984123" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => {
+      expect(screen.getByText("Noted. Which bank received the money?")).toBeTruthy();
+    });
+
+    const prefilledAfter = Array.from(container.querySelectorAll("button")).filter((b) =>
+      /report:|submit|officer[!,]|freeze/i.test(b.textContent ?? "")
+    );
+    expect(prefilledAfter.map((b) => b.textContent)).toEqual([]);
+    expect(screen.getByPlaceholderText("Speak to Insp. Rozlan...")).toBeTruthy();
+  }, 10000);
+});
