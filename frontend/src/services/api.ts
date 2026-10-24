@@ -800,3 +800,35 @@ export async function fetchDebriefEvaluation(
 
   return res.json();
 }
+
+export interface DebriefQuestionResponse {
+  scenario_id: string;
+  call_id?: string;
+  question: string;
+  answer: string;
+}
+
+export async function askDebriefQuestion(
+  scenarioId: string,
+  question: string,
+  eventLog: CallEventItem[] = [],
+  callId?: string
+): Promise<DebriefQuestionResponse> {
+  const res = await fetch(`${API_BASE}/api/debrief/question`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({
+      scenario_id: scenarioId,
+      question,
+      events: eventLog,
+      call_id: callId,
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Debrief question failed: ${res.status}`);
+  }
+
+  return res.json();
+}

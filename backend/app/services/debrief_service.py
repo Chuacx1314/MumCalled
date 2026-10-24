@@ -1,7 +1,7 @@
 import re
 from typing import List, Dict, Any, Optional
 from app.schemas.scenario import ScenarioDetail, Milestone
-from app.schemas.debrief import MilestoneResult, TimelineEvent, DebriefResponse, CritiqueItem
+from app.schemas.debrief import MilestoneResult, TimelineEvent, DebriefResponse, CritiqueItem, DebriefQuestionResponse
 from app.services.scenario_service import scenario_service
 from app.services.call_service import call_service
 from app.agents.debrief_agent import debrief_agent
@@ -318,6 +318,39 @@ class DebriefService:
             reached_count=reached,
             late_count=late,
             missed_count=missed
+        )
+
+    async def answer_question(
+        self,
+        scenario_id: str,
+        question: str,
+        events: List[Dict[str, Any]],
+        call_id: Optional[str] = None
+    ) -> DebriefQuestionResponse:
+        scenario = scenario_service.get_scenario(scenario_id)
+        if not scenario:
+            raise ValueError(f"Scenario '{scenario_id}' not found")
+
+        if not events and call_id:
+            stored_call = call_service.get_call(call_id)
+            if stored_call:
+                events = stored_call.events
+
+        milestones = self.evaluate_milestones(scenario, events)
+
+        answer = await debrief_agent.answer_question(
+            scenario=scenario,
+            events=events,
+            milestones=milestones,
+            question=question,
+            call_id=call_id
+        )
+
+        return DebriefQuestionResponse(
+            scenario_id=scenario_id,
+            call_id=call_id,
+            question=question,
+            answer=answer
         )
 
 debrief_service = DebriefService()

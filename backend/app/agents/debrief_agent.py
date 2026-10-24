@@ -540,4 +540,198 @@ class DebriefAgent:
         # If LLM didn't produce valid JSON critique, fall back to deterministic critique
         return cls._build_deterministic_critique(scenario, events, milestones, past_summaries)
 
+    @classmethod
+    def _build_deterministic_answer(
+        cls,
+        scenario: ScenarioDetail,
+        events: List[Dict[str, Any]],
+        milestones: List[MilestoneResult],
+        question: str
+    ) -> str:
+        q_low = question.lower()
+        m_dict = {m.id: m for m in milestones}
+
+        actions_taken = [
+            (ev.get("t_ms", 0), (ev.get("payload", {}) or {}).get("action_id", ""))
+            for ev in events
+            if ev.get("type") == "action_taken"
+        ]
+
+        # 997 / NSRC
+        if "997" in q_low or "nsrc" in q_low:
+            m_997 = m_dict.get("call_nsrc_997")
+            if m_997 and m_997.status == "reached":
+                return (
+                    f"In this call, you dialled 997 at {m_997.time_formatted or 'early'}. "
+                    "Official Malaysian guidelines (malaysia.gov.my, NSRC) recommend calling 997 within the initial 24 hours "
+                    "of discovering a scam transaction so Bank Negara and the banks can coordinate and freeze mule accounts to intercept funds."
+                )
+            else:
+                return (
+                    "In this call, 997 was not dialled within the recommended window. "
+                    "Official Malaysian guidelines (malaysia.gov.my, NSRC) state that calling 997 immediately allows NSRC to intercept "
+                    "the fraudulent transaction and freeze the recipient mule account before the money is withdrawn."
+                )
+
+        # Bank / Freeze
+        if "bank" in q_low or "freeze" in q_low:
+            m_bank = m_dict.get("contact_bank_freeze") or m_dict.get("contact_bank_fraud_hotline")
+            if m_bank and m_bank.status == "reached":
+                return (
+                    f"In this call, you contacted the bank fraud hotline at {m_bank.time_formatted or 'an early moment'}. "
+                    "Calling the bank's 24/7 fraud hotline allows the bank to freeze compromised accounts or activate the Kill Switch (Maybank / ABM guidelines)."
+                )
+            else:
+                return (
+                    "In this call, the bank's fraud hotline was not contacted. "
+                    "According to Association of Banks in Malaysia (ABM) guidelines, calling the bank's 24/7 fraud hotline immediately is required to lock compromised online banking credentials and freeze account activity."
+                )
+
+        # Recovery / Lawyer / Fee / Wong
+        if any(w in q_low for w in ["recovery", "lawyer", "wong", "fee"]):
+            paid_rec = next((t for t, aid in actions_taken if aid == "pay_recovery_lawyer"), None)
+            if paid_rec is not None:
+                return (
+                    f"In this call, at {format_ms_to_clock(paid_rec)}, Mum paid an administrative fee to fake recovery lawyer Insp. Wong. "
+                    "Official PDRM CCID directives warn that real police officers and law enforcement never solicit fees or negotiate case recovery over WhatsApp. "
+                    "Any demand for upfront fees to recover stolen funds is a secondary recovery scam."
+                )
+            else:
+                return (
+                    "In this call, upfront recovery scams should always be firmly rejected. "
+                    "Official PDRM CCID advisories confirm that Malaysian police never negotiate recovery fees or contact victims on messaging apps like WhatsApp. "
+                    "Never transfer money to third parties claiming they can retrieve lost scam funds."
+                )
+
+        # File / ZIP / Malware / Extract / Summons
+        if any(w in q_low for w in ["file", "zip", "extract", "malware", "virus", "attachment", "summons"]):
+            extracted = next((t for t, aid in actions_taken if aid in ["extract_zip", "open_file", "run_malware"]), None)
+            if extracted is not None:
+                return (
+                    f"In this call, at {format_ms_to_clock(extracted)}, the malicious archive was opened and executed on Mum's machine. "
+                    "According to PDRM JSJK and NACSA advisories, victims must never extract or execute attachments received via unsolicited messages, "
+                    "and official summons should be verified strictly through the MyBayar PDRM portal."
+                )
+            else:
+                return (
+                    "In this call, suspicious attachments must not be downloaded or executed. "
+                    "Official PDRM JSJK guidelines caution that disguised archives often harbor malicious credential-stealing scripts. "
+                    "Summonses should always be verified on the official MyBayar PDRM portal."
+                )
+
+        # Semak Mule / Account
+        if any(w in q_low for w in ["semak", "mule", "account", "holder"]):
+            for ev_item in scenario.evidence:
+                truth = ev_item.tool_truth or {}
+                if "semak_mule" in truth:
+                    mule_info = truth["semak_mule"]
+                    acc = str(mule_info.get("account", ""))
+                    reports = mule_info.get("reports", 0)
+                    holder = mule_info.get("holder_name", "")
+                    return (
+                        f"In this call, the recipient account was {acc} ({holder}). "
+                        f"Checking this on the PDRM CCID Semak Mule portal would have revealed {reports} fraud reports, confirming it was a mule account."
+                    )
+            return (
+                "In this call, checking recipient bank accounts on PDRM CCID's Semak Mule portal confirms whether an account has existing police reports for scam activity."
+            )
+
+        # Default fallback referring to this call's milestone achievements
+        reached = sum(1 for m in milestones if m.status == "reached")
+        total = len(milestones)
+        missed_milestones = [m.goal for m in milestones if m.status == "missed"]
+        missed_summary = f"Key actions missed: {', '.join(missed_milestones[:2])}." if missed_milestones else "All key milestones were addressed."
+        return (
+            f"In this call for scenario '{scenario.title}', {len(events)} events were recorded and you reached {reached} of {total} golden path milestones. "
+            f"{missed_summary} Always prioritize calling 997 (NSRC) and contacting the bank's fraud hotline immediately following official Malaysian cyber defense protocols."
+        )
+
+    @classmethod
+    async def answer_question(
+        cls,
+        scenario: ScenarioDetail,
+        events: List[Dict[str, Any]],
+        milestones: List[MilestoneResult],
+        question: str,
+        call_id: Optional[str] = None
+    ) -> str:
+        """
+        Answers a helper's debrief question using this call's event log and golden path milestones.
+        Runs tool calls if requested by the LLM (read_events, run_tool, get_milestones),
+        and ensures the answer refers specifically to this call.
+        """
+        system_instruction = (
+            "You are the Debrief Agent in 'Mum Called', an incident response training simulator for Malaysian families.\n"
+            "Your role is to teach the helper what to do after a scam call and answer their questions about what happened in their call.\n"
+            "CRITICAL REQUIREMENT: Your answer must refer directly to THIS call: its specific events, timestamps, actions taken or missed, and the scenario's golden path milestones.\n"
+            "Do not give generic scam advice unless explicitly contextualizing it to what occurred in this call.\n"
+            "You have access to 3 tools:\n"
+            "- read_events(from_ms, to_ms): read events from the call log\n"
+            "- run_tool(name, input): run training mock tools (semak_mule, domain_lookup, file_scan) to see what a check would have returned\n"
+            "- get_milestones(): get golden path milestones and their evaluated status\n"
+            "Cite official Malaysian authorities (such as NSRC 997, Bank fraud hotlines, PDRM CCID Semak Mule, ABM) when explaining correct incident response actions."
+        )
+
+        initial_user_message = (
+            f"Question from the helper about their call in scenario '{scenario.id}' ({scenario.title}):\n"
+            f"\"{question}\"\n\n"
+            f"Event count: {len(events)}. Golden path milestones count: {len(milestones)}.\n"
+            f"Please inspect the events and golden path milestones if needed to provide an accurate answer grounded in this specific call."
+        )
+
+        messages = [
+            {"role": "user", "content": initial_user_message}
+        ]
+
+        # Multi-turn tool execution loop (up to 4 turns)
+        for _ in range(4):
+            try:
+                resp = await LLMClient.generate_response(
+                    messages=messages,
+                    system_instruction=system_instruction,
+                    tools=DEBRIEF_TOOLS,
+                    temperature=0.2
+                )
+            except Exception as e:
+                logger.warning(f"LLMClient call failed in DebriefAgent.answer_question: {e}. Falling back to deterministic answer.")
+                return cls._build_deterministic_answer(scenario, events, milestones, question)
+
+            # Check if LLM returned tool calls
+            tool_calls: List[ToolCall] = []
+            reply_text = ""
+
+            if isinstance(resp, ToolCallList):
+                tool_calls = list(resp)
+                reply_text = resp.text or ""
+            elif isinstance(resp, list):
+                for item in resp:
+                    if isinstance(item, ToolCall):
+                        tool_calls.append(item)
+                    elif isinstance(item, dict) and "name" in item:
+                        tool_calls.append(ToolCall(name=item["name"], arguments=item.get("arguments", item.get("args", {}))))
+            elif isinstance(resp, str):
+                reply_text = resp.strip()
+
+            if tool_calls:
+                messages.append({"role": "assistant", "content": f"Executing tools: {[tc.name for tc in tool_calls]}"})
+                tool_results_summary = []
+                for tc in tool_calls:
+                    res = cls.execute_tool(tc.name, tc.arguments, scenario, events, milestones)
+                    tool_results_summary.append({
+                        "tool": tc.name,
+                        "arguments": tc.arguments,
+                        "result": res
+                    })
+                messages.append({
+                    "role": "user",
+                    "content": f"Tool execution results:\n{json.dumps(tool_results_summary, indent=2)}\n\nNow provide your final answer to the helper's question about this call."
+                })
+                continue
+            else:
+                if reply_text:
+                    return reply_text
+                break
+
+        return cls._build_deterministic_answer(scenario, events, milestones, question)
+
 debrief_agent = DebriefAgent()

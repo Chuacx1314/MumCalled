@@ -106,6 +106,13 @@ vi.mock("../../services/api", async (importOriginal) => {
       };
     }),
     fetchDebriefGrade: vi.fn(async () => null),
+    askDebriefQuestion: vi.fn(async (scenarioId: string, question: string, eventLog: CallEventRecord[]) => {
+      return {
+        scenario_id: scenarioId,
+        question: question,
+        answer: "In this call, at 00:35 you dialled 997. NSRC guidelines recommend calling within 24 hours.",
+      };
+    }),
   };
 });
 
@@ -238,6 +245,51 @@ describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
       expect(screen.getByText(/Do not open or extract suspicious files/i)).toBeDefined();
       expect(screen.getByText(/Mistakes Repeated from Previous Calls/i)).toBeDefined();
       expect(screen.getByText(/Repeated mistake: Did not call NSRC 997/i)).toBeDefined();
+    });
+  });
+
+  it("renders debrief question box and displays answer from Debrief agent referring to this call", async () => {
+    const { askDebriefQuestion } = await import("../../services/api");
+    const { fireEvent } = await import("@testing-library/react");
+
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[{ role: "user", content: "test" }]}
+        eventLog={sampleEvents}
+      />
+    );
+
+    // Question box input and send button should be available
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/Ask a question about your call/i)).toBeDefined();
+    });
+
+    const input = screen.getByPlaceholderText(/Ask a question about your call/i);
+    const sendButton = screen.getByRole("button", { name: /Ask|Send/i });
+
+    // Type a question
+    fireEvent.change(input, { target: { value: "Did I call 997 in time?" } });
+    fireEvent.click(sendButton);
+
+    // Verify askDebriefQuestion was called
+    expect(askDebriefQuestion).toHaveBeenCalledWith(
+      "pos_laju_fpx",
+      "Did I call 997 in time?",
+      sampleEvents,
+      undefined
+    );
+
+    // Verify answer is rendered in the debrief Q&A section
+    await waitFor(() => {
+      expect(screen.getByText(/Did I call 997 in time\?/i)).toBeDefined();
+      expect(
+        screen.getByText(/In this call, at 00:35 you dialled 997/i)
+      ).toBeDefined();
     });
   });
 });

@@ -14,10 +14,13 @@ import {
   Lightbulb,
   Zap,
   Printer,
+  MessageSquare,
+  Send,
 } from "lucide-react";
 import {
   fetchDebriefGrade,
   fetchDebriefEvaluation,
+  askDebriefQuestion,
   type GradeResponse,
   type ChatMessageItem,
   type DebriefEvaluationResponse,
@@ -61,6 +64,33 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = React.useState<boolean>(false);
+  const [qaHistory, setQaHistory] = React.useState<Array<{ question: string; answer: string }>>([]);
+  const [currentQuestion, setCurrentQuestion] = React.useState<string>("");
+  const [isAsking, setIsAsking] = React.useState<boolean>(false);
+  const [qaError, setQaError] = React.useState<string | null>(null);
+
+  const handleAskQuestion = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const q = currentQuestion.trim();
+    if (!q || isAsking) return;
+
+    setIsAsking(true);
+    setQaError(null);
+    try {
+      const resp = await askDebriefQuestion(
+        scenarioId,
+        q,
+        eventLog || [],
+        callId
+      );
+      setQaHistory((prev) => [...prev, { question: q, answer: resp.answer }]);
+      setCurrentQuestion("");
+    } catch (err: any) {
+      setQaError(err.message || "Failed to get answer from Debrief Agent.");
+    } finally {
+      setIsAsking(false);
+    }
+  };
 
   const loadDebrief = React.useCallback(async () => {
     if (preloadedDebrief) {
@@ -532,6 +562,73 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* Ask Debrief Agent Question Box (Always Available) */}
+              <div className="rounded-2xl border border-emerald-500/30 bg-[#162127] p-4 space-y-3 shadow-lg">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                  <div className="flex items-center space-x-2">
+                    <MessageSquare className="h-4 w-4 text-[#25D366]" />
+                    <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
+                      {isZh ? "战术复盘答疑 (针对本次通话)" : "Ask Debrief Agent (About This Call)"}
+                    </h4>
+                  </div>
+                  <span className="text-[10px] text-gray-400 font-mono">
+                    {isZh ? "基于事件日志与官方准则" : "Grounded in Event Log & Golden Path"}
+                  </span>
+                </div>
+
+                {/* Q&A History */}
+                {qaHistory.length > 0 && (
+                  <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                    {qaHistory.map((item, idx) => (
+                      <div key={idx} className="space-y-1.5 text-xs">
+                        <div className="flex items-start space-x-2">
+                          <span className="font-bold text-[#25D366] shrink-0 font-mono">Q:</span>
+                          <span className="text-gray-200 font-semibold">{item.question}</span>
+                        </div>
+                        <div className="rounded-xl border border-white/5 bg-black/40 p-2.5 text-[11px] text-gray-300 leading-relaxed ml-4">
+                          <span className="font-bold text-amber-300 mr-1.5">Debrief Agent:</span>
+                          {item.answer}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Question Input Form */}
+                <form onSubmit={handleAskQuestion} className="space-y-2">
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="text"
+                      value={currentQuestion}
+                      onChange={(e) => setCurrentQuestion(e.target.value)}
+                      placeholder={isZh ? "输入关于本次通话处置的问题..." : "Ask a question about your call..."}
+                      disabled={isAsking}
+                      className="flex-1 rounded-xl border border-white/10 bg-[#0d1418] px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:border-[#25D366] focus:outline-none transition disabled:opacity-50"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isAsking || !currentQuestion.trim()}
+                      className="flex items-center space-x-1.5 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-black transition hover:bg-[#128C7E] disabled:opacity-40 disabled:cursor-not-allowed shadow-md shrink-0 cursor-pointer"
+                    >
+                      {isAsking ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Thinking...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Ask</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  {qaError && (
+                    <p className="text-[11px] text-rose-400 font-medium pl-1">{qaError}</p>
+                  )}
+                </form>
+              </div>
 
               {/* AI Debrief Tactical Appraisal */}
               {data?.debrief_summary && (

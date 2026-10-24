@@ -68,3 +68,19 @@ class DebriefResponse(BaseModel):
     reached_count: int = 0
     late_count: int = 0
     missed_count: int = 0
+
+class DebriefQuestionRequest(BaseModel):
+    scenario_id: str
+    question: str
+    events: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
+    event_log: Optional[List[Dict[str, Any]]] = None
+    call_id: Optional[str] = None
+
+    def get_events(self) -> List[Dict[str, Any]]:
+        return self.events or self.event_log or []
+
+class DebriefQuestionResponse(BaseModel):
+    scenario_id: str
+    call_id: Optional[str] = None
+    question: str
+    answer: str
