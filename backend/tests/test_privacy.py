@@ -191,3 +191,33 @@ def test_privacy_mask_endpoint(client):
     assert "114012345678" not in data["masked_text"]
     assert "[PHONE MASKED]" in data["masked_text"]
     assert "[ACCOUNT MASKED]" in data["masked_text"]
+
+@pytest.mark.asyncio
+async def test_masking_covers_system_instruction_nested_parts_and_tool_results():
+    """
+    Spec S3: every text that reaches the LLM is masked, not only plain string
+    message content. The system instruction (which can embed what the helper typed),
+    non-string content parts and tool-result messages are all masked.
+    """
+    from app.services.llm_client import LLMClient, ScriptedFakeLLM
+
+    fake = ScriptedFakeLLM(["ok"])
+    with LLMClient.fake_context(fake):
+        await LLMClient.generate_response(
+            messages=[
+                {"role": "user", "content": [{"type": "text", "text": "Phone 012-9988776 please"}]},
+                {"role": "tool", "content": {"result": "Email help@bank.com found"}},
+            ],
+            system_instruction="Caller account 114099887766 and IC 920314-10-5678 are in the case file.",
+        )
+
+    call = fake.calls[0]
+    sent_text = repr(call["messages"]) + repr(call["system_instruction"])
+    assert "012-9988776" not in sent_text
+    assert "help@bank.com" not in sent_text
+    assert "114099887766" not in sent_text
+    assert "920314-10-5678" not in sent_text
+    assert "[PHONE MASKED]" in sent_text
+    assert "[EMAIL MASKED]" in sent_text
+    assert "[ACCOUNT MASKED]" in sent_text
+    assert "[IC MASKED]" in sent_text

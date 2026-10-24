@@ -129,15 +129,22 @@ class LLMClient:
     ) -> Union[str, List[ToolCall]]:
         from app.services.privacy import PrivacyService
 
-        # DLP privacy masking: all text sent to LLM passes through DLP gateway / fallback masker first
+        # DLP privacy masking: all text sent to LLM passes through DLP gateway / fallback masker first.
+        # This covers the system instruction and every string inside message content, including
+        # non-string parts and tool results (spec S3).
+        async def _mask(value: Any) -> Any:
+            if isinstance(value, str):
+                return await PrivacyService.mask_text_async(value) if value else value
+            if isinstance(value, list):
+                return [await _mask(v) for v in value]
+            if isinstance(value, dict):
+                return {k: await _mask(v) for k, v in value.items()}
+            return value
+
         masked_messages = []
         for m in messages:
-            content = m.get("content", "")
-            if isinstance(content, str) and content:
-                masked_content = await PrivacyService.mask_text_async(content)
-                masked_messages.append({**m, "content": masked_content})
-            else:
-                masked_messages.append(m)
+            masked_messages.append({**m, "content": await _mask(m.get("content", ""))} if "content" in m else m)
+        system_instruction = await _mask(system_instruction) if system_instruction else system_instruction
 
         if cls._fake is not None:
             return await cls._fake.generate_response(
