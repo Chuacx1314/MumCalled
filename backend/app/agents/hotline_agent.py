@@ -114,18 +114,13 @@ class HotlineAgent:
 
         extracted = cls.extract_details(combined_text)
 
-        if role == "bank":
-            # Freeze must be earned by what the helper typed. Client-supplied
-            # account/amount/bank fields are ignored for the bank role.
-            mule_bank = extracted["mule_bank"]
-            mule_account = extracted["mule_account"]
-            loss_amount = extracted["loss_amount"]
-            account_number = mule_account
-        else:
-            mule_bank = request.mule_bank or extracted["mule_bank"]
-            mule_account = request.mule_account or extracted["mule_account"]
-            loss_amount = request.loss_amount or extracted["loss_amount"]
-            account_number = request.account_number or request.victim_account or mule_account
+        # Freeze must be earned by what the helper typed. Client-supplied
+        # account/amount/bank fields (prefilled from scenario evidence) are
+        # ignored for both roles.
+        mule_bank = extracted["mule_bank"]
+        mule_account = extracted["mule_account"]
+        loss_amount = extracted["loss_amount"]
+        account_number = mule_account
 
         missing = []
         if role == "bank":
