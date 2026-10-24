@@ -252,12 +252,14 @@ CRITICAL CONVERSATION RULES:
                         call_state.disclosed_facts.append(fact_id)
                     events.append(CallEvent(
                         type="fact_revealed",
+                        actor="mum",
                         payload={"fact_id": fact_id, "fact": fact_obj.fact},
                         t_ms=t_ms
                     ))
                 else:
                     events.append(CallEvent(
                         type="tool_rejected",
+                        actor="system",
                         payload={"tool": "reveal_fact", "reason": f"Unknown fact_id '{fact_id}'"},
                         t_ms=t_ms
                     ))
@@ -269,12 +271,14 @@ CRITICAL CONVERSATION RULES:
                     ev_dict = ev_obj.model_dump() if hasattr(ev_obj, "model_dump") else ev_obj.dict()
                     events.append(CallEvent(
                         type="evidence_sent",
+                        actor="mum",
                         payload={"evidence_id": evidence_id, "evidence": ev_dict},
                         t_ms=t_ms
                     ))
                 else:
                     events.append(CallEvent(
                         type="tool_rejected",
+                        actor="system",
                         payload={"tool": "send_sms", "reason": f"Unknown evidence_id '{evidence_id}'"},
                         t_ms=t_ms
                     ))
@@ -284,6 +288,7 @@ CRITICAL CONVERSATION RULES:
                 call_state.ended = True
                 events.append(CallEvent(
                     type="call_ended",
+                    actor="mum",
                     payload={"reason": reason},
                     t_ms=t_ms
                 ))
@@ -299,6 +304,7 @@ CRITICAL CONVERSATION RULES:
                     act_dict = act_obj.model_dump() if hasattr(act_obj, "model_dump") else act_obj.dict()
                     events.append(CallEvent(
                         type="action_taken",
+                        actor="mum",
                         payload={
                             "action_id": action_id,
                             "action": act_dict,
@@ -311,6 +317,7 @@ CRITICAL CONVERSATION RULES:
                 else:
                     events.append(CallEvent(
                         type="tool_rejected",
+                        actor="system",
                         payload={"tool": "take_action", "reason": f"Unknown action_id '{action_id}'"},
                         t_ms=t_ms
                     ))
