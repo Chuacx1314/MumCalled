@@ -190,7 +190,7 @@ class TrainingToolService:
                 "snippet": "Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch."
             },
             {
-                "title": "Semak Mule CCID PDRM - Mule Account & Scammer Phone Database",
+                "title": "Semak Mule (training copy)",
                 "url": "https://semakmule.rmp.gov.my",
                 "display_url": "semakmule.rmp.gov.my",
                 "snippet": "Check a suspicious bank account or phone number before making any transaction. Account and phone lookup (training copy)."
