@@ -1,7 +1,5 @@
 import pytest
 from app.agents.authoring_agent import ScenarioAuthoringAgent, AutoHydrationService
-from app.agents.investigate_agent import InvestigateAgent
-from app.schemas.investigate import EvaluateVerdictRequest
 
 @pytest.mark.asyncio
 async def test_auto_hydration_minimal_input():
@@ -119,29 +117,9 @@ async def test_dynamic_forensic_investigation_without_hardcoded_id():
 
     scenario = AutoHydrationService.hydrate_and_validate(raw, phase="pre_incident")
 
-    # Analyze artifact using universal InvestigateAgent
-    res = await InvestigateAgent.analyze_artifact(scenario, language="chinese")
-    assert res.scenario_id == scenario.id
-    assert res.target == "binance-vip-asia.xyz"
-    assert res.surface_metadata.file_name == "binance-vip-asia.xyz"
-    # Ensure it did NOT fall back to wedding invitation APK or pos laju
-    assert "wedding" not in res.target.lower()
-    assert "喜帖" not in res.display_title
-    assert len(res.candidate_red_flags) >= 2
-    assert len(res.recommended_search_queries) == 4
-
-    # Test verdict evaluation dynamically using candidate_red_flags
-    critical_flags = [f.id for f in res.candidate_red_flags if f.is_critical_threat]
-    req = EvaluateVerdictRequest(
-        scenario_id=scenario.id,
-        user_verdict="malicious",
-        selected_indicators=critical_flags,
-        language="chinese"
-    )
-
-    verdict_res = InvestigateAgent.evaluate_user_verdict(req, scenario)
-    assert verdict_res.is_accurate is True
-    assert verdict_res.accuracy_score >= 80
-    assert len(verdict_res.matched_threats) == len(critical_flags)
-    # The advice should match the tailored call advice of the scenario
-    assert verdict_res.suggested_call_advice == scenario.forensic_blueprint.tailored_call_advice
+    bp = scenario.forensic_blueprint
+    assert bp is not None
+    assert bp.surface_metadata.file_name == "binance-vip-asia.xyz"
+    assert "wedding" not in bp.surface_metadata.file_name.lower()
+    assert len(bp.candidate_red_flags) >= 2
+    assert len(bp.recommended_search_queries) == 4

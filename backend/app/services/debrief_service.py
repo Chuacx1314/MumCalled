@@ -1,9 +1,10 @@
 import re
 from typing import List, Dict, Any, Optional
 from app.schemas.scenario import ScenarioDetail, Milestone
-from app.schemas.debrief import MilestoneResult, TimelineEvent, DebriefResponse
+from app.schemas.debrief import MilestoneResult, TimelineEvent, DebriefResponse, CritiqueItem
 from app.services.scenario_service import scenario_service
 from app.services.call_service import call_service
+from app.agents.debrief_agent import debrief_agent
 
 def format_ms_to_clock(t_ms: Optional[int]) -> str:
     if t_ms is None or t_ms < 0:
@@ -274,7 +275,7 @@ class DebriefService:
 
         return results
 
-    def debrief(self, scenario_id: str, events: List[Dict[str, Any]], call_id: Optional[str] = None) -> DebriefResponse:
+    async def debrief(self, scenario_id: str, events: List[Dict[str, Any]], call_id: Optional[str] = None) -> DebriefResponse:
         scenario = scenario_service.get_scenario(scenario_id)
         if not scenario:
             raise ValueError(f"Scenario '{scenario_id}' not found")
@@ -291,11 +292,20 @@ class DebriefService:
         late = sum(1 for m in milestones if m.status == "late")
         missed = sum(1 for m in milestones if m.status == "missed")
 
+        critique, harmful_advice = await debrief_agent.evaluate_critique(
+            scenario=scenario,
+            events=events,
+            milestones=milestones,
+            call_id=call_id
+        )
+
         return DebriefResponse(
             scenario_id=scenario_id,
             call_id=call_id,
             milestones=milestones,
             timeline=timeline,
+            critique=critique,
+            harmful_advice=harmful_advice,
             total_milestones=len(milestones),
             reached_count=reached,
             late_count=late,

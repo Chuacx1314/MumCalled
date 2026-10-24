@@ -1,6 +1,14 @@
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
+def format_ms_to_clock(t_ms: Optional[int]) -> str:
+    if t_ms is None or t_ms < 0:
+        return "00:00"
+    total_seconds = t_ms // 1000
+    minutes = total_seconds // 60
+    seconds = total_seconds % 60
+    return f"{minutes:02d}:{seconds:02d}"
+
 class MilestoneResult(BaseModel):
     id: str
     goal: str
@@ -20,6 +28,14 @@ class TimelineEvent(BaseModel):
     description: str
     payload: Dict[str, Any] = Field(default_factory=dict)
 
+class CritiqueItem(BaseModel):
+    t_ms: Optional[int] = None
+    time_formatted: Optional[str] = None
+    what_happened: str
+    what_to_do_instead: str
+    source: str
+    skipped_check_result: Optional[str] = None
+
 class DebriefRequest(BaseModel):
     scenario_id: str
     call_id: Optional[str] = None
@@ -35,6 +51,8 @@ class DebriefResponse(BaseModel):
     call_id: Optional[str] = None
     milestones: List[MilestoneResult] = Field(default_factory=list)
     timeline: List[TimelineEvent] = Field(default_factory=list)
+    critique: List[CritiqueItem] = Field(default_factory=list)
+    harmful_advice: List[str] = Field(default_factory=list)
     total_milestones: int = 0
     reached_count: int = 0
     late_count: int = 0

@@ -78,8 +78,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
       console.warn("Failed to fetch debrief evaluation:", evalErr);
     }
 
-    // 2. Fetch grade scorecard if history exists
-    if (hasHistory) {
+    // 2. Fetch grade scorecard if history exists (fallback only if no debrief eval)
+    if (hasHistory && !evalData) {
       try {
         const res = await fetchDebriefGrade(
           scenarioId,
@@ -88,10 +88,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
         );
         setData(res);
       } catch (err: any) {
-        console.warn("Failed to fetch debrief score:", err);
-        if (!evalData) {
-          setError(err?.message || "Failed to grade crisis response");
-        }
+        console.warn("Legacy grade scorecard not available:", err);
       }
     }
 
@@ -264,6 +261,72 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Harmful Advice Alert Banner */}
+              {debriefEval?.harmful_advice && debriefEval.harmful_advice.length > 0 && (
+                <div className="rounded-2xl border border-rose-500/50 bg-rose-950/30 p-3.5 space-y-2">
+                  <div className="flex items-center space-x-2 text-rose-400">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <h4 className="text-xs font-bold uppercase tracking-wide">
+                      Harmful Advice Identified
+                    </h4>
+                  </div>
+                  <ul className="space-y-1 pl-6 list-disc text-xs text-rose-200">
+                    {debriefEval.harmful_advice.map((item, idx) => (
+                      <li key={idx} className="leading-relaxed">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Debrief Agent Critique: Key Corrections (2-3 items) */}
+              {debriefEval?.critique && debriefEval.critique.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center space-x-2 border-b border-white/10 pb-2">
+                    <Lightbulb className="h-4 w-4 text-amber-400" />
+                    <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
+                      Debrief Critique (Key Corrections)
+                    </h4>
+                  </div>
+                  <div className="space-y-2.5">
+                    {debriefEval.critique.map((crit, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-3.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[11px] font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30">
+                            {crit.time_formatted || "00:00"}
+                          </span>
+                          {crit.source && (
+                            <span className="text-[10px] text-gray-400 italic">
+                              Source: {crit.source}
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-rose-300">
+                            <span className="font-bold text-rose-400">Mistake: </span>
+                            {crit.what_happened}
+                          </div>
+                          <div className="mt-1 text-xs text-emerald-300">
+                            <span className="font-bold text-[#25D366]">What to do instead: </span>
+                            {crit.what_to_do_instead}
+                          </div>
+                        </div>
+                        {crit.skipped_check_result && (
+                          <div className="mt-1.5 rounded-xl border border-cyan-500/30 bg-cyan-950/30 p-2 text-[11px] text-cyan-200">
+                            <span className="font-bold text-cyan-400">Skipped check would have shown: </span>
+                            {crit.skipped_check_result}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Golden Path Milestones Section (Deterministic) */}
               {debriefEval?.milestones && debriefEval.milestones.length > 0 && (

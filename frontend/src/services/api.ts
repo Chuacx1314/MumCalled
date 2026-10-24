@@ -753,11 +753,22 @@ export interface DebriefTimelineEvent {
   payload: Record<string, any>;
 }
 
+export interface DebriefCritiqueItem {
+  t_ms?: number | null;
+  time_formatted?: string | null;
+  what_happened: string;
+  what_to_do_instead: string;
+  source: string;
+  skipped_check_result?: string | null;
+}
+
 export interface DebriefEvaluationResponse {
   scenario_id: string;
   call_id?: string;
   milestones: DebriefMilestoneResult[];
   timeline: DebriefTimelineEvent[];
+  critique?: DebriefCritiqueItem[];
+  harmful_advice?: string[];
   total_milestones: number;
   reached_count: number;
   late_count: number;
