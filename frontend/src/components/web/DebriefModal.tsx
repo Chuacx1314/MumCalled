@@ -43,7 +43,27 @@ interface DebriefModalProps {
   eventLog?: CallEventItem[];
   callId?: string;
   preloadedDebrief?: DebriefEvaluationResponse | null;
+  phase?: string;
 }
+
+// Containment wording per tier, so a low tier never shows the S-tier line.
+const TIER_CONTAINMENT_LABEL: Record<string, string> = {
+  S: "Effective Containment",
+  A: "Strong Containment",
+  B: "Partial Containment",
+  C: "Containment Not Achieved",
+};
+
+// Tier from reached milestones (late does not count). 5/5 S, 4/5 A, 2-3/5 B, 0-1/5 C.
+// No milestones gives "—" so an empty debrief never shows S.
+const tierFromDebrief = (debrief: DebriefEvaluationResponse | null): string => {
+  if (!debrief || !debrief.total_milestones) return "—";
+  const score = computeCallScore(debrief);
+  if (score >= 100) return "S";
+  if (score >= 80) return "A";
+  if (score >= 40) return "B";
+  return "C";
+};
 
 export const DebriefModal: React.FC<DebriefModalProps> = ({
   isOpen,
@@ -56,6 +76,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   eventLog,
   callId,
   preloadedDebrief,
+  phase,
 }) => {
   const isZh = false;
   // Legacy grade scorecard: the /api/grade fallback was removed, so this stays null.
@@ -152,7 +173,11 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
   if (!isOpen) return null;
 
-  const tier = data?.tier_rank || "S";
+  const tier = data?.tier_rank || tierFromDebrief(debriefEval);
+  // Hang-up time from the timeline (same clock as the timeline), else the call timer.
+  const hangUpEvent = [...(debriefEval?.timeline ?? [])].reverse().find((t) => t.type === "call_ended");
+  const heroDuration = hangUpEvent?.time_formatted || callDuration;
+  const hasRubric = (data?.criteria_breakdown?.length ?? 0) > 0;
 
   // Certificate is only offered when every milestone in this call was reached.
   const debriefMilestones = debriefEval?.milestones ?? [];
@@ -162,6 +187,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   // Tier theme colors
   const getTierTheme = (t: string) => {
     switch (t) {
+      case "—":
+        return {
+          glow: "border-white/15 bg-white/5 text-gray-300",
+          badgeColor: "bg-gray-500 text-white font-bold",
+          titleColor: "text-gray-300",
+        };
       case "SSS":
         return {
           glow: "border-amber-400/50 bg-gradient-to-r from-amber-950/50 via-emerald-950/40 to-amber-950/50 text-amber-300 ring-2 ring-amber-400/40 shadow-amber-500/20",
@@ -218,7 +249,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   {isZh ? "实战危机处置评估" : "Incident Response Debrief"}
                 </h3>
                 <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-[#25D366]">
-                  {data?.phase === "pre_incident" ? "Pre-Incident Defense" : "NSRC 997 Standard"}
+                  {phase === "pre_incident" ? "Pre-Incident Defense" : "NSRC 997 Standard"}
                 </span>
               </div>
               <p className="text-xs text-gray-400">
@@ -281,7 +312,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   {/* Glowing Hero Rank Emblem */}
                   <div className="relative flex items-center justify-center">
                     <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center bg-black/60 border border-white/20 shadow-2xl">
-                      <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.6)]">
+                      <span data-testid="hero-tier" className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.6)]">
                         {tier}
                       </span>
                     </div>
@@ -300,7 +331,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     <div className="mt-1 text-xs font-medium text-gray-300">
                       {isZh
                         ? data?.containment_status || "有效处置"
-                        : (data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || "Effective Containment")}
+                        : (data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
                     </div>
                   </div>
                 </div>
@@ -310,7 +341,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     <Clock className="h-3.5 w-3.5 text-gray-400" />
                     <span>
                       {isZh ? "通话用时: " : "Duration: "}
-                      <strong className="text-white">{data?.call_duration || callDuration}</strong>
+                      <strong data-testid="hero-duration" className="text-white">{data?.call_duration || heroDuration}</strong>
                     </span>
                   </div>
                 </div>
@@ -634,9 +665,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               )}
 
               {/* Rubric Criteria Breakdown (Qualitative Badges) */}
+              {hasRubric && (
               <div className="space-y-2.5">
                 <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wide">
-                  {data?.phase === "pre_incident"
+                  {phase === "pre_incident"
                     ? isZh
                       ? "事前防御五项标准:"
                       : "Pre-Incident Defense Rubric:"
@@ -717,6 +749,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   })}
                 </div>
               </div>
+              )}
 
               {/* Actionable Tips */}
               {data?.actionable_tips && data.actionable_tips.length > 0 && (
@@ -839,7 +872,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     {isZh ? "应急阻断用时" : "Response Time"}
                   </span>
                   <span className="text-lg sm:text-xl font-black text-gray-200 font-mono mt-0.5 block">
-                    {callDuration || "00:45"}
+                    {heroDuration || "00:45"}
                   </span>
                   <span className="text-[9px] text-cyan-400 font-mono">
                     {isZh ? "黄金阻断期" : "Golden Window"}
