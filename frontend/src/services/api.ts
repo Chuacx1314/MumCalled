@@ -530,11 +530,17 @@ export interface CallEvent {
   t_ms?: number;
 }
 
+export interface PrivacyPreview {
+  masked_text: string;
+  masked_by?: string | null;
+}
+
 export interface CallTurnResponse {
   call_id: string;
   reply: string;
   events: CallEvent[];
   state: CallState;
+  privacy_preview?: PrivacyPreview | null;
 }
 
 export async function startCall(scenarioId: string): Promise<StartCallResponse> {

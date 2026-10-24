@@ -39,8 +39,14 @@ class CallTurnRequest(BaseModel):
     def get_message(self) -> str:
         return self.message or self.user_message or ""
 
+class PrivacyPreview(BaseModel):
+    # What the AI actually received for the helper's typed message, after DLP masking.
+    masked_text: str
+    masked_by: Optional[str] = None
+
 class CallTurnResponse(BaseModel):
     call_id: str
     reply: str
     events: List[CallEvent] = Field(default_factory=list)
     state: CallState
+    privacy_preview: Optional[PrivacyPreview] = None
