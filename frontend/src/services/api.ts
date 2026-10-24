@@ -480,6 +480,8 @@ export interface PrivacyMaskResponse {
   gateway_url?: string | null;
   gateway_active: boolean;
   entities_detected: string[];
+  /** Additive (F10-P4). Absent on older backends. */
+  masked_by?: "gateway" | "regex" | null;
 }
 
 export async function fetchPrivacyDemo(): Promise<PrivacyMaskResponse> {
