@@ -244,3 +244,46 @@
   - `pytest backend/tests`: **113/113 passed** in 2.02s.
   - `npm --prefix frontend run build`: **0 errors**, built in 373ms.
   - `git diff --check`: 0 warnings, LF line endings preserved.
+
+---
+
+### [2026-10-24 19:30] [Review-fix Agent] [Scope: Fullstack] Two-agent rebuild (tickets 01-17) and review fixes
+- **1. What was changed (改动内容)**:
+  - Rebuild of Mum Called as two agents with tools: Mum acts (victim agent), the Debrief agent teaches. Tickets, one line each:
+    - 01 LLM tool calling for Gemini and OpenAI; scripted fake LLM for tests with no API key.
+    - 02 Clean call state: a unique call id per call, 2 MVP scenarios.
+    - 03 Mum tools `reveal_fact`, `send_sms`, `end_call` with backend validation; no keyword hints.
+    - 04 `take_action` harmful actions update money lost and show a bank SMS.
+    - 05 Hint UI removed: Tactical Response Directives, quick 997 autofill, "Hang Up & Dial 997" banner, sandbox CTAs.
+    - 06 Always-available dialer and the 997 officer hotline.
+    - 07 Bank fraud hotline: menu first, then a person; freeze only with required details; sets the call's frozen flag.
+    - 08 Mock browser and Semak Mule training copy.
+    - 09 Domain lookup and file scanner training copies.
+    - 10 Recovery-scam trap in the mock browser search.
+    - 11 Event log, pure event replay function, frontend test suite (vitest).
+    - 12 Approved golden path milestones for the FPX and ZIP scenarios.
+    - 13 Debrief timeline with count-up clock; deterministic milestone results.
+    - 14 Debrief agent critique with official sources and tool checks.
+    - 15 Debrief question box; repeated mistakes from past summaries.
+    - 16 Past calls in browser storage, per-skill trends, past calls modal.
+    - 17 Privacy masking through the DLP gateway, with the built-in regex fallback, and a demo view.
+  - Review fixes: bank freeze earned only from required details (account number alone no longer counts as the amount); contact_bank_freeze needs a bank freeze event; masking covers system instruction and nested content; keyword override removed from the legacy chat adapter; Semak Mule `ccid_action_prompt` removed; call events typed (`actor` is one of helper, mum, nsrc, bank, system); one typed event model in `api.ts`; double POST in the event logger fixed; one safe localStorage helper; past summaries typed.
+  - Files: `backend/app/agents/{hotline,victim,debrief}_agent.py`, `backend/app/services/{llm_client,debrief_service,semakmule_service,call_service,privacy}.py`, `backend/app/schemas/{call,intel}.py`, `backend/app/api/calls.py`, `backend/.env.example`, `frontend/src/services/{api,eventLogger,eventReplay,pastCallsService,safeStorage}.ts`, `frontend/src/components/web/BankHotlineCallModal.tsx`, `AGENT_GUIDE.md`.
+- **2. Purpose & Why (改动用处)**:
+  - The helper must earn the freeze and the milestones from real actions, the event log must be typed and posted once, and the docs must match the code.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/start`, then `POST /api/calls/{call_id}/message`, `POST /api/hotline/turn` (role `nsrc` or `bank`), `POST /api/debrief`, `POST /api/debrief/question`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - [BREAKING CHANGE] `/api/grade` and `/api/investigate` are removed (grader and investigate agents, with their routers and files). Use `/api/debrief` and `/api/debrief/question`. `frontend/src/services/api.ts` still exports `fetchDebriefGrade`, `fetchInvestigation` and `evaluateSandboxVerdict`; these call the removed routes and are not cleaned up here. `DebriefModal` only uses the grade call as a legacy fallback and logs a warning when it fails.
+  - [BREAKING CHANGE] `/api/intel/semakmule` no longer returns `ccid_action_prompt`. The frontend type is removed.
+  - [BREAKING CHANGE] `/api/calls/{call_id}/events` returns 422 for an actor outside helper, mum, nsrc, bank, system. `CallState.events` items are typed events.
+  - Bank freeze: a 7+ digit number is treated as an account number, not an amount, so a freeze needs both an account number and a transaction amount.
+  - Debrief milestone `contact_bank_freeze` is reached only by a bank freeze event. `BankHotlineCallModal` now logs the bank officer's replies so freezes reach the event log.
+  - `/api/chat/turn`: reassurance keywords no longer produce a canned reply or hang up. Mum's reply and her `end_call` decide.
+  - New env var `DLP_GATEWAY_URL` (optional; blank uses the built-in masker). Documented in `backend/.env.example`. Set it in the Render dashboard only if a gateway exists.
+  - New frontend devDependencies: `vitest` ^5.0.5, `jsdom` ^30.1.3, `@testing-library/react` ^16.3.3; script `test`. No new Python dependencies.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest -q`: **140 passed**.
+  - `cd frontend && npx vitest run`: **33 passed** (9 files).
+  - `cd frontend && npm run build`: passes.
+  - Not run against a real AI key; all LLM tests use the scripted fake.
