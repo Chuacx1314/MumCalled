@@ -1,5 +1,5 @@
 import React from "react";
-import { Settings } from "lucide-react";
+import { Settings, Globe } from "lucide-react";
 import {
   WdsChatFilled,
   WdsStatus,
@@ -7,7 +7,7 @@ import {
   WdsPersonFilled,
 } from "./WhatsAppIcons";
 
-export type NavTabType = "chats" | "scenarios" | "sandbox" | "debrief";
+export type NavTabType = "chats" | "scenarios" | "browser" | "sandbox" | "debrief";
 
 interface NavigationRailProps {
   activeTab: NavTabType;
@@ -100,6 +100,24 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#25D366]"></span>
             </span>
+          </button>
+        </div>
+
+        {/* Training Browser Tab */}
+        <div className="relative w-full flex justify-center">
+          {activeTab === "browser" && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#3b82f6] rounded-r-md" />
+          )}
+          <button
+            onClick={() => onSelectTab("browser")}
+            className={`relative p-2.5 rounded-full transition cursor-pointer group ${
+              activeTab === "browser"
+                ? "bg-[#2a3942] text-[#3b82f6]"
+                : "text-[#8696a0] hover:bg-white/5 hover:text-blue-400"
+            }`}
+            title="Training Browser (Semak Mule, WHOIS, File Scanner)"
+          >
+            <Globe className="h-6 w-6 stroke-[1.8]" />
           </button>
         </div>
 

@@ -569,3 +569,34 @@ export async function startCall(scenarioId: string): Promise<StartCallResponse> 
 
   return res.json();
 }
+
+export interface ToolLookupRequest {
+  name?: string;
+  tool_name?: string;
+  input: string;
+  scenario?: string;
+  scenario_id?: string;
+}
+
+export interface ToolLookupResponse {
+  tool: string;
+  input: string;
+  scenario_id: string;
+  found: boolean;
+  result: Record<string, any>;
+}
+
+export async function lookupTrainingTool(payload: ToolLookupRequest): Promise<ToolLookupResponse> {
+  const res = await fetch(`${API_BASE}/api/tools/lookup`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Tool lookup failed: ${res.status}`);
+  }
+
+  return res.json();
+}

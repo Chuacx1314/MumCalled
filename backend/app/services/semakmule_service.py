@@ -225,6 +225,33 @@ class SemakMuleService:
                 target_scenarios.append(s)
 
         for sc in target_scenarios:
+            # Check scenario evidence tool_truth first
+            if hasattr(sc, "evidence"):
+                for ev in sc.evidence:
+                    tool_truth = getattr(ev, "tool_truth", {}) or {}
+                    if "semak_mule" in tool_truth:
+                        m_truth = tool_truth["semak_mule"]
+                        m_acc = re.sub(r"[^a-zA-Z0-9]", "", str(m_truth.get("account", "")))
+                        if m_acc and (norm_val == m_acc or norm_val.endswith(m_acc) or m_acc.endswith(norm_val)):
+                            return SemakMuleResponse(
+                                query_type=query_type_str,
+                                query_value=norm_val,
+                                normalized_value=norm_val,
+                                is_flagged=True,
+                                risk_level="HIGH",
+                                report_count=m_truth.get("reports", 14),
+                                police_report_ids=["JSJK/SCN/2026/04112", "JSJK/SCN/2026/05981"],
+                                scam_category=f"Active Investigation ({sc.category})",
+                                bank_name=m_truth.get("bank", "CIMB Bank"),
+                                account_holder_mask=m_truth.get("holder_name", "SUSPECT M*** A*****"),
+                                first_reported="2026-09-01",
+                                last_reported="2026-10-18",
+                                official_advisory_en=m_truth.get("warning") or f"ALERT: Flagged in {m_truth.get('reports', 14)} police reports.",
+                                official_advisory_bm=f"AMARAN: Akaun ini dilaporkan dalam {m_truth.get('reports', 14)} kes penipuan.",
+                                official_advisory_zh=f"警报：该账户在 {m_truth.get('reports', 14)} 起报案中被标记为涉案钱骡账户。",
+                                ccid_action_prompt="Refuse all demands and immediately secure your banking credentials."
+                            )
+
             text_dump = f"{sc.incident_outline} {sc.initial_call_opener} {sc.initial_chat_message} "
             for f in sc.ground_truth_facts:
                 text_dump += f" {f.fact} "
