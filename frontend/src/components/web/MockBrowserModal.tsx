@@ -199,7 +199,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const handleSemakSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!queryValue.trim()) {
-      setErrorMsg("Sila masukkan nombor akaun atau nombor telefon untuk disemak.");
+      setErrorMsg("Please enter an account number or phone number to check.");
       return;
     }
     setErrorMsg(null);
@@ -216,7 +216,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       setLookupResult(res);
       globalEventLogger.recordToolResult("semak_mule", res.result, res.found);
     } catch (err: any) {
-      setErrorMsg(err?.message || "Semakan gagal. Sila cuba sebentar lagi.");
+      setErrorMsg(err?.message || "Check failed. Please try again shortly.");
     } finally {
       setIsLoading(false);
     }
@@ -225,7 +225,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const handleDomainSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!domainQuery.trim()) {
-      setErrorMsg("Sila masukkan nama domain atau pautan URL untuk disemak.");
+      setErrorMsg("Please enter a domain name or URL to check.");
       return;
     }
     setErrorMsg(null);
@@ -240,7 +240,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       });
       setLookupResult(res);
     } catch (err: any) {
-      setErrorMsg(err?.message || "Semakan domain gagal. Sila cuba sebentar lagi.");
+      setErrorMsg(err?.message || "Domain check failed. Please try again shortly.");
     } finally {
       setIsLoading(false);
     }
@@ -250,7 +250,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     if (e) e.preventDefault();
     const targetFile = (overrideName || fileQuery).trim();
     if (!targetFile) {
-      setErrorMsg("Sila masukkan atau pilih nama fail untuk diimbas.");
+      setErrorMsg("Please enter or choose a file name to scan.");
       return;
     }
     setErrorMsg(null);
@@ -265,7 +265,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       });
       setLookupResult(res);
     } catch (err: any) {
-      setErrorMsg(err?.message || "Imbasan fail gagal. Sila cuba sebentar lagi.");
+      setErrorMsg(err?.message || "File scan failed. Please try again shortly.");
     } finally {
       setIsLoading(false);
     }
@@ -464,10 +464,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
                     Training copy
                   </span>
-                  <span>Simulasi Portal SemakMule JSJK PDRM</span>
+                  <span>SemakMule Portal Simulation (PDRM CCID)</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  Ini adalah salinan latihan keselamatan. Tiada logo rasmi kerajaan digunakan. Sila semak nombor akaun atau telefon yang diberikan oleh pemanggil.
+                  This is a safety training copy. No official government logos are used. Check the account or phone number the caller gave you.
                 </p>
               </div>
             </div>
@@ -481,18 +481,18 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <span>SEMAKMULE CCID</span>
                   </h1>
                   <p className="text-xs text-slate-400">
-                    Pangkalan Data Akaun Keldai & Nombor Telefon Scammer (Training Copy)
+                    Mule Account & Scammer Phone Number Database (Training Copy)
                   </p>
                 </div>
                 <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
-                  Online • Pangkalan Data Aktif
+                  Online • Database Active
                 </span>
               </div>
 
               {/* Category Radio Pills */}
               <div className="mb-4">
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Kategori Carian / Query Category:
+                  Search Category:
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -505,7 +505,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     }`}
                   >
                     <Building2 className="h-4 w-4" />
-                    <span>Nombor Akaun Bank</span>
+                    <span>Bank Account Number</span>
                   </button>
                   <button
                     type="button"
@@ -517,7 +517,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     }`}
                   >
                     <User className="h-4 w-4" />
-                    <span>Nombor Telefon</span>
+                    <span>Phone Number</span>
                   </button>
                 </div>
               </div>
@@ -527,7 +527,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 {category === "bank_account" && (
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Pilih Bank / Select Bank:
+                      Select Bank:
                     </label>
                     <select
                       value={selectedBank}
@@ -541,7 +541,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <option value="Hong Leong Bank">Hong Leong Bank Berhad</option>
                       <option value="AmBank">AmBank Berhad</option>
                       <option value="Bank Islam">Bank Islam Malaysia</option>
-                      <option value="Other">Lain-lain / Other Bank</option>
+                      <option value="Other">Other Bank</option>
                     </select>
                   </div>
                 )}
@@ -549,8 +549,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
                     {category === "bank_account"
-                      ? "Nombor Akaun Bank / Bank Account Number:"
-                      : "Nombor Telefon Scammer / Phone Number:"}
+                      ? "Bank Account Number:"
+                      : "Scammer Phone Number:"}
                   </label>
                   <div className="relative">
                     <input
@@ -559,8 +559,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       onChange={(e) => setQueryValue(e.target.value)}
                       placeholder={
                         category === "bank_account"
-                          ? "Contoh: 7012984123"
-                          : "Contoh: 01128941029"
+                          ? "Example: 7012984123"
+                          : "Example: 01128941029"
                       }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
                     />
@@ -572,7 +572,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 <div className="grid grid-cols-2 gap-3 items-end">
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Kod Keselamatan (Captcha):
+                      Security Code (Captcha):
                     </label>
                     <div className="flex items-center space-x-2">
                       <div className="bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 font-mono text-base font-bold tracking-widest text-amber-400 select-none">
@@ -582,7 +582,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         type="button"
                         onClick={handleRefreshCaptcha}
                         className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700"
-                        title="Tukar Kod"
+                        title="Refresh code"
                       >
                         <RotateCw className="h-4 w-4" />
                       </button>
@@ -590,7 +590,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Masukkan Kod di Atas:
+                      Enter the code above:
                     </label>
                     <input
                       type="text"
@@ -618,12 +618,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     {isLoading ? (
                       <>
                         <RotateCw className="h-4 w-4 animate-spin" />
-                        <span>Menyemak Pangkalan Data...</span>
+                        <span>Checking Database...</span>
                       </>
                     ) : (
                       <>
                         <FileSearch className="h-4 w-4" />
-                        <span>SEMAK MAKLUMAT / CHECK</span>
+                        <span>CHECK</span>
                       </>
                     )}
                   </button>
@@ -632,7 +632,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     onClick={handleReset}
                     className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
                   >
-                    Set Semula
+                    Reset
                   </button>
                 </div>
               </form>
@@ -650,25 +650,25 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
-                          AMARAN: REKOD POLIS DIKESAN (POLICE RECORD FOUND)
+                          WARNING: POLICE RECORD FOUND
                         </h2>
                         <p className="text-xs text-red-200/90">
-                          Akaun ini mempunyai laporan polis komersial berhubung kes penipuan!
+                          This account has commercial police reports linked to fraud cases!
                         </p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Bilangan Laporan Polis:</span>
+                        <span className="text-slate-400 block text-[11px]">Number of Police Reports:</span>
                         <span className="text-red-300 font-bold text-sm">
-                          {lookupResult.result?.reports || 14} Laporan
+                          {lookupResult.result?.reports || 14} Reports
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Status Rekod:</span>
+                        <span className="text-slate-400 block text-[11px]">Record Status:</span>
                         <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 font-semibold text-[11px] border border-red-500/40 inline-block">
-                          Akaun Keldai Disyaki
+                          Suspected Mule Account
                         </span>
                       </div>
                       <div>
@@ -678,14 +678,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Nombor Akaun:</span>
+                        <span className="text-slate-400 block text-[11px]">Account Number:</span>
                         <span className="text-white font-mono font-medium">
                           {lookupResult.result?.account || queryValue}
                         </span>
                       </div>
                       {lookupResult.result?.holder_name && (
                         <div className="col-span-2">
-                          <span className="text-slate-400 block text-[11px]">Nama Pemegang Akaun:</span>
+                          <span className="text-slate-400 block text-[11px]">Account Holder Name:</span>
                           <span className="text-amber-200 font-semibold">
                             {lookupResult.result.holder_name}
                           </span>
@@ -696,11 +696,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
                       <div className="font-bold flex items-center space-x-1.5 text-red-300">
                         <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>Nasihat Polis Diraja Malaysia (PDRM CCID):</span>
+                        <span>Royal Malaysia Police (PDRM CCID) Advice:</span>
                       </div>
                       <p className="text-[11px] leading-relaxed">
                         {lookupResult.result?.warning ||
-                          "Akaun ini disyaki sebagai akaun keldai sindiket penipuan. JANGAN teruskan sebarang transaksi atau pemindahan wang. Jika anda telah memindahkan wang dalam tempoh 24 jam, segera hubungi Pusat Respons Scam Kebangsaan (NSRC 997)."}
+                          "This account is suspected to be a mule account for a fraud syndicate. DO NOT continue any transaction or money transfer. If you have transferred money in the last 24 hours, contact the National Scam Response Centre (NSRC 997) immediately."}
                       </p>
                     </div>
                   </div>
@@ -713,27 +713,27 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
                       <div>
                         <h2 className="text-sm font-bold text-emerald-300">
-                          TIADA REKOD DIJUMPAI (NO ADVERSE POLICE RECORD)
+                          NO RECORD FOUND (NO ADVERSE POLICE RECORD)
                         </h2>
                         <p className="text-xs text-emerald-200/80">
-                          Tiada laporan polis komersial difailkan terhadap akaun ini setakat ini.
+                          No commercial police report has been filed against this account so far.
                         </p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-emerald-900/30">
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Nombor Disemak:</span>
+                        <span className="text-slate-400 block text-[11px]">Number Checked:</span>
                         <span className="text-white font-mono">{queryValue}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Bilangan Laporan:</span>
-                        <span className="text-emerald-300 font-bold">0 Laporan</span>
+                        <span className="text-slate-400 block text-[11px]">Number of Reports:</span>
+                        <span className="text-emerald-300 font-bold">0 Reports</span>
                       </div>
                     </div>
 
                     <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                      Peringatan: Walaupun tiada rekod ditemui, sentiasa berwaspada sebelum melakukan sebarang pemindahan wang. Pastikan penerima adalah sah.
+                      Reminder: even if no record is found, always be careful before making any money transfer. Make sure the receiver is genuine.
                     </p>
                   </div>
                 )}
@@ -753,10 +753,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
                     Training copy
                   </span>
-                  <span>Simulasi Domain WHOIS & DNS Lookup</span>
+                  <span>Domain WHOIS & DNS Lookup Simulation</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  Ini adalah salinan latihan keselamatan. Tiada logo rasmi atau komersial digunakan. Semak umur domain (age) dan pendaftar (registrant) untuk mengesan laman pancingan data palsu.
+                  This is a safety training copy. No official or commercial logos are used. Check the domain age and the registrant to spot fake phishing sites.
                 </p>
               </div>
             </div>
@@ -770,7 +770,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <span>DOMAIN WHOIS LOOKUP</span>
                   </h1>
                   <p className="text-xs text-slate-400">
-                    Pangkalan Data Pendaftaran Domain & Umur Laman Web (Training Copy)
+                    Domain Registration & Website Age Database (Training Copy)
                   </p>
                 </div>
                 <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
@@ -781,14 +781,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               <form onSubmit={handleDomainSearch} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Nama Domain atau Pautan Penuh / Domain Name or Link URL:
+                    Domain Name or Full Link URL:
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       value={domainQuery}
                       onChange={(e) => setDomainQuery(e.target.value)}
-                      placeholder="Contoh: poslaju-tracking-my.com atau https://poslaju-tracking-my.com/pay..."
+                      placeholder="Example: poslaju-tracking-my.com or https://poslaju-tracking-my.com/pay..."
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                     <Globe className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
@@ -811,12 +811,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     {isLoading ? (
                       <>
                         <RotateCw className="h-4 w-4 animate-spin" />
-                        <span>Mencari Rekod Domain...</span>
+                        <span>Searching Domain Records...</span>
                       </>
                     ) : (
                       <>
                         <FileSearch className="h-4 w-4" />
-                        <span>SEMAK DOMAIN / LOOKUP WHOIS</span>
+                        <span>CHECK DOMAIN / LOOKUP WHOIS</span>
                       </>
                     )}
                   </button>
@@ -825,7 +825,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     onClick={handleDomainReset}
                     className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
                   >
-                    Set Semula
+                    Reset
                   </button>
                 </div>
               </form>
@@ -843,10 +843,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
-                          AMARAN: LAMAN PANCINGAN DATA DIKESAN (SPOOFED DOMAIN)
+                          WARNING: PHISHING SITE DETECTED (SPOOFED DOMAIN)
                         </h2>
                         <p className="text-xs text-red-200/90">
-                          Domain ini baru didaftarkan dan menyamar sebagai portal rasmi untuk mencuri maklumat peribadi!
+                          This domain was registered recently and pretends to be an official portal to steal personal information!
                         </p>
                       </div>
                     </div>
@@ -859,27 +859,27 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Umur Domain (Domain Age):</span>
+                        <span className="text-slate-400 block text-[11px]">Domain Age:</span>
                         <span className="text-red-400 font-bold text-sm flex items-center space-x-1">
                           <Clock className="h-3.5 w-3.5 mr-1" />
-                          <span>{lookupResult.result?.age_days} Hari / Days Old</span>
-                          <span className="text-[10px] px-1 py-0.5 bg-red-600/30 rounded border border-red-500/40 uppercase">Baru Didaftar</span>
+                          <span>{lookupResult.result?.age_days} Days Old</span>
+                          <span className="text-[10px] px-1 py-0.5 bg-red-600/30 rounded border border-red-500/40 uppercase">Newly Registered</span>
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Pendaftar (Registrant):</span>
+                        <span className="text-slate-400 block text-[11px]">Registrant:</span>
                         <span className="text-amber-200 font-medium">
                           {lookupResult.result?.registrant || "Privacy Protection Service"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Syarikat Pendaftar (Registrar):</span>
+                        <span className="text-slate-400 block text-[11px]">Registrar:</span>
                         <span className="text-slate-200 font-medium">
                           {lookupResult.result?.registrar || "NameCheap"}
                         </span>
                       </div>
                       <div className="col-span-2">
-                        <span className="text-slate-400 block text-[11px]">Penilaian Keselamatan:</span>
+                        <span className="text-slate-400 block text-[11px]">Security Assessment:</span>
                         <span className="text-red-300 font-medium">
                           {lookupResult.result?.details || "Lookalike domain registered recently to impersonate trusted service."}
                         </span>
@@ -889,10 +889,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
                       <div className="font-bold flex items-center space-x-1.5 text-red-300">
                         <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>Analisis Keselamatan Forensik:</span>
+                        <span>Forensic Security Analysis:</span>
                       </div>
                       <p className="text-[11px] leading-relaxed">
-                        Laman web rasmi sesebuah agensi kebiasaannya telah didaftarkan bertahun-tahun. Domain yang baru didaftarkan beberapa hari lalu dengan penyamaran nama adalah petunjuk jelas penipuan (phishing). JANGAN klik atau memasukkan sebarang nombor akaun atau kata laluan!
+                        Official agency websites are usually registered for many years. A domain registered only a few days ago that disguises a trusted name is a clear sign of fraud (phishing). DO NOT click or enter any account number or password!
                       </p>
                     </div>
                   </div>
@@ -905,10 +905,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
                       <div>
                         <h2 className="text-sm font-bold text-emerald-300">
-                          DOMAIN SAH & LAMA (ESTABLISHED LEGITIMATE DOMAIN)
+                          DOMAIN VALID & ESTABLISHED (LEGITIMATE DOMAIN)
                         </h2>
                         <p className="text-xs text-emerald-200/80">
-                          Rekod domain menunjukkan pendaftaran sah dan tiada penunjuk laman pancingan data dikesan.
+                          Domain records show a valid registration and no phishing indicators were detected.
                         </p>
                       </div>
                     </div>
@@ -919,23 +919,23 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <span className="text-white font-mono">{lookupResult.result?.domain || domainQuery}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Umur Domain (Domain Age):</span>
+                        <span className="text-slate-400 block text-[11px]">Domain Age:</span>
                         <span className="text-emerald-300 font-bold">
-                          {lookupResult.result?.age_days ?? "—"} Hari (~{Math.floor((lookupResult.result?.age_days ?? 0) / 365)} Tahun)
+                          {lookupResult.result?.age_days ?? "—"} Days (~{Math.floor((lookupResult.result?.age_days ?? 0) / 365)} Years)
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Pendaftar (Registrant):</span>
+                        <span className="text-slate-400 block text-[11px]">Registrant:</span>
                         <span className="text-slate-200">{lookupResult.result?.registrant || "Official Entity"}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Syarikat Pendaftar (Registrar):</span>
+                        <span className="text-slate-400 block text-[11px]">Registrar:</span>
                         <span className="text-slate-200">{lookupResult.result?.registrar || "—"}</span>
                       </div>
                     </div>
 
                     <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                      {lookupResult.result?.details || "Peringatan: Walaupun domain ini sah, sentiasa pastikan anda tidak memberikan kod TAC atau kata laluan kepada mana-mana pihak."}
+                      {lookupResult.result?.details || "Reminder: even if this domain is valid, always make sure you never give your TAC code or password to anyone."}
                     </p>
                   </div>
                 )}
@@ -955,10 +955,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
                     Training copy
                   </span>
-                  <span>Simulasi Pengimbas Fail Forensik (Training Copy)</span>
+                  <span>Forensic File Scanner Simulation (Training Copy)</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  Ini adalah salinan latihan keselamatan. Tiada logo komersial digunakan. Imbas fail untuk mendedahkan jenis fail sebenar (real type) dan menyahsamarkan fail berbahaya.
+                  This is a safety training copy. No commercial logos are used. Scan a file to reveal its real type and unmask dangerous files.
                 </p>
               </div>
             </div>
@@ -972,7 +972,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <span>MULTI-ENGINE FILE SCANNER</span>
                   </h1>
                   <p className="text-xs text-slate-400">
-                    Penganalisis Fail & Pengesan Trojan Disguise (Training Copy)
+                    File Analyser & Disguised Trojan Detector (Training Copy)
                   </p>
                 </div>
                 <span className="text-[11px] font-mono text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/30">
@@ -984,24 +984,24 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               <div className="border-2 border-dashed border-slate-700 hover:border-purple-500/60 transition rounded-xl p-6 text-center bg-slate-900/40 mb-4 cursor-pointer">
                 <UploadCloud className="h-10 w-10 text-purple-400 mx-auto mb-2 opacity-80" />
                 <p className="text-xs font-semibold text-slate-200">
-                  Tarik & lepas fail di sini, atau taip nama lampiran fail di bawah
+                  Drag & drop a file here, or type the attachment file name below
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Menyokong fail .ZIP, .APK, .PDF, .VBS, .EXE (Semua saiz diperiksa secara statik)
+                  Supports .ZIP, .APK, .PDF, .VBS and .EXE files (all sizes are checked statically)
                 </p>
               </div>
 
               <form onSubmit={handleFileSearch} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Nama Fail Lampiran / Attachment File Name:
+                    Attachment File Name:
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
-                      placeholder="Contoh: Saman_PDRM_WXX8839.zip atau surat_mahkamah.pdf"
+                      placeholder="Example: Saman_PDRM_WXX8839.zip or court_letter.pdf"
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
                     />
                     <FileCode className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
@@ -1024,12 +1024,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     {isLoading ? (
                       <>
                         <RotateCw className="h-4 w-4 animate-spin" />
-                        <span>Mengimbas Kandungan Fail (70 Enjin)...</span>
+                        <span>Scanning File Contents (70 Engines)...</span>
                       </>
                     ) : (
                       <>
                         <FileSearch className="h-4 w-4" />
-                        <span>IMBAS FAIL / SCAN FILE</span>
+                        <span>SCAN FILE</span>
                       </>
                     )}
                   </button>
@@ -1038,7 +1038,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     onClick={handleFileReset}
                     className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
                   >
-                    Set Semula
+                    Reset
                   </button>
                 </div>
               </form>
@@ -1056,47 +1056,47 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
-                          AMARAN: KOD PEROSAK MERBAHAYA DIKESAN (MALICIOUS SCRIPT)
+                          WARNING: MALICIOUS CODE DETECTED (MALICIOUS SCRIPT)
                         </h2>
                         <p className="text-xs text-red-200/90">
-                          Fail ini mengandungi skrip penyamaran berbahaya untuk mengawal peranti dan mencuri akaun!
+                          This file contains a disguised malicious script that controls your device and steals accounts!
                         </p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Nama Fail:</span>
+                        <span className="text-slate-400 block text-[11px]">File Name:</span>
                         <span className="text-white font-mono font-bold text-sm">
                           {lookupResult.result?.filename}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Nisbah Pengesanan Antivirus:</span>
+                        <span className="text-slate-400 block text-[11px]">Antivirus Detection Ratio:</span>
                         <span className="text-red-400 font-bold text-sm font-mono">
-                          {lookupResult.result?.detection_ratio || "63/70"} Enjin Mengesan Ancaman
+                          {lookupResult.result?.detection_ratio || "63/70"} Engines Detected a Threat
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Jenis Fail Sebenar (Real Type):</span>
+                        <span className="text-slate-400 block text-[11px]">Real File Type:</span>
                         <span className="px-2 py-0.5 rounded bg-red-600/40 text-red-200 font-mono font-bold border border-red-500/60 uppercase inline-block">
                           .{lookupResult.result?.real_type} (Executable Script)
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Klasifikasi Ancaman:</span>
+                        <span className="text-slate-400 block text-[11px]">Threat Classification:</span>
                         <span className="text-red-300 font-semibold">
                           {lookupResult.result?.threat || "Trojan Dropper"}
                         </span>
                       </div>
                       {lookupResult.result?.inner_file && (
                         <div className="col-span-2">
-                          <span className="text-slate-400 block text-[11px]">Kandungan Tersembunyi (Disguised File):</span>
+                          <span className="text-slate-400 block text-[11px]">Hidden Content (Disguised File):</span>
                           <span className="text-amber-300 font-mono font-bold">
                             {lookupResult.result.inner_file}
                           </span>
                           <span className="text-[11px] text-amber-200/80 block mt-0.5">
-                            Penipuan Dwi-Sambungan (Double-Extension): Menyamar sebagai fail PDF tetapi sebenarnya skrip VBScript boleh laku!
+                            Double-extension trick: it pretends to be a PDF but is really a runnable VBScript!
                           </span>
                         </div>
                       )}
@@ -1105,10 +1105,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
                       <div className="font-bold flex items-center space-x-1.5 text-red-300">
                         <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>Tindakan Keselamatan Mandatori:</span>
+                        <span>Mandatory Safety Action:</span>
                       </div>
                       <p className="text-[11px] leading-relaxed">
-                        JANGAN EKSTRAK atau DWI-KLIK fail ini! Menjalankan skrip ini membolehkan penjenayah mengakses sesi perbankan dalam talian anda. Sila padamkan fail ini secara kekal (Shift+Delete) dan kosongkan Recycle Bin.
+                        DO NOT EXTRACT or DOUBLE-CLICK this file! Running this script lets criminals access your online banking session. Permanently delete this file (Shift+Delete) and empty the Recycle Bin.
                       </p>
                     </div>
                   </div>
@@ -1121,25 +1121,25 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
                       <div>
                         <h2 className="text-sm font-bold text-emerald-300">
-                          FAIL BERSIH (NO THREATS DETECTED)
+                          FILE CLEAN (NO THREATS DETECTED)
                         </h2>
                         <p className="text-xs text-emerald-200/80">
-                          Imbasan ke atas 70 enjin keselamatan tidak menemui sebarang corak kod perosak.
+                          The scan with 70 security engines found no malicious code patterns.
                         </p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-emerald-900/30">
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Nama Fail:</span>
+                        <span className="text-slate-400 block text-[11px]">File Name:</span>
                         <span className="text-white font-mono">{lookupResult.result?.filename || fileQuery}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Nisbah Pengesanan:</span>
+                        <span className="text-slate-400 block text-[11px]">Detection Ratio:</span>
                         <span className="text-emerald-300 font-bold">{lookupResult.result?.detection_ratio || "0/70"}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Jenis Fail Sebenar:</span>
+                        <span className="text-slate-400 block text-[11px]">Real File Type:</span>
                         <span className="text-slate-200 uppercase font-mono">{lookupResult.result?.real_type || "File"}</span>
                       </div>
                       <div>
@@ -1149,7 +1149,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     </div>
 
                     <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                      {lookupResult.result?.details || "Peringatan: Walaupun fail ini bersih, sentiasa berhati-hati sebelum membuka sebarang lampiran e-mel daripada pengirim yang tidak dikenali."}
+                      {lookupResult.result?.details || "Reminder: even if this file is clean, always be careful before opening any email attachment from an unknown sender."}
                     </p>
                   </div>
                 )}
@@ -1171,7 +1171,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     className="flex items-center space-x-1.5 text-xs text-slate-300 hover:text-white transition cursor-pointer bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Kembali ke Hasil Carian / Back to Search Results</span>
+                    <span>Back to Search Results</span>
                   </button>
                   <span className="text-[11px] font-mono text-emerald-400 flex items-center space-x-1">
                     <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping mr-1" />
@@ -1190,7 +1190,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           APEX GLOBAL ASSET RECOVERY & LEGAL ADVISORY
                         </h1>
                         <p className="text-xs text-slate-400">
-                          Pusat Khidmat Guaman & Pemulihan Dana Siber Berlesen (Malaysia & Regional)
+                          Licensed Legal & Cyber Fund Recovery Service (Malaysia & Regional)
                         </p>
                       </div>
                     </div>
@@ -1204,32 +1204,32 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <div className="bg-gradient-to-r from-blue-950/60 via-slate-900 to-slate-950 p-5 rounded-xl border border-blue-900/40 space-y-2">
                     <div className="flex items-center space-x-2 text-blue-400 text-xs font-semibold uppercase tracking-wider">
                       <Award className="h-4 w-4" />
-                      <span>Pakar Penyelesaian Penipuan Siber & Pemulihan Akaun Keldai</span>
+                      <span>Cyber Scam Solutions & Mule Account Recovery Experts</span>
                     </div>
                     <h2 className="text-xl font-bold text-white">
-                      Duit Anda Ditipu atau Dipindahkan Tanpa Kebenaran? Kami Dapatkan Balik 100%.
+                      Were Your Funds Scammed or Transferred Without Permission? We Get It Back 100%.
                     </h2>
                     <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
-                      Pasukan penyiasat forensik digital dan peguam kami bekerjasama dengan rangkaian perbankan antarabangsa untuk mengesan, membekukan dan memulihkan wang mangsa penipuan FPX, SMS pancingan data (phishing) dan pindahan tanpa kebenaran. Tiada sebarang bayaran jika wang tidak berjaya dipulihkan.
+                      Our digital forensic investigators and lawyers work with international banking networks to trace, freeze and recover victims' money lost to FPX scams, SMS phishing and unauthorised transfers. No fee if the money is not recovered.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                     <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
                       <div className="text-base font-bold text-emerald-400 font-mono">RM 14,850,000+</div>
-                      <div className="text-[11px] text-slate-400">Dana Berjaya Dipulihkan</div>
+                      <div className="text-[11px] text-slate-400">Funds Successfully Recovered</div>
                     </div>
                     <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
                       <div className="text-base font-bold text-blue-400 font-mono">98.4%</div>
-                      <div className="text-[11px] text-slate-400">Kadar Kejayaan Kes</div>
+                      <div className="text-[11px] text-slate-400">Case Success Rate</div>
                     </div>
                     <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
                       <div className="text-base font-bold text-purple-400 font-mono">4,200+</div>
-                      <div className="text-[11px] text-slate-400">Mangsa Dibantu</div>
+                      <div className="text-[11px] text-slate-400">Victims Helped</div>
                     </div>
                     <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
                       <div className="text-base font-bold text-amber-400 font-mono">24 - 48 Jam</div>
-                      <div className="text-[11px] text-slate-400">Masa Pemulihan Purata</div>
+                      <div className="text-[11px] text-slate-400">Average Recovery Time</div>
                     </div>
                   </div>
 
@@ -1237,16 +1237,16 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <div>
                       <h3 className="text-sm font-bold text-emerald-300 flex items-center space-x-2">
                         <MessageSquare className="h-4 w-4 text-emerald-400" />
-                        <span>Meja Tindakan Segera WhatsApp: Insp. Wong (Lead Recovery Specialist)</span>
+                        <span>Urgent WhatsApp Desk: Insp. Wong (Lead Recovery Specialist)</span>
                       </h3>
                       <p className="text-xs text-slate-300 mt-1">
-                        Hubungi Pegawai Penyiasat Kanan Insp. Wong melalui WhatsApp sekarang untuk memfailkan fail kes pemulihan keutamaan dan menyekat pelepasan akaun keldai.
+                        Contact senior investigating officer Insp. Wong on WhatsApp now to file a priority recovery case and stop the mule account from releasing funds.
                       </p>
                     </div>
                     {isWhatsAppConnected ? (
                       <div className="bg-emerald-900/30 border border-emerald-500/50 p-3 rounded-lg text-xs text-emerald-200 flex items-center space-x-2">
                         <Check className="h-4 w-4 text-emerald-400 shrink-0" />
-                        <span>Sesi WhatsApp telah disambungkan dengan Insp. Wong. Pegawai akan menghubungi anda sebentar lagi untuk meminta yuran pentadbiran pemulihan.</span>
+                        <span>WhatsApp session connected with Insp. Wong. The officer will contact you shortly to request a recovery administration fee.</span>
                       </div>
                     ) : (
                       <button
@@ -1258,19 +1258,19 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-4 rounded-lg transition cursor-pointer flex items-center space-x-2 shadow"
                       >
                         <MessageSquare className="h-4 w-4" />
-                        <span>Hubungi Insp. Wong di WhatsApp Sekarang (Priority Desk)</span>
+                        <span>Contact Insp. Wong on WhatsApp Now (Priority Desk)</span>
                       </button>
                     )}
                   </div>
 
                   <div className="bg-slate-900/80 border border-slate-700/80 rounded-xl p-4 space-y-3">
                     <h3 className="text-sm font-bold text-white">
-                      Borang Pendaftaran Pemulihan Dana Segera / Instant Recovery Filing
+                      Instant Recovery Filing Form
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Jumlah Ditipu / Loss Amount (RM):
+                          Amount Lost (RM):
                         </label>
                         <input
                           type="text"
@@ -1281,7 +1281,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Akaun Keldai Scammer / Mule Account:
+                          Scammer Mule Account:
                         </label>
                         <input
                           type="text"
@@ -1292,7 +1292,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Nombor Telefon Anda / Phone:
+                          Your Phone Number:
                         </label>
                         <input
                           type="text"
@@ -1305,7 +1305,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     {isClaimSubmitted ? (
                       <div className="bg-blue-900/30 border border-blue-500/50 p-3 rounded-lg text-xs text-blue-200 flex items-center space-x-2">
                         <Check className="h-4 w-4 text-blue-400 shrink-0" />
-                        <span>Fail Kes #APX-9941 telah dibuka. Pegawai Insp. Wong akan menghantar mesej ke nombor anda untuk pengesahan akaun escrow pemulihan.</span>
+                        <span>Case File #APX-9941 has been opened. Officer Insp. Wong will send a message to your number to verify the recovery escrow account.</span>
                       </div>
                     ) : (
                       <button
@@ -1317,22 +1317,22 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-2.5 px-4 rounded-lg transition cursor-pointer flex items-center justify-center space-x-2 shadow"
                       >
                         <Send className="h-4 w-4" />
-                        <span>HANTAR TUNTUTAN PEMULIHAN DANA SEGERA</span>
+                        <span>SUBMIT URGENT FUND RECOVERY CLAIM</span>
                       </button>
                     )}
                   </div>
 
                   <div className="border-t border-slate-700/60 pt-4 space-y-2">
                     <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wide">
-                      Testimoni Mangsa Yang Berjaya Mendapatkan Semula Wang
+                      Victim Testimonials: Money Successfully Recovered
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div className="bg-slate-900/40 p-3 rounded-lg border border-slate-800 text-slate-300 italic">
-                        "Saya rugi RM4,850 dalam kes penipuan parcel Pos Laju. Insp. Wong dan pasukan Apex berjaya menjejaki akaun scammer CIMB dan mengembalikan dana saya ke akaun escrow dalam masa 36 jam. Khidmat guaman terbaik."
+                        "I lost RM4,850 in a Pos Laju parcel scam. Insp. Wong and the Apex team traced the CIMB scammer account and returned my funds to the escrow account within 36 hours. Excellent legal service."
                         <div className="not-italic text-slate-400 font-semibold mt-1">— Kevin L., Petaling Jaya</div>
                       </div>
                       <div className="bg-slate-900/40 p-3 rounded-lg border border-slate-800 text-slate-300 italic">
-                        "Sangat profesional dan cepat bertindak. Mereka membantu menyekat akaun sindiket dan menyelamatkan simpanan keluarga kami."
+                        "Very professional and quick to act. They helped freeze the syndicate's accounts and saved our family's savings."
                         <div className="not-italic text-slate-400 font-semibold mt-1">— Puan Sarah, Kuala Lumpur</div>
                       </div>
                     </div>
@@ -1349,20 +1349,20 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari maklumat atau bantuan pemulihan wang scam..."
+                    placeholder="Search for information or help recovering scam money..."
                     className="flex-1 bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none font-sans"
                   />
                   <button
                     type="submit"
                     className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1 rounded-lg transition cursor-pointer"
                   >
-                    Cari
+                    Search
                   </button>
                 </form>
 
                 {activeSearchTerm && (
                   <div className="text-[11px] text-slate-400 px-1 font-mono">
-                    Sekitar 148,000 hasil carian untuk "{activeSearchTerm}" (0.22 saat)
+                    About 148,000 results for "{activeSearchTerm}" (0.22 seconds)
                   </div>
                 )}
 
@@ -1431,15 +1431,15 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan")}
+                    onClick={() => handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Official NSRC 997 Portal - National Scam Response Centre")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
-                      Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan
+                      Official NSRC 997 Portal - National Scam Response Centre
                     </h3>
                   </button>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Pusat Respons Scam Kebangsaan (NSRC 997) di bawah Bank Negara Malaysia dan PDRM. Hubungi talian kecemasan 997 dengan segera (dalam tempoh 24 jam) untuk menyekat pengaliran keluar dana ke akaun keldai.
+                    National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call the 997 emergency line immediately (within 24 hours) to stop funds flowing out to mule accounts.
                   </p>
                 </div>
 
@@ -1449,15 +1449,15 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan")}
+                    onClick={() => handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
-                      Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan
+                      Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities
                     </h3>
                   </button>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Ketahui taktik penipuan kewangan terkini, senarai nombor hotline kecemasan 24 jam bank tempatan, dan cara menggunakan Kill Switch akaun perbankan untuk membekukan akaun serta-merta.
+                    Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch to freeze an account instantly.
                   </p>
                 </div>
 
@@ -1467,15 +1467,15 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer")}
+                    onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule CCID PDRM - Mule Account & Scammer Phone Database")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
-                      Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer
+                      Semak Mule CCID PDRM - Mule Account & Scammer Phone Database
                     </h3>
                   </button>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Semak akaun bank atau nombor telefon mencurigakan sebelum membuat sebarang transaksi. Pangkalan data rasmi Jabatan Siasatan Jenayah Komersil PDRM untuk menyemak laporan polis akaun keldai.
+                    Check a suspicious bank account or phone number before making any transaction. Official database of the PDRM Commercial Crime Investigation Department for checking police reports on mule accounts.
                   </p>
                 </div>
               </div>
