@@ -211,7 +211,7 @@ class DebriefAgent:
         # Check malware / ZIP
         has_extracted_zip = any(aid in ["extract_zip", "open_file", "run_malware"] for _, aid in actions_taken)
         if has_extracted_zip:
-            harmful_advice.append("Allowed Mum to extract and run malicious script archive")
+            harmful_advice.append("Allowed Mum to open and run the archive file")
         else:
             for _, msg in helper_messages:
                 m_low = msg.lower()

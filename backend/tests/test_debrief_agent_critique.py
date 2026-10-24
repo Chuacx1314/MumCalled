@@ -159,7 +159,7 @@ def test_debrief_critique_pdrm_summons_zip_extract_malware(client):
 
     # Harmful advice named
     assert len(data["harmful_advice"]) > 0
-    assert any("extract" in h.lower() or "script" in h.lower() or "attachment" in h.lower() for h in data["harmful_advice"])
+    assert any("extract" in h.lower() or "script" in h.lower() or "attachment" in h.lower() or "archive" in h.lower() for h in data["harmful_advice"])
 
     # Critique item with official source
     file_critique = next((c for c in data["critique"] if "extract" in c["what_happened"].lower() or "attachment" in c["what_happened"].lower() or "run" in c["what_happened"].lower()), None)

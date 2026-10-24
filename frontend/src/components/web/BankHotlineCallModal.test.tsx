@@ -185,6 +185,30 @@ describe("BankHotlineCallModal freeze card (F04-P2)", () => {
     expect(screen.queryByText(/police report/i)).toBeNull();
   }, 10000);
 
+  it("shows no reference line and no MBB-FRD fallback when the freeze has no reference_id", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Your account is frozen.",
+      freeze_confirmed: true,
+    } as any);
+
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    fireEvent.click(
+      await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 })
+    );
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Bank Officer..."),
+      { timeout: 4000 }
+    );
+    fireEvent.change(input, { target: { value: "Account 7012984123, RM 4,850" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(screen.getByText("Emergency Kill Switch & Account Freeze Activated")).toBeTruthy()
+    );
+    expect(document.body.textContent).not.toContain("MBB-FRD");
+  }, 10000);
+
   it("does not show a police report fallback when the backend sends no advice", async () => {
     vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
       reply: "Your account is frozen.",

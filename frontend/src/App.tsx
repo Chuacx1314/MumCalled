@@ -536,9 +536,11 @@ export function App() {
                   <span className="text-sm font-bold text-white tracking-wide">
                     {language === "chinese" ? "🎉 银行 Kill Switch / 账户冻结令已生效！" : "🎉 Bank Kill Switch & Account Freeze Active!"}
                   </span>
-                  <span className="text-[10px] bg-amber-500/30 text-amber-200 border border-amber-400/50 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
-                    {bankFreezeOrder.reference_id || "MBB-FRD-992811"}
-                  </span>
+                  {bankFreezeOrder.reference_id && (
+                    <span className="text-[10px] bg-amber-500/30 text-amber-200 border border-amber-400/50 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
+                      {bankFreezeOrder.reference_id}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
