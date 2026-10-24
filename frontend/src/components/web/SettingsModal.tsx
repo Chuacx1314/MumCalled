@@ -11,8 +11,17 @@ import {
   Play,
   Zap,
   Cpu,
+  ShieldCheck,
+  Lock,
 } from "lucide-react";
-import { checkBackendHealth, testLLMConnection, type BackendHealthResponse, type LLMTestResponse } from "../../services/api";
+import {
+  checkBackendHealth,
+  testLLMConnection,
+  fetchPrivacyDemo,
+  maskPrivacyText,
+  type BackendHealthResponse,
+  type LLMTestResponse,
+} from "../../services/api";
 import { audioManager } from "../../utils/audioEffects";
 
 interface SettingsModalProps {
@@ -34,6 +43,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [enginePreference, setEnginePreference] = React.useState<"webspeech" | "elevenlabs">("webspeech");
   const [savedVoiceSuccess, setSavedVoiceSuccess] = React.useState(false);
   const [isTestingAudio, setIsTestingAudio] = React.useState(false);
+
+  // Privacy & DLP Masking Demo State
+  const [privacyInputText, setPrivacyInputText] = React.useState(
+    "Hi Mum, my IC is 850102-14-5566 and phone is 012-3456789. Please pay the fine of RM 300 to Maybank account 114012345678 or email confirmation to officer@pdrm-saman.my"
+  );
+  const [privacyMaskResult, setPrivacyMaskResult] = React.useState<string>(
+    "Hi Mum, my IC is [IC MASKED] and phone is [PHONE MASKED]. Please pay the fine of RM 300 to Maybank account [ACCOUNT MASKED] or email confirmation to [EMAIL MASKED]"
+  );
+  const [isMasking, setIsMasking] = React.useState(false);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -67,6 +85,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const res = await testLLMConnection();
     setLlmTestResult(res);
     setTestingLLM(false);
+  };
+
+  const handleLoadDemoSample = async () => {
+    try {
+      const demo = await fetchPrivacyDemo();
+      setPrivacyInputText(demo.original_text);
+      setPrivacyMaskResult(demo.masked_text);
+    } catch {
+      setPrivacyInputText(
+        "Hi Mum, my IC is 850102-14-5566 and phone is 012-3456789. Please pay the fine of RM 300 to Maybank account 114012345678 or email confirmation to officer@pdrm-saman.my"
+      );
+      setPrivacyMaskResult(
+        "Hi Mum, my IC is [IC MASKED] and phone is [PHONE MASKED]. Please pay the fine of RM 300 to Maybank account [ACCOUNT MASKED] or email confirmation to [EMAIL MASKED]"
+      );
+    }
+  };
+
+  const handleRunMasking = async () => {
+    if (!privacyInputText.trim()) return;
+    setIsMasking(true);
+    try {
+      const res = await maskPrivacyText(privacyInputText);
+      setPrivacyMaskResult(res.masked_text);
+    } catch (e) {
+      console.error("Masking failed", e);
+    } finally {
+      setIsMasking(false);
+    }
   };
 
   const handleSaveElevenLabs = () => {
@@ -253,6 +299,82 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div>
                 <strong className="text-white">Seamless Hot-Reloading:</strong> Edit <code>backend/.env</code> anytime to change models or providers (e.g. <code>GEMINI_MODEL=gemini-3.5-flash-lite</code> or <code>LLM_PROVIDER=openai</code>). Changes take effect instantly upon file save — no server restart required!
               </div>
+            </div>
+          </div>
+
+          {/* Privacy & DLP Gateway Masking Demo (Ticket 17) */}
+          <div className="rounded-xl border border-emerald-500/30 bg-[#111b21] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <ShieldCheck className="h-4 w-4 text-[#25D366]" />
+                <span className="text-xs font-semibold text-gray-200">
+                  Privacy Protection & DLP Gateway Masking (数据防泄漏 & 隐私脱敏)
+                </span>
+              </div>
+              <span className="inline-flex items-center space-x-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
+                <Lock className="h-3 w-3" />
+                <span>Malaysian PII Redaction Active</span>
+              </span>
+            </div>
+
+            <p className="text-[11px] text-gray-400 leading-relaxed">
+              All text sent to cloud LLM passes through the DLP gateway / built-in regex masker first.
+              Malaysian IC (NRIC), phone numbers, bank accounts, and emails are permanently masked before the cloud AI receives the text.
+            </p>
+
+            {/* Before / After Demo Box */}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  Interactive Masking Demo (实时脱敏演示)
+                </label>
+                <button
+                  type="button"
+                  onClick={handleLoadDemoSample}
+                  className="text-[10px] text-emerald-400 hover:text-emerald-300 underline cursor-pointer"
+                >
+                  Load Malaysian Scam Evidence Sample
+                </button>
+              </div>
+
+              {/* Raw Input */}
+              <div className="space-y-1">
+                <span className="text-[10px] text-gray-400 font-mono">Before (Raw helper input containing PII):</span>
+                <textarea
+                  value={privacyInputText}
+                  onChange={(e) => setPrivacyInputText(e.target.value)}
+                  rows={2}
+                  placeholder="Type or paste text with phone (012-3456789), IC (850102-14-5566), account (114012345678), email..."
+                  className="w-full rounded-lg border border-white/10 bg-[#202c33] p-2 text-xs text-white placeholder-gray-500 outline-none focus:border-[#25D366] font-mono resize-none"
+                />
+              </div>
+
+              {/* Action Button */}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleRunMasking}
+                  disabled={isMasking || !privacyInputText.trim()}
+                  className="py-1 px-3 rounded-lg bg-[#25D366] hover:bg-[#20bd5a] text-xs font-semibold text-black transition cursor-pointer disabled:opacity-50"
+                >
+                  {isMasking ? "Masking..." : "Simulate DLP Masking (模拟数据脱敏)"}
+                </button>
+              </div>
+
+              {/* Masked Output */}
+              {privacyMaskResult && (
+                <div className="space-y-1 pt-1 animate-in fade-in">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-emerald-400 font-mono font-semibold">
+                      After (What the Cloud AI receives):
+                    </span>
+                    <span className="text-[10px] text-gray-400 font-medium">Zero PII Leakage</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-950/20 text-xs text-emerald-200 font-mono leading-relaxed break-words">
+                    {privacyMaskResult}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
