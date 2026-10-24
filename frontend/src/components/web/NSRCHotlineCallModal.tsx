@@ -392,13 +392,6 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                   </button>
                 </div>
 
-                <div className="text-[11px] text-slate-300 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 leading-relaxed">
-                  <p className="font-semibold text-emerald-300 mb-1">
-                    Officer's Directives:
-                  </p>
-                  <p>{freezeResult.next_action_advice}</p>
-                </div>
-
                 <button
                   onClick={handleFinishAndCallback}
                   className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-[#25D366] hover:from-emerald-400 hover:to-[#22bf5b] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"

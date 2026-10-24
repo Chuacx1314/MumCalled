@@ -178,22 +178,22 @@ class TrainingToolService:
         }
         organic_results = [
             {
-                "title": "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan",
+                "title": "Official NSRC 997 Portal - National Scam Response Centre",
                 "url": "https://nsrc.gov.my/panduan-mangsa",
                 "display_url": "www.nsrc.gov.my/panduan-mangsa",
-                "snippet": "Pusat Respons Scam Kebangsaan (NSRC 997) di bawah Bank Negara Malaysia dan PDRM. Hubungi 997 dengan segera (dalam 24 jam) untuk membekukan pengaliran keluar dana akaun keldai."
+                "snippet": "National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call 997 immediately (within 24 hours) to freeze outflow of funds from mule accounts."
             },
             {
-                "title": "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan",
+                "title": "Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities",
                 "url": "https://www.bnm.gov.my/scam-alert",
                 "display_url": "www.bnm.gov.my/scam-alert",
-                "snippet": "Ketahui taktik penipuan kewangan terkini, senarai nombor hotline kecemasan 24 jam bank tempatan, dan cara menggunakan Kill Switch akaun perbankan."
+                "snippet": "Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch."
             },
             {
-                "title": "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer",
+                "title": "Semak Mule CCID PDRM - Mule Account & Scammer Phone Database",
                 "url": "https://semakmule.rmp.gov.my",
                 "display_url": "semakmule.rmp.gov.my",
-                "snippet": "Semak akaun bank atau nombor telefon mencurigakan sebelum membuat transaksi. Pangkalan data rasmi Jabatan Siasatan Jenayah Komersil PDRM."
+                "snippet": "Check a suspicious bank account or phone number before making any transaction. Official database of the PDRM Commercial Crime Investigation Department."
             }
         ]
         return {
