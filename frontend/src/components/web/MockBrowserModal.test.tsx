@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MockBrowserView } from "./MockBrowserModal";
+import { MockBrowserView, MockBrowserModal } from "./MockBrowserModal";
 import { WhatsAppCallModal } from "./WhatsAppCallModal";
 import { lookupTrainingTool } from "../../services/api";
 
@@ -76,23 +76,23 @@ vi.mock("../../services/api", async (importOriginal) => {
 });
 
 describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
-  it("renders the Training copy label and bookmarks in MockBrowserView", () => {
+  it("renders one training ribbon and the tool tabs in MockBrowserView", () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
-    // Training copy label must be present
-    expect(screen.getAllByText(/training copy/i).length).toBeGreaterThan(0);
+    // One ribbon with the exact training label
+    expect(screen.getAllByText("Training copy. Not a real government website.")).toHaveLength(1);
 
-    // Bookmarks must be present
-    expect(screen.getAllByText(/semak mule/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/domain whois/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/file scanner/i).length).toBeGreaterThan(0);
+    // Tabs must be present
+    expect(screen.getByRole("tab", { name: "Semak Mule" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Domain WHOIS" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "File Scanner" })).toBeDefined();
   });
 
-  it("uses training hosts and (training) bookmark names with no VirusTotal or Google text", () => {
+  it("uses training hosts and plain tab names with no VirusTotal or Google text", () => {
     const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
-    expect(screen.getByText("File Scanner (training)")).toBeDefined();
-    expect(screen.getByText("Search (training)")).toBeDefined();
+    expect(screen.getByRole("tab", { name: "File Scanner" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Search" })).toBeDefined();
     expect(container.textContent).not.toMatch(/virustotal/i);
     expect(container.textContent).not.toMatch(/google/i);
     expect(container.textContent).not.toMatch(/\.gov\.my/i);
@@ -605,8 +605,69 @@ describe("Final-review fixes: no hint leaks, facts-only training tools (R1)", ()
   it("tool tabs and bookmarks carry no CCID branding", () => {
     const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
-    expect(screen.getAllByText("Semak Mule (training copy)").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: "Semak Mule" })).toBeDefined();
     expect(container.textContent).not.toMatch(/CCID/);
+  });
+});
+
+describe("Training browser restyle, part 1: chrome and page world (y01a)", () => {
+  it("has no bookmarks bar and no Training pill on the tabs", () => {
+    const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    expect(container.textContent).not.toMatch(/bookmarks/i);
+    expect(screen.queryByText("Training")).toBeNull();
+  });
+
+  it("shows exactly one training ribbon on every tool", () => {
+    const { rerender } = render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="semak_mule" />);
+    const ribbonText = "Training copy. Not a real government website.";
+    const tools = ["semak_mule", "domain_lookup", "file_scan", "search"] as const;
+
+    for (const tool of tools) {
+      rerender(<MockBrowserView scenarioId="pos_laju_fpx" initialTool={tool} />);
+      expect(screen.getAllByText(ribbonText)).toHaveLength(1);
+    }
+  });
+
+  it("marks the active tab with aria-selected and moves it on click", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="semak_mule" />);
+
+    expect(screen.getByRole("tab", { name: "Semak Mule" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Domain WHOIS" }).getAttribute("aria-selected")).toBe("false");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Domain WHOIS" }));
+    expect(screen.getByRole("tab", { name: "Domain WHOIS" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Semak Mule" }).getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("has a tablist and labelled icon-only buttons", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" onClose={vi.fn()} />);
+
+    expect(screen.getByRole("tablist")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Close browser" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Refresh code" })).toBeDefined();
+    // Back only shows where it works (viewing the recovery page)
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+  it("drops the decorative status pills", () => {
+    const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    expect(container.textContent).not.toMatch(/Database Active/);
+    expect(container.textContent).not.toMatch(/Online •/);
+  });
+
+  it("Escape closes the modal, and other keys do not", () => {
+    const onClose = vi.fn();
+    render(<MockBrowserModal isOpen onClose={onClose} />);
+
+    expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "a" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
