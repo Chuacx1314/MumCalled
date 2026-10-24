@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { audioManager } from "../../utils/audioEffects";
 import { sendHotlineTurn, type NSRCTurnResponse, type HotlineTurnResponse, type ChatMessageItem } from "../../services/api";
+import { globalEventLogger } from "../../services/eventLogger";
 
 interface NSRCHotlineCallModalProps {
   isOpen: boolean;
@@ -71,6 +72,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
         const openingText =
           "National Scam Response Centre 997, Insp. Rozlan speaking. What is your emergency?";
 
+        globalEventLogger.recordHotlineMessage("nsrc", openingText, "nsrc");
         setMessages([{ role: "officer", content: openingText, timestamp: "Just now" }]);
 
         speakTimeoutRef.current = setTimeout(() => {
@@ -136,6 +138,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
 
     audioManager.stopSpeaking();
     setInputText("");
+    globalEventLogger.recordHotlineMessage("helper", msg, "nsrc");
     const newHistory = [...messages, { role: "user" as const, content: msg, timestamp: "Just now" }];
     setMessages(newHistory);
     setIsLoading(true);
@@ -157,6 +160,8 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
         conversation_history: apiHistory,
         language: "english",
       });
+
+      globalEventLogger.recordHotlineMessage("nsrc", res.reply, "nsrc", Boolean(res.freeze_confirmed));
 
       setMessages((prev) => [
         ...prev,

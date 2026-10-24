@@ -20,6 +20,7 @@ import {
   type GradeResponse,
   type ChatMessageItem,
 } from "../../services/api";
+import type { CallEventRecord } from "../../services/eventReplay";
 
 interface DebriefModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ interface DebriefModalProps {
   scenarioId: string;
   conversationHistory: ChatMessageItem[];
   language?: string;
+  eventLog?: CallEventRecord[];
 }
 
 export const DebriefModal: React.FC<DebriefModalProps> = ({
@@ -39,6 +41,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   scenarioId,
   conversationHistory,
   language: _language = "english",
+  eventLog: _eventLog,
 }) => {
   const isZh = false;
   const [data, setData] = React.useState<GradeResponse | null>(null);

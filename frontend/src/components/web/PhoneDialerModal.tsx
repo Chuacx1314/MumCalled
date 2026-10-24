@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Phone, Delete, X, PhoneCall } from "lucide-react";
 import { audioManager } from "../../utils/audioEffects";
+import { globalEventLogger } from "../../services/eventLogger";
 
 interface PhoneDialerModalProps {
   isOpen: boolean;
@@ -78,6 +79,7 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
     // 1. 997 connects to the officer (NSRC)
     if (cleanNumber === "997") {
       setErrorMessage("");
+      globalEventLogger.recordDial("997", "nsrc");
       onCallNSRC();
       return;
     }
@@ -89,6 +91,7 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
 
     if (isBank) {
       setErrorMessage("");
+      globalEventLogger.recordDial(cleanNumber, "bank");
       if (onCallBank) {
         onCallBank(cleanNumber);
       } else {
@@ -98,6 +101,7 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
     }
 
     // 3. Other numbers give a not-in-service message
+    globalEventLogger.recordDial(cleanNumber, "other");
     audioManager.playDisconnectTone();
     setErrorMessage("The number you have dialed is not in service.");
   };

@@ -24,6 +24,7 @@ class CallEvent(BaseModel):
     type: str  # e.g. "fact_revealed", "evidence_sent", "call_ended", "action_taken", "tool_rejected"
     payload: Dict[str, Any] = Field(default_factory=dict)
     t_ms: Optional[int] = None
+    actor: Optional[str] = "mum"
 
 class CallTurnRequest(BaseModel):
     message: Optional[str] = None
