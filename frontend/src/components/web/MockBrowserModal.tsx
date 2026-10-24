@@ -577,8 +577,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       onChange={(e) => setQueryValue(e.target.value)}
                       placeholder={
                         category === "bank_account"
-                          ? "Example: 7012984123"
-                          : "Example: 01128941029"
+                          ? "Enter account number"
+                          : "Enter phone number"
                       }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
                     />
@@ -1358,7 +1358,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule CCID PDRM - Mule Account & Scammer Phone Database")}
+                    onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule (training copy)")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
@@ -1366,7 +1366,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     </h3>
                   </button>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Check a suspicious bank account or phone number before making any transaction. Official database of the PDRM Commercial Crime Investigation Department for checking police reports on mule accounts.
+                    Account and phone lookup (training copy)
                   </p>
                 </div>
               </div>
