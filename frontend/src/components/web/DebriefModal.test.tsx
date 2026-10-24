@@ -207,7 +207,9 @@ describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
 
     expect(screen.getByText(/Delayed calling NSRC 997/i)).toBeDefined();
     expect(screen.getByText(/Call 997 immediately within 24 hours/i)).toBeDefined();
-    expect(screen.getByText(/Semak Mule would have shown: 14 reports/i)).toBeDefined();
+    // The box label already says "Skipped check would have shown:", so the tool prefix appears once.
+    expect(screen.getByText("14 reports")).toBeDefined();
+    expect(document.body.textContent ?? "").not.toMatch(/Semak Mule would have shown/);
     expect(screen.getByText(/Advised paying unverified recovery fee/i)).toBeDefined();
   });
 
@@ -249,9 +251,11 @@ describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Do not open or extract suspicious files/i)).toBeDefined();
-      expect(screen.getByText(/Mistakes Repeated from Previous Calls/i)).toBeDefined();
-      expect(screen.getByText(/Repeated mistake: Did not call NSRC 997/i)).toBeDefined();
+      expect(screen.getByText(/Repeated from earlier calls/i)).toBeDefined();
     });
+    // Backend prefix and "repeated from earlier call" suffix are stripped for display.
+    expect(screen.getByText(/Did not call NSRC 997/i).textContent).toBe("Did not call NSRC 997");
+    expect(document.body.textContent ?? "").not.toMatch(/Repeated mistake:/);
   });
 
   it("renders debrief question box and displays answer from Debrief agent referring to this call", async () => {
@@ -549,7 +553,7 @@ describe("Hero tier, duration and phase badge (F08-P2)", () => {
     expect(screen.queryByText(/Rubric/i)).toBeNull();
   });
 
-  it("badge follows the scenario phase, not missing debrief data", async () => {
+  it("shows the pre-incident badge only for pre-incident phase, and never an NSRC standard badge", async () => {
     const { unmount } = renderWith(makeDebrief([R, R, R, R, R]), "pre_incident");
     await waitFor(() => {
       expect(screen.getByText("Pre-Incident Defense")).toBeDefined();
@@ -558,8 +562,80 @@ describe("Hero tier, duration and phase badge (F08-P2)", () => {
 
     renderWith(makeDebrief([R, R, R, R, R]), "post_incident");
     await waitFor(() => {
-      expect(screen.getByText("NSRC 997 Standard")).toBeDefined();
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
     });
+    expect(screen.queryByText("Pre-Incident Defense")).toBeNull();
+    expect(screen.queryByText(/NSRC 997 Standard/)).toBeNull();
+  });
+
+  it("shows one outcome line in the hero and no duplicate tier headings", async () => {
+    renderWith(makeDebrief([R, M, M, M, M]));
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-outcome").textContent).toBe("Containment Not Achieved");
+    });
+    expect(screen.queryByText(/Tactical Response Tier/)).toBeNull();
+    expect(screen.queryByText(/Incident Response Tier/)).toBeNull();
+  });
+
+  it("hides the Duration row when the duration is 00:00 or empty", async () => {
+    const { unmount } = render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="00:00"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={makeDebrief([R, M, M, M, M])}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(screen.queryByTestId("hero-duration")).toBeNull();
+    expect(screen.queryByText(/Duration:/)).toBeNull();
+    unmount();
+
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration=""
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={makeDebrief([R, M, M, M, M])}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(screen.queryByTestId("hero-duration")).toBeNull();
+  });
+
+  it("contains no official-standard wording, while loading and after the debrief", async () => {
+    // Not preloaded, so the fetch path shows the loading line first.
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[{ role: "user", content: "test" }]}
+        eventLog={[{ t_ms: 0, actor: "system", type: "call_started", payload: {} }]}
+        phase="post_incident"
+      />
+    );
+    expect(document.body.textContent ?? "").toContain("Reviewing your call...");
+    const banned = /NSRC 997 Standard|National Cyber Defense|Official Source|Malaysian Incident Response|Malaysian National|Malaysian Anti-Scam/i;
+    expect(document.body.textContent ?? "").not.toMatch(banned);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(document.body.textContent ?? "").not.toMatch(banned);
+    expect(document.body.textContent ?? "").toContain("Call review (training)");
   });
 
   it("hero duration uses the hang-up time from the timeline", async () => {
@@ -667,7 +743,7 @@ describe("Repeated mistakes only reflect earlier calls (F08-P4)", () => {
     await waitFor(() => {
       expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
     });
-    expect(screen.queryByText(/Mistakes Repeated from Previous Calls/i)).toBeNull();
+    expect(screen.queryByText(/Repeated from earlier calls/i)).toBeNull();
     expect(pastIdsSentOn(0)).toEqual([]);
 
     // A re-run (new call duration) happens after call-A was saved. call-A must not count as past.
@@ -682,7 +758,7 @@ describe("Repeated mistakes only reflect earlier calls (F08-P4)", () => {
       expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
     });
     expect(pastIdsSentOn(1)).toEqual([]);
-    expect(screen.queryByText(/Mistakes Repeated from Previous Calls/i)).toBeNull();
+    expect(screen.queryByText(/Repeated from earlier calls/i)).toBeNull();
   });
 
   it("with one earlier call sends only that call and shows repeated mistakes the model reports", async () => {
@@ -692,11 +768,92 @@ describe("Repeated mistakes only reflect earlier calls (F08-P4)", () => {
     );
     render(renderDebrief("call-A"));
     await waitFor(() => {
-      expect(screen.getByText(/Mistakes Repeated from Previous Calls/i)).toBeDefined();
+      expect(screen.getByText(/Repeated from earlier calls/i)).toBeDefined();
     });
+    expect(screen.getByText("Did not call NSRC 997 within the critical window")).toBeDefined();
     expect(pastIdsSentOn(0)).toEqual(["call-0"]);
     expect(vi.mocked(fetchDebriefEvaluation).mock.calls[0][3]).toEqual([
       expect.objectContaining({ call_id: "call-0", missed_milestones: ["call_nsrc_997"] }),
     ]);
+  });
+});
+
+describe("Footer actions follow the containment outcome (y02)", () => {
+  const R = "reached" as const;
+  const M = "missed" as const;
+  const makeDebrief = (statuses: Array<DebriefMilestoneResult["status"]>): DebriefEvaluationResponse => ({
+    scenario_id: "pos_laju_fpx",
+    milestones: statuses.map((status, i) => ({
+      id: `milestone_${i}`,
+      goal: `Goal number ${i}`,
+      status,
+      t_ms: status === "missed" ? null : 1000 * (i + 1),
+      time_formatted: status === "missed" ? null : `00:0${i + 1}`,
+      deadline_seconds: null,
+      source: "Test source",
+      details: null,
+    })),
+    timeline: [],
+    critique: [],
+    harmful_advice: [],
+    total_milestones: statuses.length,
+    reached_count: statuses.filter((s) => s === "reached").length,
+    late_count: statuses.filter((s) => s === "late").length,
+    missed_count: statuses.filter((s) => s === "missed").length,
+  });
+
+  it("failed call: Try this call again is the green primary and calls onRetry, not onRestart", async () => {
+    const onRetry = vi.fn();
+    const onRestart = vi.fn();
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={onRestart}
+        onRetry={onRetry}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={makeDebrief([R, M, M, M, M])}
+      />
+    );
+
+    const retry = await screen.findByRole("button", { name: "Try this call again" });
+    expect(retry.className).toContain("bg-[#25D366]");
+    const choose = screen.getByRole("button", { name: "Choose another scenario" });
+    expect(choose.className).not.toContain("bg-[#25D366]");
+    expect(screen.getByRole("button", { name: "Back to Transcript" })).toBeDefined();
+
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onRestart).not.toHaveBeenCalled();
+
+    fireEvent.click(choose);
+    expect(onRestart).toHaveBeenCalledTimes(1);
+  });
+
+  it("achieved call: Choose another scenario is the primary, Back to Transcript is outline, no retry", async () => {
+    const onClose = vi.fn();
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={onClose}
+        onRestart={vi.fn()}
+        onRetry={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={makeDebrief([R, R, R, R, R])}
+      />
+    );
+
+    const next = await screen.findByRole("button", { name: "Choose another scenario" });
+    expect(next.className).toContain("bg-[#25D366]");
+    const back = screen.getByRole("button", { name: "Back to Transcript" });
+    expect(back.className).toContain("border-white/20");
+    expect(screen.queryByRole("button", { name: "Try this call again" })).toBeNull();
+
+    fireEvent.click(back);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
