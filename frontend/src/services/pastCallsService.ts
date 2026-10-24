@@ -1,4 +1,4 @@
-import type { DebriefEvaluationResponse, DebriefMilestoneResult } from "./api";
+import type { DebriefEvaluationResponse } from "./api";
 
 export interface PastCallRecord {
   call_id: string;

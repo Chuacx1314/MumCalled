@@ -7,7 +7,6 @@ import {
   Minus,
   CheckCircle2,
   Clock,
-  ShieldCheck,
   AlertTriangle,
   FileText,
   ChevronRight,
