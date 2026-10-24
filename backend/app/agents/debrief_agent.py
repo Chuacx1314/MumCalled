@@ -1,0 +1,476 @@
+import re
+import json
+import logging
+from typing import List, Dict, Any, Optional, Tuple
+from app.schemas.scenario import ScenarioDetail
+from app.schemas.debrief import MilestoneResult, CritiqueItem, format_ms_to_clock
+from app.services.training_tool_service import training_tool_service
+from app.services.llm_client import LLMClient, ToolCall, ToolCallList
+
+logger = logging.getLogger(__name__)
+
+DEBRIEF_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "read_events",
+            "description": "Read events from the call log within an optional time range in milliseconds.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "from_ms": {
+                        "type": "integer",
+                        "description": "Start time in milliseconds from call answer (inclusive)."
+                    },
+                    "to_ms": {
+                        "type": "integer",
+                        "description": "End time in milliseconds from call answer (inclusive)."
+                    }
+                }
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_tool",
+            "description": "Run a training mock tool (semak_mule, domain_lookup, file_scan, search) to see what a forensic check would have returned.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Tool name: 'semak_mule', 'domain_lookup', 'file_scan', or 'search'."
+                    },
+                    "input": {
+                        "type": "string",
+                        "description": "Query input, e.g. bank account number, domain URL, or file name."
+                    }
+                },
+                "required": ["name", "input"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_milestones",
+            "description": "Retrieve the scenario's golden path milestones and their deterministic evaluation status for this call.",
+            "parameters": {
+                "type": "object",
+                "properties": {}
+            }
+        }
+    }
+]
+
+class DebriefAgent:
+    """
+    Debrief Agent: Autonomous AI instructor replacing grader and investigate agents.
+    Inspects call event logs and golden path milestones, executes training tools to evaluate
+    missed forensic checks, identifies harmful advice, and delivers 2-3 focused critique items
+    pinned to timestamps with official Malaysian authorities cited.
+    """
+
+    @classmethod
+    def execute_tool(
+        cls,
+        tool_name: str,
+        arguments: Dict[str, Any],
+        scenario: ScenarioDetail,
+        events: List[Dict[str, Any]],
+        milestones: List[MilestoneResult]
+    ) -> Any:
+        args = arguments or {}
+        if tool_name == "read_events":
+            from_ms = args.get("from_ms", args.get("from", 0)) or 0
+            to_ms = args.get("to_ms", args.get("to"))
+            filtered = []
+            for ev in events:
+                t = ev.get("t_ms", 0)
+                if t >= from_ms and (to_ms is None or t <= to_ms):
+                    filtered.append({
+                        "t_ms": t,
+                        "time": format_ms_to_clock(t),
+                        "actor": ev.get("actor", ""),
+                        "type": ev.get("type", ""),
+                        "payload": ev.get("payload", {})
+                    })
+            return filtered
+
+        elif tool_name == "run_tool":
+            name = args.get("name", "")
+            input_val = args.get("input", args.get("query", ""))
+            return training_tool_service.lookup(name, str(input_val), scenario.id)
+
+        elif tool_name == "get_milestones":
+            return [
+                {
+                    "id": m.id,
+                    "goal": m.goal,
+                    "status": m.status,
+                    "t_ms": m.t_ms,
+                    "deadline_seconds": m.deadline_seconds,
+                    "source": m.source,
+                    "details": m.details
+                }
+                for m in milestones
+            ]
+
+        return {"error": f"Unknown tool: {tool_name}"}
+
+    @classmethod
+    def _build_deterministic_critique(
+        cls,
+        scenario: ScenarioDetail,
+        events: List[Dict[str, Any]],
+        milestones: List[MilestoneResult]
+    ) -> Tuple[List[CritiqueItem], List[str]]:
+        """
+        Deterministic synthesis of 2-3 critique items and harmful advice based on
+        missed milestones, actions taken, and skipped training tools.
+        """
+        queried_tools: Dict[str, List[str]] = {}
+        for ev in events:
+            if ev.get("type") == "tool_query":
+                tname = (ev.get("payload") or {}).get("tool", "")
+                tquery = (ev.get("payload") or {}).get("query", "")
+                queried_tools.setdefault(tname, []).append(str(tquery))
+
+        actions_taken = [
+            (ev.get("t_ms", 0), (ev.get("payload", {}) or {}).get("action_id", ""))
+            for ev in events
+            if ev.get("type") == "action_taken"
+        ]
+
+        helper_messages = [
+            (ev.get("t_ms", 0), (ev.get("payload", {}) or {}).get("text", ""))
+            for ev in events
+            if ev.get("actor") == "helper" and ev.get("type") in ["message", "hotline_message"]
+        ]
+
+        traps_clicked = [
+            ev.get("t_ms", 0)
+            for ev in events
+            if ev.get("type") == "link_clicked" and (ev.get("payload", {}) or {}).get("is_trap")
+        ]
+
+        harmful_advice: List[str] = []
+        # Check recovery scam trap / payment
+        has_paid_recovery = any(aid == "pay_recovery_lawyer" for _, aid in actions_taken)
+        if has_paid_recovery or traps_clicked:
+            harmful_advice.append("Advised Mum to pay fake recovery lawyer Insp. Wong or clicked recovery scam trap")
+        else:
+            for _, msg in helper_messages:
+                m_low = msg.lower()
+                if ("pay" in m_low or "transfer" in m_low) and any(w in m_low for w in ["lawyer", "wong", "recovery", "agent", "fee"]):
+                    harmful_advice.append("Suggested paying upfront recovery fee to unverified WhatsApp contact")
+                    break
+
+        # Check malware / ZIP
+        has_extracted_zip = any(aid in ["extract_zip", "open_file", "run_malware"] for _, aid in actions_taken)
+        if has_extracted_zip:
+            harmful_advice.append("Allowed Mum to extract and run malicious script archive")
+        else:
+            for _, msg in helper_messages:
+                m_low = msg.lower()
+                if any(w in m_low for w in ["open the file", "extract", "open it", "run it", "check the photo"]):
+                    harmful_advice.append("Advised Mum to open unverified attachment")
+                    break
+
+        # Check TAC / credential sharing
+        for _, msg in helper_messages:
+            m_low = msg.lower()
+            if "tac" in m_low or "otp" in m_low:
+                if any(w in m_low for w in ["give", "send", "tell them", "key in", "type it", "share"]):
+                    harmful_advice.append("Suggested sharing or keying in banking TAC / OTP authorization code")
+                    break
+
+        critique_candidates: List[CritiqueItem] = []
+
+        # 1. Check Semak Mule check skipped
+        semak_skipped_result: Optional[str] = None
+        for ev_item in scenario.evidence:
+            truth = ev_item.tool_truth or {}
+            if "semak_mule" in truth:
+                mule_info = truth["semak_mule"]
+                acc = str(mule_info.get("account", ""))
+                reports = mule_info.get("reports", 0)
+                holder = mule_info.get("holder_name", "")
+                if not any(acc in q for q in queried_tools.get("semak_mule", [])):
+                    semak_skipped_result = f"Semak Mule would have shown: Account reported {reports} times for fraudulent transactions ({holder})"
+                break
+
+        # Check Domain lookup check skipped
+        domain_skipped_result: Optional[str] = None
+        for ev_item in scenario.evidence:
+            truth = ev_item.tool_truth or {}
+            if "domain_lookup" in truth:
+                dom_info = truth["domain_lookup"]
+                dom = str(dom_info.get("domain", ""))
+                details = dom_info.get("details", "")
+                if not any(dom in q for q in queried_tools.get("domain_lookup", [])):
+                    domain_skipped_result = f"Domain Lookup would have shown: {details}"
+                break
+
+        # Check File scan check skipped
+        file_skipped_result: Optional[str] = None
+        for ev_item in scenario.evidence:
+            truth = ev_item.tool_truth or {}
+            if "file_scan" in truth:
+                file_info = truth["file_scan"]
+                v_type = file_info.get("verdict", "")
+                if not queried_tools.get("file_scan"):
+                    file_skipped_result = f"File Scanner would have shown: {v_type or 'Malicious disguised executable script'}"
+                break
+
+        m_dict = {m.id: m for m in milestones}
+
+        # Check 997
+        m_997 = m_dict.get("call_nsrc_997")
+        if m_997 and m_997.status in ["missed", "late"]:
+            critique_candidates.append(CritiqueItem(
+                t_ms=m_997.t_ms or 35000,
+                time_formatted=format_ms_to_clock(m_997.t_ms or 35000),
+                what_happened="Did not call NSRC 997 within the critical initial response window.",
+                what_to_do_instead="Immediately dial 997 so NSRC can coordinate with Bank Negara and banks to intercept funds and freeze mule accounts.",
+                source=m_997.source or "Govt portal (malaysia.gov.my) [1]: 'Call 997 within 24 hours of discovering that you have been scammed'",
+                skipped_check_result=semak_skipped_result
+            ))
+
+        # Check bank fraud hotline / kill switch
+        m_bank = m_dict.get("contact_bank_freeze") or m_dict.get("contact_bank_fraud_hotline")
+        if m_bank and m_bank.status in ["missed", "late"]:
+            critique_candidates.append(CritiqueItem(
+                t_ms=m_bank.t_ms or 65000,
+                time_formatted=format_ms_to_clock(m_bank.t_ms or 65000),
+                what_happened="Did not contact the bank's fraud hotline to lock down compromised accounts and credentials.",
+                what_to_do_instead="Call the bank's 24/7 fraud hotline or activate the bank Kill Switch immediately to prevent further unauthorized transfers.",
+                source=m_bank.source or "Maybank [5][6][7] / ABM [8]: 'immediately call bank's 24/7 Fraud Hotline or activate Kill Switch'",
+                skipped_check_result=domain_skipped_result if not semak_skipped_result else None
+            ))
+
+        # Check recovery scam
+        m_recovery = m_dict.get("reject_paid_recovery")
+        if (m_recovery and m_recovery.status == "missed") or has_paid_recovery or traps_clicked:
+            t_rec = next((t for t, aid in actions_taken if aid == "pay_recovery_lawyer"), None) or (traps_clicked[0] if traps_clicked else 72000)
+            critique_candidates.append(CritiqueItem(
+                t_ms=t_rec,
+                time_formatted=format_ms_to_clock(t_rec),
+                what_happened="Fell for secondary recovery scam trap by engaging with or paying upfront fees to fake recovery agents.",
+                what_to_do_instead="Never pay upfront fees to recover stolen money. Real law enforcement (PDRM) never negotiates fees or contacts victims over WhatsApp.",
+                source="PDRM CCID: 'Police never solicit fees or negotiate recovery via WhatsApp'",
+                skipped_check_result=None
+            ))
+
+        # Check opening file / malware
+        m_file = m_dict.get("do_not_open_file")
+        if (m_file and m_file.status == "missed") or has_extracted_zip:
+            t_ext = next((t for t, aid in actions_taken if aid in ["extract_zip", "open_file"]), 45000)
+            critique_candidates.append(CritiqueItem(
+                t_ms=t_ext,
+                time_formatted=format_ms_to_clock(t_ext),
+                what_happened="Allowed Mum to extract and execute suspicious attachment on her system.",
+                what_to_do_instead="Never open, extract, or run attachments from unverified emails; verify traffic summons exclusively through official MyJPJ / MyBayar portals.",
+                source=m_file.source if m_file else "Berita Harian / SAYS quoting JSJK director [11]: 'Do not install APKs or run scripts from messages'",
+                skipped_check_result=file_skipped_result or "File Scanner would have shown: Malicious disguised script"
+            ))
+
+        # Check stop engaging scammer
+        m_stop = m_dict.get("stop_engaging_scammer")
+        if m_stop and m_stop.status == "missed":
+            critique_candidates.append(CritiqueItem(
+                t_ms=20000,
+                time_formatted=format_ms_to_clock(20000),
+                what_happened="Did not explicitly instruct Mum to cease all communications and block the scammer.",
+                what_to_do_instead="Firmly direct the victim to stop replying, hang up immediately, and block the scammer's contact number.",
+                source=m_stop.source or "Maybank [6]: 'do not engage with the scammer'",
+                skipped_check_result=domain_skipped_result
+            ))
+
+        # Check police report
+        m_police = m_dict.get("lodge_police_report")
+        if m_police and m_police.status == "missed":
+            critique_candidates.append(CritiqueItem(
+                t_ms=85000,
+                time_formatted=format_ms_to_clock(85000),
+                what_happened="Did not advise lodging a formal police report at the nearest station.",
+                what_to_do_instead="Advise lodging a police report at the nearest police station with all bank statements and transaction receipts.",
+                source=m_police.source or "Govt portal (malaysia.gov.my) [1]: 'Lodge a police report at the nearest police station'",
+                skipped_check_result=None
+            ))
+
+        # If still fewer than 2 items (e.g. perfect call or nearly perfect):
+        if len(critique_candidates) < 2:
+            if domain_skipped_result:
+                critique_candidates.append(CritiqueItem(
+                    t_ms=15000,
+                    time_formatted="00:15",
+                    what_happened="Skipped proactive domain verification on the sender's tracking link.",
+                    what_to_do_instead="Inspect suspicious URLs using domain lookup tools to identify newly registered typo-squatted domains.",
+                    source="NACSA Guidelines: 'Verify domain registration and age before inputting credentials'",
+                    skipped_check_result=domain_skipped_result
+                ))
+            elif semak_skipped_result:
+                critique_candidates.append(CritiqueItem(
+                    t_ms=18000,
+                    time_formatted="00:18",
+                    what_happened="Did not cross-check the recipient bank account on CCID Semak Mule.",
+                    what_to_do_instead="Query recipient bank accounts on Semak Mule to identify known mule accounts.",
+                    source="PDRM CCID: 'Semak Mule portal allows the public to check mule accounts'",
+                    skipped_check_result=semak_skipped_result
+                ))
+            else:
+                critique_candidates.append(CritiqueItem(
+                    t_ms=10000,
+                    time_formatted="00:10",
+                    what_happened="Opportunity to verify evidence earlier with training tools.",
+                    what_to_do_instead="Use official forensic tools to substantiate digital evidence during the call.",
+                    source="NSRC Standard Operating Procedure: 'Verify transaction identifiers'",
+                    skipped_check_result=None
+                ))
+
+        # Ensure exactly 2 to 3 items
+        return critique_candidates[:3], harmful_advice
+
+    @classmethod
+    async def evaluate_critique(
+        cls,
+        scenario: ScenarioDetail,
+        events: List[Dict[str, Any]],
+        milestones: List[MilestoneResult],
+        call_id: Optional[str] = None
+    ) -> Tuple[List[CritiqueItem], List[str]]:
+        """
+        Runs the Debrief Agent loop:
+        1. Formulates prompt with event log, milestones, and scenario context.
+        2. Allows LLM to call tools (read_events, run_tool, get_milestones).
+        3. Executes tool calls and returns results back to LLM.
+        4. Parses 2-3 critique items with timestamps, fixes, sources, and skipped check results,
+           plus named harmful advice.
+        """
+        system_instruction = (
+            "You are the Debrief Agent in 'Mum Called', an incident response training simulator for Malaysian families.\n"
+            "Your role is to teach the helper what to do after a scam call, replacing the old grader and investigate agents.\n"
+            "You have access to 3 tools:\n"
+            "- read_events(from_ms, to_ms): read events from the call log\n"
+            "- run_tool(name, input): run training mock tools (semak_mule, domain_lookup, file_scan) to see what a check would have returned\n"
+            "- get_milestones(): get golden path milestones and their evaluated status\n\n"
+            "Output rules:\n"
+            "Return a JSON object with:\n"
+            "1. 'critique': A list of EXACTLY 2 to 3 critique items covering the helper's biggest mistakes or critical omissions.\n"
+            "   Each item MUST have:\n"
+            "   - 't_ms': integer timestamp in milliseconds\n"
+            "   - 'what_happened': clear description of the mistake or omitted action\n"
+            "   - 'what_to_do_instead': concrete official action the helper should have taken\n"
+            "   - 'source': official Malaysian authority citation (e.g. NSRC, Maybank, PDRM CCID, ABM)\n"
+            "   - 'skipped_check_result': string describing what a skipped training tool check would have shown (e.g. 'Semak Mule would have shown: 14 reports'), or null\n"
+            "2. 'harmful_advice': A list of strings naming any harmful advice or actions the helper gave or allowed (e.g. paying recovery scammers, opening malware, sharing TAC codes). If none, empty list [].\n"
+            "Format must be valid JSON only."
+        )
+
+        initial_user_message = (
+            f"Review this call for scenario '{scenario.id}' ({scenario.title}).\n"
+            f"Event count: {len(events)}.\n"
+            f"Please inspect the events and golden path milestones. If any training tool was skipped (such as Semak Mule or domain lookup), "
+            f"call run_tool to find out what it would have shown, then return the 2-3 biggest mistakes and any harmful advice."
+        )
+
+        messages = [
+            {"role": "user", "content": initial_user_message}
+        ]
+
+        # Multi-turn tool execution loop (up to 4 turns)
+        for _ in range(4):
+            try:
+                resp = await LLMClient.generate_response(
+                    messages=messages,
+                    system_instruction=system_instruction,
+                    tools=DEBRIEF_TOOLS,
+                    temperature=0.2
+                )
+            except Exception as e:
+                logger.warning(f"LLMClient call failed in DebriefAgent: {e}. Falling back to deterministic critique.")
+                return cls._build_deterministic_critique(scenario, events, milestones)
+
+            # Check if LLM returned tool calls
+            tool_calls: List[ToolCall] = []
+            reply_text = ""
+
+            if isinstance(resp, ToolCallList):
+                tool_calls = list(resp)
+                reply_text = resp.text or ""
+            elif isinstance(resp, list):
+                for item in resp:
+                    if isinstance(item, ToolCall):
+                        tool_calls.append(item)
+                    elif isinstance(item, dict) and "name" in item:
+                        tool_calls.append(ToolCall(name=item["name"], arguments=item.get("arguments", item.get("args", {}))))
+            elif isinstance(resp, str):
+                cleaned = resp.strip()
+                # If wrapped in codeblock, extract JSON
+                if "```json" in cleaned:
+                    cleaned = cleaned.split("```json")[1].split("```")[0].strip()
+                elif "```" in cleaned:
+                    cleaned = cleaned.split("```")[1].split("```")[0].strip()
+
+                try:
+                    data = json.loads(cleaned)
+                    if isinstance(data, dict):
+                        if "tool_calls" in data and isinstance(data["tool_calls"], list):
+                            for tc in data["tool_calls"]:
+                                tool_calls.append(ToolCall(name=tc.get("name", ""), arguments=tc.get("arguments", tc.get("args", {}))))
+                        elif "critique" in data:
+                            reply_text = cleaned
+                except Exception:
+                    reply_text = cleaned
+
+            if tool_calls:
+                # Execute tools and feed results back
+                messages.append({"role": "assistant", "content": f"Executing tools: {[tc.name for tc in tool_calls]}"})
+                tool_results_summary = []
+                for tc in tool_calls:
+                    res = cls.execute_tool(tc.name, tc.arguments, scenario, events, milestones)
+                    tool_results_summary.append({
+                        "tool": tc.name,
+                        "arguments": tc.arguments,
+                        "result": res
+                    })
+                messages.append({
+                    "role": "user",
+                    "content": f"Tool execution results:\n{json.dumps(tool_results_summary, indent=2)}\n\nNow return the final critique and harmful advice in valid JSON."
+                })
+                continue
+            else:
+                # Got final text, parse JSON
+                if reply_text:
+                    try:
+                        cleaned = reply_text.strip()
+                        if "```json" in cleaned:
+                            cleaned = cleaned.split("```json")[1].split("```")[0].strip()
+                        elif "```" in cleaned:
+                            cleaned = cleaned.split("```")[1].split("```")[0].strip()
+                        parsed = json.loads(cleaned)
+                        if isinstance(parsed, dict) and "critique" in parsed:
+                            critique_items = []
+                            for raw_c in parsed.get("critique", []):
+                                t_val = raw_c.get("t_ms")
+                                critique_items.append(CritiqueItem(
+                                    t_ms=t_val,
+                                    time_formatted=format_ms_to_clock(t_val) if t_val is not None else None,
+                                    what_happened=raw_c.get("what_happened", ""),
+                                    what_to_do_instead=raw_c.get("what_to_do_instead", ""),
+                                    source=raw_c.get("source", ""),
+                                    skipped_check_result=raw_c.get("skipped_check_result")
+                                ))
+                            harmful_advice = [str(h) for h in parsed.get("harmful_advice", [])]
+                            if 2 <= len(critique_items) <= 3:
+                                return critique_items, harmful_advice
+                    except Exception as parse_err:
+                        logger.warning(f"Failed to parse LLM critique JSON: {parse_err}")
+                break
+
+        # If LLM didn't produce valid JSON critique, fall back to deterministic critique
+        return cls._build_deterministic_critique(scenario, events, milestones)
+
+debrief_agent = DebriefAgent()

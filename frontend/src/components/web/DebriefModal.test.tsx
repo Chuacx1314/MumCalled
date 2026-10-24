@@ -90,6 +90,19 @@ vi.mock("../../services/api", async (importOriginal) => {
         reached_count: 2,
         late_count: 1,
         missed_count: 1,
+        critique: [
+          {
+            t_ms: 35000,
+            time_formatted: "00:35",
+            what_happened: "Delayed calling NSRC 997",
+            what_to_do_instead: "Call 997 immediately within 24 hours",
+            source: "malaysia.gov.my [1]",
+            skipped_check_result: "Semak Mule would have shown: 14 reports",
+          },
+        ],
+        harmful_advice: [
+          "Advised paying unverified recovery fee",
+        ],
       };
     }),
     fetchDebriefGrade: vi.fn(async () => null),
@@ -159,5 +172,29 @@ describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
 
     // Official source citation visible
     expect(screen.getByText(/Maybank \[6\]/i)).toBeDefined();
+  });
+
+  it("renders debrief critique items and harmful advice alert", async () => {
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[{ role: "user", content: "test" }]}
+        eventLog={sampleEvents}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Debrief Critique/i)).toBeDefined();
+      expect(screen.getByText(/Harmful Advice Identified/i)).toBeDefined();
+    });
+
+    expect(screen.getByText(/Delayed calling NSRC 997/i)).toBeDefined();
+    expect(screen.getByText(/Call 997 immediately within 24 hours/i)).toBeDefined();
+    expect(screen.getByText(/Semak Mule would have shown: 14 reports/i)).toBeDefined();
+    expect(screen.getByText(/Advised paying unverified recovery fee/i)).toBeDefined();
   });
 });

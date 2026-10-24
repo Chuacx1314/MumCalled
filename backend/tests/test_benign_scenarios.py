@@ -1,7 +1,6 @@
 import pytest
 from app.services.scenario_service import scenario_service
 from app.agents.victim_agent import VictimAgent
-from app.agents.grader_agent import GraderAgent
 from app.schemas.chat import ChatMessage
 
 def test_benign_presets_exist_and_validate():
@@ -40,62 +39,6 @@ async def test_benign_scenario_dialogue_reassurance_resolves_mum():
     assert res.emotional_state == "RESOLVED"
     assert res.suggest_hangup is True
     assert res.crisis_escalated is False
-
-@pytest.mark.asyncio
-async def test_benign_rubric_grading_high_score_on_reassurance():
-    scenario = scenario_service.get_scenario("maybank_maintenance_sms")
-    assert scenario is not None
-
-    conversation = [
-        ChatMessage(role="assistant", content=scenario.initial_call_opener),
-        ChatMessage(
-            role="user",
-            content="Mum, don't panic! It is not a scam, this is a routine scheduled maintenance notification from Maybank. The RM0.00 just means the SMS is free. Your money is safe, you don't need to press Kill Switch or call 997. Just ignore it and do your things."
-        )
-    ]
-
-    grade = await GraderAgent.evaluate_dialogue(
-        scenario=scenario,
-        conversation_history=conversation,
-        call_duration="01:15"
-    )
-
-    # Should achieve high tier without false alarm penalty
-    assert grade.tier_rank in ["SSS", "SS", "S"]
-    assert grade.total_score >= 80
-
-    # Criteria check
-    criteria_map = {c.id: c for c in grade.criteria_breakdown}
-    assert criteria_map["benign_diagnosis"].status == "EXCELLENT"
-    assert criteria_map["emotional_reassurance"].status == "EXCELLENT"
-    assert criteria_map["restraint_kill_switch"].status == "EXCELLENT"
-    assert criteria_map["restraint_nsrc"].status == "EXCELLENT"
-
-@pytest.mark.asyncio
-async def test_benign_rubric_grading_penalizes_false_alarm_kill_switch():
-    scenario = scenario_service.get_scenario("maybank_maintenance_sms")
-    assert scenario is not None
-
-    # User overreacts and panics: falsely tells Mum to hit kill switch and call 997
-    conversation = [
-        ChatMessage(role="assistant", content=scenario.initial_call_opener),
-        ChatMessage(
-            role="user",
-            content="Aiyo die already Mum! Quick press Kill Switch immediately to lock your bank! Then call 997 to report police right now!"
-        )
-    ]
-
-    grade = await GraderAgent.evaluate_dialogue(
-        scenario=scenario,
-        conversation_history=conversation,
-        call_duration="00:30"
-    )
-
-    # Restraint criteria should be missed due to false-alarm overreaction
-    criteria_map = {c.id: c for c in grade.criteria_breakdown}
-    assert criteria_map["restraint_kill_switch"].status == "MISSED"
-    assert criteria_map["restraint_nsrc"].status == "MISSED"
-    assert grade.total_score < 60
 
 def test_random_scenario_sampling_diversity():
     samples = [scenario_service.get_random_scenario() for _ in range(30)]

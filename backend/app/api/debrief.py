@@ -5,9 +5,9 @@ from app.services.debrief_service import debrief_service
 router = APIRouter(prefix="/api/debrief", tags=["Debrief"])
 
 @router.post("", response_model=DebriefResponse)
-def get_debrief(request: DebriefRequest):
+async def get_debrief(request: DebriefRequest):
     try:
-        return debrief_service.debrief(
+        return await debrief_service.debrief(
             scenario_id=request.scenario_id,
             events=request.get_events(),
             call_id=request.call_id
