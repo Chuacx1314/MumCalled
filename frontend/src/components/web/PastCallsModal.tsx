@@ -2,9 +2,6 @@ import React from "react";
 import {
   X,
   History,
-  TrendingUp,
-  TrendingDown,
-  Minus,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -113,8 +110,14 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {trends.map((t) => {
-                const isImproving = t.trend_direction === "improving";
-                const isDeclining = t.trend_direction === "declining";
+                // recent_history is oldest-first, so the last entry is the most recent attempt.
+                const lastAttempt: boolean | undefined =
+                  t.recent_history.length > 0 ? t.recent_history[t.recent_history.length - 1] : undefined;
+                // Always 5 dot slots: missing attempts on the left are grey.
+                const dotSlots: (boolean | undefined)[] = [
+                  ...Array(Math.max(0, 5 - t.recent_history.length)).fill(undefined),
+                  ...t.recent_history.slice(-5),
+                ];
 
                 return (
                   <div
@@ -125,26 +128,17 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                       <span className="text-xs font-bold text-[#e9edef] leading-tight">
                         {t.skill_name}
                       </span>
-                      <div className="flex items-center space-x-1 shrink-0">
-                        {isImproving && (
-                          <span className="inline-flex items-center text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded-md border border-emerald-500/30">
-                            <TrendingUp className="h-3 w-3 mr-0.5" />
-                            Improving
-                          </span>
-                        )}
-                        {isDeclining && (
-                          <span className="inline-flex items-center text-[10px] font-bold text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded-md border border-rose-500/30">
-                            <TrendingDown className="h-3 w-3 mr-0.5" />
-                            Declining
-                          </span>
-                        )}
-                        {!isImproving && !isDeclining && (
-                          <span className="inline-flex items-center text-[10px] font-medium text-gray-400 bg-white/5 px-1.5 py-0.5 rounded-md border border-white/10">
-                            <Minus className="h-3 w-3 mr-0.5" />
-                            Stable
-                          </span>
-                        )}
-                      </div>
+                      <span
+                        className={`inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 ${
+                          lastAttempt === undefined
+                            ? "text-gray-400 bg-white/5 border-white/10"
+                            : lastAttempt
+                            ? "text-emerald-400 bg-emerald-500/15 border-emerald-500/30"
+                            : "text-rose-400 bg-rose-500/15 border-rose-500/30"
+                        }`}
+                      >
+                        {lastAttempt === undefined ? "Last: none" : lastAttempt ? "Last: passed" : "Last: missed"}
+                      </span>
                     </div>
 
                     <p className="text-[11px] text-[#8696a0] line-clamp-2 mb-3">
@@ -152,6 +146,22 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                     </p>
 
                     <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] text-[#8696a0]">Recent attempts</span>
+                        <div className="flex items-center space-x-1">
+                          {dotSlots.map((v, i) => (
+                            <span
+                              key={i}
+                              data-testid="attempt-dot"
+                              data-state={v === undefined ? "none" : v ? "reached" : "missed"}
+                              title={v === undefined ? "No attempt" : v ? "Reached" : "Missed"}
+                              className={`inline-block h-2 w-2 rounded-full ${
+                                v === undefined ? "bg-gray-500/40" : v ? "bg-emerald-400" : "bg-rose-500"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="text-[#8696a0]">Success Rate</span>
                         <span className="font-bold text-[#e9edef]">
