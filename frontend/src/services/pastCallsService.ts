@@ -50,6 +50,28 @@ export function computeCallScore(debrief: DebriefEvaluationResponse): number {
   return Math.round((debrief.reached_count / debrief.total_milestones) * 100);
 }
 
+// Score change in percentage points against the previous call of the SAME scenario (by date).
+// Returns call_id -> delta. A scenario's first call has no entry. Deltas are rounded to whole points.
+export function computeScoreDeltas(records: PastCallRecord[]): Map<string, number> {
+  const timeOf = (call: PastCallRecord) => {
+    const t = Date.parse(call.date);
+    return Number.isNaN(t) ? 0 : t;
+  };
+  const chronological = [...records].sort((a, b) => timeOf(a) - timeOf(b));
+
+  const deltas = new Map<string, number>();
+  const previousByScenario = new Map<string, PastCallRecord>();
+  for (const call of chronological) {
+    const previous = previousByScenario.get(call.scenario_id);
+    if (previous) {
+      // `|| 0` turns Math.round(-0.4) (-0) into a plain 0.
+      deltas.set(call.call_id, Math.round(call.score - previous.score) || 0);
+    }
+    previousByScenario.set(call.scenario_id, call);
+  }
+  return deltas;
+}
+
 export function extractKeyMilestoneTime(debrief: DebriefEvaluationResponse): string {
   if (!debrief || !debrief.milestones) return "N/A";
   const priorityIds = [

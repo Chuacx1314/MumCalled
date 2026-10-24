@@ -179,7 +179,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           scenarioId === "pos_laju_fpx"
             ? "Pos Laju Parcel Tax & Fake Maybank2u FPX"
             : "PDRM Traffic Summons ZIP with Hidden VBS Script",
-        call_duration: callDuration || "00:00",
+        // Same clock as the debrief hero: hang-up time from the timeline, else the call timer.
+        call_duration: [...(evalData.timeline ?? [])].reverse().find((t) => t.type === "call_ended")?.time_formatted || callDuration || "00:00",
         score: computeCallScore(evalData),
         key_milestone_times: {},
         time_to_key_step: extractKeyMilestoneTime(evalData),

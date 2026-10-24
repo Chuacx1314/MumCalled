@@ -99,7 +99,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     expect(container.textContent).toContain("semakmule.training-browser.my");
   });
 
-  it("mirrors real site fields: category selection, bank select, account number, captcha", () => {
+  it("mirrors real site fields: category selection, bank select, account number, no captcha", () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
     // Fields
@@ -107,29 +107,56 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     expect(screen.getAllByText(/phone number/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/select bank/i)).toBeDefined();
     expect(screen.getByPlaceholderText("Enter account number")).toBeDefined();
-    expect(screen.getByText(/security code/i)).toBeDefined();
-    expect(screen.getAllByText(/^check$/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /^check$/i })).toBeDefined();
   });
 
-  it("leaves the captcha answer empty on open, after refresh and after Set Semula, while the code stays shown", () => {
-    render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+  it("has no captcha: no security code, no refresh button, no code entry field", () => {
+    const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
-    const getInput = () =>
-      screen.getByText(/enter the code above/i).parentElement!.querySelector("input") as HTMLInputElement;
-    const getCode = () =>
-      screen.getByText(/security code/i).parentElement!.querySelector("div.font-mono") as HTMLElement;
+    expect(screen.queryByText(/security code/i)).toBeNull();
+    expect(screen.queryByText(/enter the code above/i)).toBeNull();
+    expect(screen.queryByTitle("Refresh code")).toBeNull();
+    expect(container.querySelectorAll("input")).toHaveLength(1);
+  });
 
-    expect(getInput().value).toBe("");
-    expect(getCode().textContent).toMatch(/^\d{4}$/);
+  it("Semak check runs without any captcha answer and shows the result panel", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
 
-    fireEvent.click(screen.getByTitle("Refresh code"));
-    expect(getInput().value).toBe("");
-    expect(getCode().textContent).toMatch(/^\d{4}$/);
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
 
-    fireEvent.change(getInput(), { target: { value: "1234" } });
-    fireEvent.click(screen.getAllByRole("button", { name: /reset/i })[0]);
-    expect(getInput().value).toBe("");
-    expect(getCode().textContent).toMatch(/^\d{4}$/);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Account record" })).toBeDefined();
+    });
+    expect(vi.mocked(lookupTrainingTool)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool_name: "semak_mule", input: "7012984123" })
+    );
+  });
+
+  it("scrolls a new result into view with scrollIntoView, using smooth motion by default", async () => {
+    const scrollIntoView = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
+
+      fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+      await waitFor(() => {
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "smooth" });
+      });
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("file results use no red, green or emerald text classes", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="Saman_PDRM_WXX8839.zip" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /^scan$/i }).closest("form")!);
+
+    const heading = await screen.findByRole("heading", { name: "File details" });
+    const resultPanel = heading.parentElement!.parentElement!;
+    expect(resultPanel.innerHTML).not.toMatch(/text-(red|green|emerald)-/);
   });
 
   it("looking up scenario mule account returns its 14 reports and holder name", async () => {
@@ -291,7 +318,7 @@ describe("Domain and File Scanner tabs show facts only (F06-P1)", () => {
   it("spoofed domain shows fact rows and no advice or verdict prose", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="poslaju-tracking-my.com" />);
 
-    const checkBtn = screen.getByRole("button", { name: /check domain/i });
+    const checkBtn = screen.getByRole("button", { name: /^look up$/i });
     fireEvent.submit(checkBtn.closest("form")!);
 
     await waitFor(() => {
@@ -320,13 +347,13 @@ describe("Domain and File Scanner tabs show facts only (F06-P1)", () => {
   it("file scanner shows the real file type and no advice or hint prose", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="Saman_PDRM_WXX8839.zip" />);
 
-    const scanBtn = screen.getByRole("button", { name: /scan file/i });
+    const scanBtn = screen.getByRole("button", { name: /^scan$/i });
     fireEvent.submit(scanBtn.closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText(/Real File Type/i)).toBeDefined();
       expect(screen.getByText(/court_letter\.pdf\.vbs/i)).toBeDefined();
-      expect(screen.getByText("63/70 engines flagged this file")).toBeDefined();
+      expect(screen.getByText("63/70 Engines Detected a Threat")).toBeDefined();
     });
     expect(screen.queryByText(/mandatory safety action/i)).toBeNull();
     expect(screen.queryByText(/do not extract/i)).toBeNull();
@@ -347,7 +374,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     }));
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="sparse-example.com.my" />);
 
-    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /^look up$/i }).closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText("Domain record")).toBeDefined();
@@ -368,10 +395,10 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     }));
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="notes.pdf" />);
 
-    fireEvent.submit(screen.getByRole("button", { name: /scan file/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /^scan$/i }).closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText("Scan result")).toBeDefined();
+      expect(screen.getByText("File details")).toBeDefined();
     });
     expect(screen.getAllByText("Not in record").length).toBe(3);
     expect(screen.queryByText("0/70")).toBeNull();
@@ -381,7 +408,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
 
   it("clears the previous verdict as soon as a new domain lookup starts", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="poslaju-tracking-my.com" />);
-    const submitForm = () => screen.getByRole("button", { name: /check domain/i }).closest("form")!;
+    const submitForm = () => screen.getByRole("button", { name: /^look up$/i }).closest("form")!;
 
     fireEvent.submit(submitForm());
     await waitFor(() => {
@@ -423,7 +450,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     }));
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="sparse-spoof.my" />);
 
-    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /^look up$/i }).closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText("Domain record")).toBeDefined();
@@ -473,10 +500,10 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     }));
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="notes.pdf" />);
 
-    fireEvent.submit(screen.getByRole("button", { name: /scan file/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /^scan$/i }).closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText("0/70 engines flagged this file")).toBeDefined();
+      expect(screen.getByText("0/70")).toBeDefined();
     });
     expect(screen.queryByText(/malicious/i)).toBeNull();
   });
@@ -543,7 +570,7 @@ describe("Final-review fixes: no hint leaks, facts-only training tools (R1)", ()
 
     expect(screen.getByPlaceholderText("Enter a file name")).toBeDefined();
     expect(screen.queryByPlaceholderText(/saman_pdrm|\.zip/i)).toBeNull();
-    expect(screen.getByText("File Scanner (Training Copy)")).toBeDefined();
+    expect(screen.getByText("Check what type a file really is.")).toBeDefined();
     expect(screen.queryByText(/trojan detector/i)).toBeNull();
   });
 
@@ -646,7 +673,6 @@ describe("Training browser restyle, part 1: chrome and page world (y01a)", () =>
     expect(screen.getByRole("tablist")).toBeDefined();
     expect(screen.getByRole("button", { name: "Reload" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Close browser" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Refresh code" })).toBeDefined();
     // Back only shows where it works (viewing the recovery page)
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
@@ -671,6 +697,68 @@ describe("Training browser restyle, part 1: chrome and page world (y01a)", () =>
   });
 });
 
+describe("Training browser restyle, part 2: the four portal pages (y01b)", () => {
+  it("gives Semak Mule, Domain Lookup and File Scanner a site-name band and a one-line purpose", () => {
+    const { unmount } = render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="semak_mule" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Semak Mule" })).toBeDefined();
+    expect(screen.getByText("Look up a bank account or phone number.")).toBeDefined();
+    unmount();
+
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Domain Lookup" })).toBeDefined();
+    expect(screen.getByText("Look up who registered a website address.")).toBeDefined();
+  });
+
+  it("file scanner band and purpose line", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
+    expect(screen.getByRole("heading", { level: 1, name: "File Scanner" })).toBeDefined();
+    expect(screen.getByText("Check what type a file really is.")).toBeDefined();
+  });
+
+  it("uses sentence-case primary buttons with no all-caps action labels", () => {
+    const { unmount } = render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="semak_mule" />);
+    expect(screen.getByRole("button", { name: "Check" })).toBeDefined();
+    unmount();
+
+    const domain = render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" />);
+    expect(screen.getByRole("button", { name: "Look up" })).toBeDefined();
+    domain.unmount();
+
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
+    expect(screen.getByRole("button", { name: "Scan" })).toBeDefined();
+  });
+
+  it("the search page shows a single search input and button, with no portal band", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.getByRole("button", { name: "Search" })).toBeDefined();
+  });
+
+  it("results are a definition list of facts under the form", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+    const holder = await screen.findByText("Mohd Ridzuan bin Hassan");
+    expect(holder.tagName).toBe("DD");
+    expect(holder.parentElement!.tagName).toBe("DIV");
+    expect(holder.closest("dl")).not.toBeNull();
+    expect(screen.getByText("Number of Police Reports:").tagName).toBe("DT");
+  });
+
+  it("the recovery trap landing page keeps the Escrow Portal status line beside Back", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+    const input = screen.getByPlaceholderText(/^search$/i);
+    fireEvent.change(input, { target: { value: "recover my money" } });
+    fireEvent.submit(input.closest("form")!);
+    fireEvent.click(screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i));
+
+    const status = screen.getByText("Escrow Portal Active • SSL 256-Bit");
+    expect(screen.getByText("Back to Search Results").closest("div")!.contains(status)).toBe(true);
+  });
+});
+
 describe("Missing values: 0 is shown as 0, only null or empty shows Not in record (x03)", () => {
   it("domain age of 0 days shows 0 Days Old, not Not in record", async () => {
     vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
@@ -682,7 +770,7 @@ describe("Missing values: 0 is shown as 0, only null or empty shows Not in recor
     }));
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="brand-new.my" />);
 
-    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /^look up$/i }).closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText("0 Days Old")).toBeDefined();
@@ -700,7 +788,7 @@ describe("Missing values: 0 is shown as 0, only null or empty shows Not in recor
     }));
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="unknown-age.my" />);
 
-    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /^look up$/i }).closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText("Domain record")).toBeDefined();
