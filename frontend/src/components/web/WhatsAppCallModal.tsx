@@ -38,7 +38,7 @@ interface WhatsAppCallModalProps {
   isOutgoingCall?: boolean;
   onAccept: () => void;
   onDecline: () => void;
-  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user"; text: string; time: string }>) => void;
+  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user" | "bank" | "system"; text: string; time: string }>) => void;
   onMinimize: () => void;
   onExpand: () => void;
   onAdviceSent?: (text: string) => void;
@@ -137,6 +137,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // Dynamic Crisis Escalation & Loss states
   const [isCrisisEscalated, setIsCrisisEscalated] = React.useState(false);
   const [escalatedLoss, setEscalatedLoss] = React.useState<string | null>(null);
+  const [bankSmsAlert, setBankSmsAlert] = React.useState<string | null>(null);
   const [nsrcCountdown, setNsrcCountdown] = React.useState(3600); // 1-Hour Golden Window (3600s)
   const [currentPhase, setCurrentPhase] = React.useState(phase);
   const isCrisisActive = isCrisisEscalated || currentPhase === "post_incident";
@@ -267,7 +268,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   // Dialogue transcript inside the call window
   const [transcript, setTranscript] = React.useState<
-    { sender: "mum" | "user"; text: string; time: string }[]
+    { sender: "mum" | "user" | "bank" | "system"; text: string; time: string }[]
   >([
     {
       sender: "mum",
@@ -402,6 +403,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setInputText("");
       setIsCrisisEscalated(false);
       setEscalatedLoss(null);
+      setBankSmsAlert(null);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
 
@@ -795,8 +797,57 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               }
             } else if (ev.type === "call_ended") {
               suggestHangupVal = true;
+            } else if (ev.type === "action_taken") {
+              const actPayload = ev.payload;
+              const smsAlert = actPayload?.sms_alert || actPayload?.action?.sms_alert;
+              const newLoss = typeof actPayload?.money_lost === "number"
+                ? actPayload.money_lost
+                : (typeof res.state?.money_lost === "number" ? res.state.money_lost : null);
+
+              let formattedLoss = "";
+              if (newLoss !== null && newLoss !== undefined) {
+                formattedLoss = `RM ${newLoss.toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`;
+                setEscalatedLoss(formattedLoss);
+                setIsCrisisEscalated(true);
+
+                setInternalEvidence((prev) => {
+                  const updated = {
+                    mule_bank: prev?.mule_bank || "CIMB Bank",
+                    mule_account: prev?.mule_account || "7012984123",
+                    loss_amount: formattedLoss,
+                    victim_bank: prev?.victim_bank || "Maybank",
+                    isKillSwitchActive: prev?.isKillSwitchActive || false,
+                  };
+                  if (onEvidenceCollected) onEvidenceCollected(updated);
+                  return updated;
+                });
+              }
+
+              if (smsAlert) {
+                setBankSmsAlert(smsAlert);
+                const smsTime = formatTimer(seconds + 1);
+                setTranscript((prev) => [
+                  ...prev,
+                  {
+                    sender: "bank",
+                    text: smsAlert,
+                    time: smsTime,
+                  },
+                ]);
+              }
             }
           }
+        }
+        if (res.state && typeof res.state.money_lost === "number" && res.state.actions_taken && res.state.actions_taken.length > 0) {
+          const totalLoss = `RM ${res.state.money_lost.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`;
+          setEscalatedLoss(totalLoss);
+          setIsCrisisEscalated(true);
         }
       } else {
         const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
@@ -1233,8 +1284,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
               <span className="font-bold">
                 {language === "chinese"
-                  ? `⚠️ 紧急险情: 遭遇盗刷转账! 涉案损失: ${escalatedLoss || "RM 3,800.00"}`
-                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || "RM 3,800.00"}`}
+                  ? `⚠️ 紧急险情: 遭遇盗刷转账! 涉案损失: ${escalatedLoss || initialLoss || "RM 4,850.00"}`
+                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || initialLoss || "RM 4,850.00"}`}
               </span>
             </div>
 
@@ -1350,6 +1401,38 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   </span>
                 )}
               </div>
+
+              {/* Bank SMS Alert Card */}
+              {bankSmsAlert && (
+                <div
+                  data-testid="bank-sms-alert"
+                  className="mt-3.5 w-full max-w-sm rounded-2xl border border-amber-500/60 bg-amber-950/95 p-3.5 shadow-2xl backdrop-blur-md flex items-start justify-between gap-2.5 animate-in slide-in-from-top-2 fade-in duration-300 ring-1 ring-amber-500/40"
+                >
+                  <div className="flex items-start space-x-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400 shrink-0 border border-amber-500/30">
+                      <MessageSquare className="h-4.5 w-4.5" />
+                    </div>
+                    <div className="text-left">
+                      <div className="text-xs font-bold text-amber-300 flex items-center space-x-1.5">
+                        <span>Bank SMS Alert</span>
+                        <span className="text-[9px] bg-red-500/20 text-red-300 px-1.5 py-0.2 rounded border border-red-500/30 font-semibold">
+                          Transaction
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-amber-100 mt-1 leading-snug font-mono select-text">
+                        {bankSmsAlert}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setBankSmsAlert(null)}
+                    className="text-gray-400 hover:text-white p-1 rounded-full hover:bg-white/10 cursor-pointer shrink-0"
+                    title="Dismiss SMS alert"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
 
               {/* Pre-incident: Forwarded File Banner - ONLY shown when Mum forwarded the file */}
               {hasForwardedFile && !isCrisisActive && callMode !== "callback_mum" && (
@@ -1602,40 +1685,56 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Scrollable Dialogue Stream */}
               <div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
-                {transcript.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={`flex flex-col ${
-                      item.sender === "user" ? "items-end text-right" : "items-start text-left"
-                    }`}
-                  >
-                    <div className="flex items-center space-x-1 text-[10px] text-gray-400 mb-0.5">
-                      <span className="font-semibold text-gray-300">
-                        {item.sender === "user" ? (language === "chinese" ? "你" : "You") : "Mum"}
-                      </span>
-                      <span>• {item.time}</span>
-                      {item.sender === "mum" && (
-                        <button
-                          onClick={() => handleReplayVoice(item.text)}
-                          className="ml-1 inline-flex items-center space-x-1 rounded bg-black/30 border border-white/10 px-1.5 py-0.5 text-[9px] text-gray-300 hover:text-[#25D366] hover:border-[#25D366]/40 transition cursor-pointer"
-                          title="Replay speech"
-                        >
-                          <Volume2 className="h-2.5 w-2.5" />
-                          <span>{language === "chinese" ? "重播" : "Replay"}</span>
-                        </button>
-                      )}
-                    </div>
+                {transcript.map((item, idx) => {
+                  if ((item.sender as string) === "bank" || (item.sender as string) === "system") {
+                    return (
+                      <div key={idx} className="flex flex-col items-center w-full my-1.5 animate-in fade-in">
+                        <div className="flex items-center space-x-1.5 text-[10px] text-amber-400 mb-1">
+                          <MessageSquare className="w-3 h-3" />
+                          <span className="font-semibold uppercase tracking-wider">Bank SMS Alert</span>
+                          <span>• {item.time}</span>
+                        </div>
+                        <div className="w-full max-w-[90%] rounded-xl p-2.5 text-xs bg-amber-950/60 border border-amber-500/40 text-amber-100 font-mono shadow-sm">
+                          {item.text}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
                     <div
-                      className={`max-w-[85%] rounded-2xl p-2.5 text-xs leading-relaxed shadow-sm ${
-                        item.sender === "user"
-                          ? "rounded-tr-xs bg-[#005c4b] text-white"
-                          : "rounded-tl-xs bg-[#202c33] text-gray-100 border border-white/5"
+                      key={idx}
+                      className={`flex flex-col ${
+                        item.sender === "user" ? "items-end text-right" : "items-start text-left"
                       }`}
                     >
-                      {item.text}
+                      <div className="flex items-center space-x-1 text-[10px] text-gray-400 mb-0.5">
+                        <span className="font-semibold text-gray-300">
+                          {item.sender === "user" ? (language === "chinese" ? "你" : "You") : "Mum"}
+                        </span>
+                        <span>• {item.time}</span>
+                        {item.sender === "mum" && (
+                          <button
+                            onClick={() => handleReplayVoice(item.text)}
+                            className="ml-1 inline-flex items-center space-x-1 rounded bg-black/30 border border-white/10 px-1.5 py-0.5 text-[9px] text-gray-300 hover:text-[#25D366] hover:border-[#25D366]/40 transition cursor-pointer"
+                            title="Replay speech"
+                          >
+                            <Volume2 className="h-2.5 w-2.5" />
+                            <span>{language === "chinese" ? "重播" : "Replay"}</span>
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        className={`max-w-[85%] rounded-2xl p-2.5 text-xs leading-relaxed shadow-sm ${
+                          item.sender === "user"
+                            ? "rounded-tr-xs bg-[#005c4b] text-white"
+                            : "rounded-tl-xs bg-[#202c33] text-gray-100 border border-white/5"
+                        }`}
+                      >
+                        {item.text}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {isLoading && (
                   <div className="flex items-center space-x-1.5 text-[11px] text-[#25D366] italic py-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#25D366] animate-pulse" />
