@@ -31,7 +31,7 @@ import {
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
-import { sendChatTurn, type ChatMessageItem } from "../../services/api";
+import { sendChatTurn, sendCallMessage, type ChatMessageItem } from "../../services/api";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
@@ -98,7 +98,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   callMode = "normal",
   evidenceData,
   onEvidenceCollected,
-  onTriggerDialer997: _onTriggerDialer997,
+  onTriggerDialer997,
   onInspectFile,
   hasForwardedFile = false,
   onForwardFile,
@@ -248,40 +248,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       return "喂？Ah boy！997 那边怎样了？！钱截住了没有啊？！妈咪急到心都要跳出来了！";
     }
     if (lang === "english" || lang === "manglish") {
-      if (initialOpenerEn) {
-        if (!/forward/i.test(initialOpenerEn)) {
-          return `${initialOpenerEn} Wait ah, I just forwarded the file to your WhatsApp! Take a look!`;
-        }
-        return initialOpenerEn;
-      }
-      if (initialOpener && !/[\u4e00-\u9fa5]/.test(initialOpener)) {
-        if (!/forward/i.test(initialOpener)) {
-          return `${initialOpener} Wait ah, I just forwarded the file to your WhatsApp! Take a look!`;
-        }
-        return initialOpener;
-      }
-      if (scenarioId === "macau_pdrm_call") {
-        return "Hello? Ah boy... (crying softly) Big trouble already! Bukit Aman police called me, sent my IC and an arrest warrant saying I'm involved in RM2.4M money laundering in Penang! Wait ah, I just forwarded the warrant PDF to your WhatsApp! Should I transfer now?!";
-      } else if (scenarioId === "kwsp_fake_bonus") {
-        return "Hello? Ah boy ah! My phone is possessed! Just now I downloaded an app for RM1,000 EPF bonus from WhatsApp. Wait ah, I just forwarded the message to your WhatsApp! Now a popup said RM1,600 was transferred! What should I do?!";
-      }
-      return (
-        "Hello? Ah boy ah!! Just now cousin Mei Ling sent a wedding invitation APK on WhatsApp asking me to install it to view the photo album... But my phone popped up a warning saying unknown source application! Wait ah, I just forwarded the file to your WhatsApp! Should I confirm install or not ah?!"
-      );
+      return initialOpenerEn || initialOpener || "Hello? Ah boy ah!! Die already lah! What should I do now?!";
     }
     // Chinese
-    if (initialOpener) {
-      if (!/转发|发给/i.test(initialOpener)) {
-        return `${initialOpener} 等等啊，我把那个文件转发给你了！你看一下！`;
-      }
-      return initialOpener;
-    }
-    if (scenarioId === "macau_pdrm_call") {
-      return "喂？Ah boy...（哭着小声讲）妈咪发生大事了！刚才警察打电话来，还发了法庭逮捕令！等等啊，我把逮捕令转发给你了！我现在该不该转啊？！";
-    } else if (scenarioId === "kwsp_fake_bonus") {
-      return "喂？Ah boy啊！我的手机中邪了！刚才我看WhatsApp拿KWSP一千块援助金下载那个app...等等啊，我把消息转发给你了！手机突然跳出扣钱通知！怎么办啊？！";
-    }
-    return "喂？Ah boy啊！刚才表姨在WhatsApp发了一个什么'结婚喜帖.apk'给我，叫我按进去看请柬跟照片...可是我手机跳出警告讲'未知来源应用'！等等啊，我把那个文件转发给你了！我该不该安装啊？！";
+    return initialOpener || "喂？Ah boy啊！妈咪不知道怎么办，你快点救我啊！";
   };
 
   const activeOpener = getOpenerByLanguage(language);
@@ -334,6 +304,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const prevScenarioIdRef = React.useRef(scenarioId);
   const prevCallIdRef = React.useRef(callId);
   const statusRef = React.useRef(status);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const isSendingRef = React.useRef(false);
   React.useEffect(() => {
     statusRef.current = status;
   }, [status]);
@@ -760,8 +732,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // Send player's spoken advice turn to Mum (Victim Agent)
   const handleSendTurn = async (overrideText?: string) => {
     const text = overrideText || inputText;
-    if (!text.trim() || isLoading) return;
+    if (!text.trim() || isSendingRef.current || isLoading) return;
 
+    isSendingRef.current = true;
     stopListening();
     setInputText("");
     const currentDuration = formatTimer(seconds);
@@ -782,25 +755,55 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     setIsLoading(true);
 
     try {
-      const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
-        role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
-        content: t.text,
-        timestamp: t.time,
-      }));
-
       let replyContent = "";
-      let emotionalStateVal = "RESOLVED";
-      let emotionalLabelVal = language === "chinese" ? "脱离险境" : "Secured";
-      let panicIndexVal: number | null = 0;
-      let statusCapsuleVal = language === "chinese" ? "跨行止付生效 • 资金安全" : "Freeze Order Active • Safe";
-      let suggestHangupVal = true;
+      let emotionalStateVal = "DISTRESSED";
+      let emotionalLabelVal = language === "chinese" ? "焦急" : "Distressed";
+      let panicIndexVal: number | null = 75;
+      let statusCapsuleVal = language === "chinese" ? "慌乱待援" : "Awaiting Guidance";
+      let suggestHangupVal = false;
 
       if (callMode === "callback_mum") {
         replyContent = language === "chinese"
-          ? "真的吗？！谢天谢地！好彩有你啊 Ah boy！那三千八截住了我就彻底安心了！我以后绝对不会乱按陌生链接了！我先准备下等你去警局做正式笔录，你路上小心啊，bye bye！"
-          : "Really?! Oh thank God! Thank goodness you acted so fast Ah boy! The RM 3,800 is saved! I will never click suspicious links again! I'll get ready for the police report, take care on the road, bye bye!";
+          ? "真的吗？！谢天谢地！好彩有你啊 Ah boy！那笔钱截住了我就彻底安心了！我以后绝对不会乱按陌生链接了！我先准备下等你去警局做正式笔录，你路上小心啊，bye bye！"
+          : "Really?! Oh thank God! Thank goodness you acted so fast Ah boy! The money is saved! I will never click suspicious links again! I'll get ready for the police report, take care on the road, bye bye!";
         suggestHangupVal = true;
+      } else if (callId) {
+        const res = await sendCallMessage(callId, text, seconds * 1000);
+        replyContent = res.reply;
+        suggestHangupVal = res.state.ended;
+
+        if (res.events && res.events.length > 0) {
+          for (const ev of res.events) {
+            if (ev.type === "fact_revealed" && ev.payload?.fact_id) {
+              setDisclosedFacts((prev) => [...new Set([...prev, ev.payload.fact_id])]);
+            } else if (ev.type === "evidence_sent") {
+              if (onForwardFile) {
+                onForwardFile();
+              }
+              const evidenceData = ev.payload?.evidence;
+              if (evidenceData) {
+                const muleTruth = evidenceData.tool_truth?.semak_mule;
+                const internalEv = {
+                  mule_bank: muleTruth?.bank || "CIMB Bank",
+                  mule_account: muleTruth?.account || "7012984123",
+                  loss_amount: escalatedLoss || initialLoss || "RM 4,850.00",
+                  victim_bank: "Maybank",
+                  isKillSwitchActive: false,
+                };
+                setInternalEvidence(internalEv);
+                if (onEvidenceCollected) onEvidenceCollected(internalEv);
+              }
+            } else if (ev.type === "call_ended") {
+              suggestHangupVal = true;
+            }
+          }
+        }
       } else {
+        const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
+          role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
+          content: t.text,
+          timestamp: t.time,
+        }));
         const res = await sendChatTurn({
           scenario_id: scenarioId,
           user_message: text,
@@ -834,7 +837,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           ]);
         }
 
-        // Strictly verify evidence disclosure from Agent response (no eager guessing!)
         if (res.evidence_collected || res.mule_bank) {
           const ev = {
             mule_bank: res.mule_bank || "CIMB Bank",
@@ -847,7 +849,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           if (onEvidenceCollected) onEvidenceCollected(ev);
         }
 
-        // Check if Mum forwarded the file in this turn
         if ((res.file_forwarded || /forward|转发|发给你了/i.test(replyContent)) && onForwardFile) {
           onForwardFile();
         }
@@ -937,10 +938,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
     } catch (err: any) {
       console.error("Chat turn error:", err);
-      const fallbackReply =
-        language === "chinese"
-          ? "哎哟 ah boy，电话线好差听不清楚...现在到底要怎么办啊？！"
-          : "Aiyo boy ah, line very noisy I cannot hear clearly... what did you say ah?!";
+      const fallbackReply = "Sorry, line bad, say again?";
       setTranscript((prev) => [
         ...prev,
         { sender: "mum", text: fallbackReply, time: currentDuration },
@@ -948,6 +946,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       audioManager.speak(fallbackReply);
     } finally {
       setIsLoading(false);
+      isSendingRef.current = false;
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
     }
   };
 
@@ -1487,6 +1489,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 <UserPlus className="h-4 w-4" />
               </button>
 
+              {/* Phone Dialer Button (Always-available dialer) */}
+              <button
+                type="button"
+                onClick={onTriggerDialer997}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-emerald-400 hover:text-white hover:bg-[#2a3942] transition cursor-pointer"
+                title="Open Phone Dialer"
+                aria-label="Open Phone Dialer"
+              >
+                <PhoneCall className="h-4 w-4" />
+              </button>
+
               {/* Mock Browser Toggle Button (opens browser alongside call) */}
               <button
                 onClick={() => {
@@ -1677,11 +1690,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 {/* Text and Voice Input */}
                 <div className="flex items-center space-x-2 pt-1">
                   <input
+                    ref={inputRef}
                     type="text"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSendTurn()}
-                    disabled={isLoading || suggestHangup}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        handleSendTurn();
+                      }
+                    }}
+                    disabled={suggestHangup}
                     placeholder={
                       suggestHangup
                         ? language === "chinese"

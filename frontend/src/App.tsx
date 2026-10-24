@@ -22,8 +22,10 @@ import {
   type ScenarioDetail,
   type ChatMessageItem,
   type NSRCTurnResponse,
+  type HotlineTurnResponse,
   sendChatTurn,
   startCall,
+  sendCallMessage,
 } from "./services/api";
 
 export function App() {
@@ -46,7 +48,7 @@ export function App() {
   const [isPhoneDialerOpen, setIsPhoneDialerOpen] = React.useState(false);
   const [isNSRCHotlineOpen, setIsNSRCHotlineOpen] = React.useState(false);
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
-  const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | null>(null);
+  const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | HotlineTurnResponse | null>(null);
   const [collectedEvidence, setCollectedEvidence] = React.useState<{
     mule_bank: string;
     mule_account: string;
@@ -238,28 +240,44 @@ export function App() {
     if (callStatus === "hidden" || callStatus === "minimized") {
       setIsMumTyping(true);
       try {
-        const historyForApi: ChatMessageItem[] = messages.concat(userMsg).map((m) => ({
-          role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
-          content: m.text,
-          timestamp: m.time,
-        }));
-        const res = await sendChatTurn({
-          scenario_id: activeScenarioId,
-          user_message: text,
-          conversation_history: historyForApi,
-          disclosed_fact_ids: [],
-          turn_count: messages.length + 1,
-          call_mode: false,
-          language: "english",
-        });
-        if (res && res.reply) {
-          const mumTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-          setMessages((prev) => [
-            ...prev,
-            { id: (Date.now() + 1).toString(), sender: "mum" as const, text: res.reply, time: mumTime },
-          ]);
-          if ((res.file_forwarded || /forward|转发|发给你了/i.test(res.reply)) && !hasForwardedFile) {
-            handleForwardFile();
+        if (currentCallId) {
+          const res = await sendCallMessage(currentCallId, text);
+          if (res && res.reply) {
+            const mumTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+            setMessages((prev) => [
+              ...prev,
+              { id: (Date.now() + 1).toString(), sender: "mum" as const, text: res.reply, time: mumTime },
+            ]);
+            for (const ev of res.events || []) {
+              if (ev.type === "evidence_sent" && !hasForwardedFile) {
+                handleForwardFile();
+              }
+            }
+          }
+        } else {
+          const historyForApi: ChatMessageItem[] = messages.concat(userMsg).map((m) => ({
+            role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+            content: m.text,
+            timestamp: m.time,
+          }));
+          const res = await sendChatTurn({
+            scenario_id: activeScenarioId,
+            user_message: text,
+            conversation_history: historyForApi,
+            disclosed_fact_ids: [],
+            turn_count: messages.length + 1,
+            call_mode: false,
+            language: "english",
+          });
+          if (res && res.reply) {
+            const mumTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+            setMessages((prev) => [
+              ...prev,
+              { id: (Date.now() + 1).toString(), sender: "mum" as const, text: res.reply, time: mumTime },
+            ]);
+            if ((res.file_forwarded || /forward|转发|发给你了/i.test(res.reply)) && !hasForwardedFile) {
+              handleForwardFile();
+            }
           }
         }
       } catch (err) {
@@ -289,23 +307,37 @@ export function App() {
   };
 
   const handleTriggerDialer997 = () => {
-    setCallStatus("hidden");
     setIsPhoneDialerOpen(true);
+    if (callStatus === "active") {
+      setCallStatus("minimized");
+    }
+  };
+
+  const handleClosePhoneDialer = () => {
+    setIsPhoneDialerOpen(false);
+    if (callStatus === "minimized") {
+      setCallStatus("active");
+    }
   };
 
   const handleCallNSRC = () => {
     setIsPhoneDialerOpen(false);
     setIsNSRCHotlineOpen(true);
-    setCallStatus("hidden");
+    if (callStatus === "active") {
+      setCallStatus("minimized");
+    }
   };
 
-  const handleCompletedNSRCFreeze = (result: NSRCTurnResponse) => {
+  const handleReturnToMumFromHotline = () => {
+    setIsNSRCHotlineOpen(false);
+    setCallStatus("active");
+  };
+
+  const handleCompletedNSRCFreeze = (result: NSRCTurnResponse | HotlineTurnResponse) => {
     setNsrcFreezeOrder(result);
     setIsNSRCHotlineOpen(false);
     setCallMode("callback_mum");
-    setShowCallbackMumBanner(true);
-    setActiveNavTab("chats");
-    setCallStatus("hidden");
+    setCallStatus("active");
   };
 
   const handleInitiateCallbackMum = () => {
@@ -571,7 +603,7 @@ export function App() {
       {/* 997 Emergency Phone Dialer Modal */}
       <PhoneDialerModal
         isOpen={isPhoneDialerOpen}
-        onClose={() => setIsPhoneDialerOpen(false)}
+        onClose={handleClosePhoneDialer}
         onCallNSRC={handleCallNSRC}
         isChinese={language === "chinese"}
       />
@@ -579,7 +611,8 @@ export function App() {
       {/* NSRC 997 Rapid Stop-Payment Hotline Modal */}
       <NSRCHotlineCallModal
         isOpen={isNSRCHotlineOpen}
-        onClose={() => setIsNSRCHotlineOpen(false)}
+        onClose={handleReturnToMumFromHotline}
+        onReturnToMum={handleReturnToMumFromHotline}
         onCompletedFreeze={handleCompletedNSRCFreeze}
         evidenceData={collectedEvidence || undefined}
         isChinese={language === "chinese"}

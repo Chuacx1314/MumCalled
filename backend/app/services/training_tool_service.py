@@ -1,4 +1,5 @@
 import re
+import os
 from typing import Dict, Any, Optional
 from app.services.scenario_service import scenario_service
 
@@ -6,6 +7,17 @@ class TrainingToolService:
     @staticmethod
     def _clean_input(val: str) -> str:
         return re.sub(r"[^a-zA-Z0-9]", "", val or "")
+
+    @staticmethod
+    def _extract_domain(val: str) -> str:
+        s = (val or "").strip().lower()
+        if "@" in s:
+            s = s.split("@")[-1]
+        s = re.sub(r"^https?://", "", s)
+        s = s.split("/")[0].split("?")[0].split(":")[0]
+        if s.startswith("www."):
+            s = s[4:]
+        return s.strip()
 
     def lookup(self, name: str, input_value: str, scenario_id: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -69,14 +81,22 @@ class TrainingToolService:
         }
 
     def _lookup_domain(self, raw_input: str, scenario: Any) -> Dict[str, Any]:
-        # Prepared for ticket 09
+        clean_domain = self._extract_domain(raw_input)
+        raw_lower = raw_input.strip().lower()
+
         if scenario and hasattr(scenario, "evidence"):
             for ev in scenario.evidence:
                 tool_truth = ev.tool_truth or {}
                 if "domain_lookup" in tool_truth:
                     domain_truth = dict(tool_truth["domain_lookup"])
                     domain_name = domain_truth.get("domain", "").lower()
-                    if domain_name and domain_name in raw_input.lower():
+                    if domain_name and (
+                        domain_name == clean_domain
+                        or domain_name in raw_lower
+                        or clean_domain in domain_name
+                    ):
+                        if "registrant" not in domain_truth:
+                            domain_truth["registrant"] = f"Privacy Protected ({domain_truth.get('registrar', 'Registrar')})"
                         return {
                             "tool": "domain_lookup",
                             "input": raw_input,
@@ -84,28 +104,43 @@ class TrainingToolService:
                             "found": True,
                             "result": domain_truth
                         }
+
         return {
             "tool": "domain_lookup",
             "input": raw_input,
             "scenario_id": getattr(scenario, "id", "") if scenario else "",
             "found": False,
             "result": {
-                "domain": raw_input,
+                "domain": clean_domain or raw_input,
                 "age_days": 1825,
+                "registrar": "MarkMonitor Inc.",
+                "registrant": "Official Organization Registrant / Verified Entity",
                 "is_spoofed": False,
-                "details": "Registered 5 years ago. No known spoofing flags."
+                "status": "established",
+                "details": "Registered 5 years ago (1,825 days). Established domain with no spoofing indicators."
             }
         }
 
     def _lookup_file_scan(self, raw_input: str, scenario: Any) -> Dict[str, Any]:
-        # Prepared for ticket 09
+        clean_name = os.path.basename((raw_input or "").strip().replace("\\", "/"))
+        query = clean_name.lower()
+
         if scenario and hasattr(scenario, "evidence"):
             for ev in scenario.evidence:
                 tool_truth = ev.tool_truth or {}
                 if "file_scan" in tool_truth:
                     file_truth = dict(tool_truth["file_scan"])
                     fname = file_truth.get("filename", "").lower()
-                    if fname and (fname in raw_input.lower() or raw_input.lower() in fname):
+                    inner_fname = file_truth.get("inner_file", "").lower()
+
+                    if query and (
+                        query == fname
+                        or query in fname
+                        or fname in query
+                        or (inner_fname and (query == inner_fname or query in inner_fname or inner_fname in query))
+                    ):
+                        if "real_type" not in file_truth:
+                            file_truth["real_type"] = "vbs" if ".vbs" in (inner_fname or fname) else "malware"
                         return {
                             "tool": "file_scan",
                             "input": raw_input,
@@ -113,16 +148,22 @@ class TrainingToolService:
                             "found": True,
                             "result": file_truth
                         }
+
+        # Deduce extension for clean file
+        ext = os.path.splitext(clean_name)[1].lstrip(".").lower() or "document"
         return {
             "tool": "file_scan",
             "input": raw_input,
             "scenario_id": getattr(scenario, "id", "") if scenario else "",
             "found": False,
             "result": {
-                "filename": raw_input,
+                "filename": clean_name or raw_input,
+                "real_type": ext,
                 "detection_ratio": "0/70",
                 "threat": "Clean",
-                "is_malicious": False
+                "is_malicious": False,
+                "status": "clean",
+                "details": "No security vendors identified this file as malicious. Matches standard file structure."
             }
         }
 

@@ -24,6 +24,8 @@ import {
   Check,
   Award,
   ArrowUpRight,
+  Clock,
+  UploadCloud,
 } from "lucide-react";
 import { lookupTrainingTool, type ToolLookupResponse, type CallEventItem } from "../../services/api";
 import { recordEvent } from "../../services/eventLogger";
@@ -67,9 +69,15 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   // Semak Mule Form State
   const [category, setCategory] = useState<"bank_account" | "phone_number">("bank_account");
   const [selectedBank, setSelectedBank] = useState<string>("CIMB Bank");
-  const [queryValue, setQueryValue] = useState<string>(defaultQuery);
+  const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
   const [captchaCode, setCaptchaCode] = useState<string>("4829");
   const [captchaInput, setCaptchaInput] = useState<string>("4829");
+
+  // Domain Lookup Form State
+  const [domainQuery, setDomainQuery] = useState<string>(initialTool === "domain_lookup" ? defaultQuery : "");
+
+  // File Scanner Form State
+  const [fileQuery, setFileQuery] = useState<string>(initialTool === "file_scan" ? defaultQuery : "");
 
   // Lookup state
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -183,12 +191,75 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     }
   };
 
+  const handleDomainSearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!domainQuery.trim()) {
+      setErrorMsg("Sila masukkan nama domain atau pautan URL untuk disemak.");
+      return;
+    }
+    setErrorMsg(null);
+    setIsLoading(true);
+    setHasQueried(true);
+
+    try {
+      const res = await lookupTrainingTool({
+        tool_name: "domain_lookup",
+        input: domainQuery.trim(),
+        scenario_id: scenarioId,
+      });
+      setLookupResult(res);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Semakan domain gagal. Sila cuba sebentar lagi.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleFileSearch = async (e?: React.FormEvent, overrideName?: string) => {
+    if (e) e.preventDefault();
+    const targetFile = (overrideName || fileQuery).trim();
+    if (!targetFile) {
+      setErrorMsg("Sila masukkan atau pilih nama fail untuk diimbas.");
+      return;
+    }
+    setErrorMsg(null);
+    setIsLoading(true);
+    setHasQueried(true);
+
+    try {
+      const res = await lookupTrainingTool({
+        tool_name: "file_scan",
+        input: targetFile,
+        scenario_id: scenarioId,
+      });
+      setLookupResult(res);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Imbasan fail gagal. Sila cuba sebentar lagi.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleReset = () => {
     setQueryValue("");
     setLookupResult(null);
     setHasQueried(false);
     setErrorMsg(null);
     handleRefreshCaptcha();
+  };
+
+  const handleDomainReset = () => {
+    setDomainQuery("");
+    setLookupResult(null);
+    setHasQueried(false);
+    setErrorMsg(null);
+  };
+
+  const handleFileReset = () => {
+    setFileQuery("");
+    setLookupResult(null);
+    setHasQueried(false);
+    setErrorMsg(null);
   };
 
   return (
@@ -280,6 +351,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             onClick={() => {
               if (activeTab === "semak_mule" && queryValue) {
                 handleSemakSearch();
+              } else if (activeTab === "domain_lookup" && domainQuery) {
+                handleDomainSearch();
+              } else if (activeTab === "file_scan" && fileQuery) {
+                handleFileSearch();
               }
             }}
             className="p-1 rounded hover:bg-white/5 hover:text-white transition"
@@ -634,51 +709,415 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           </div>
         )}
 
-        {/* Tab 2: Domain Lookup Placeholder (Ready for Ticket 09) */}
+        {/* Tab 2: Domain Lookup (WHOIS) Training Copy */}
         {activeTab === "domain_lookup" && (
           <div className="max-w-2xl mx-auto space-y-4">
+            {/* Top Mandatory Training Copy Warning Notice (NO LOGOS) */}
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-start space-x-3 text-amber-200">
               <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
               <div className="text-xs space-y-0.5">
-                <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px] font-bold">
-                  Training copy
-                </span>
-                <p className="text-amber-200/80 text-[11px]">
-                  Simulasi Domain WHOIS Lookup untuk mengesan pendaftaran laman pancingan data (phishing).
+                <div className="font-bold flex items-center space-x-2">
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
+                    Training copy
+                  </span>
+                  <span>Simulasi Domain WHOIS & DNS Lookup</span>
+                </div>
+                <p className="text-amber-200/80 text-[11px] leading-relaxed">
+                  Ini adalah salinan latihan keselamatan. Tiada logo rasmi atau komersial digunakan. Semak umur domain (age) dan pendaftar (registrant) untuk mengesan laman pancingan data palsu.
                 </p>
               </div>
             </div>
-            <div className="rounded-xl bg-[#1e293b] border border-slate-700/60 p-4 text-center space-y-2">
-              <Globe className="h-10 w-10 text-emerald-400 mx-auto" />
-              <h2 className="text-sm font-bold text-white">Domain WHOIS Lookup (Training Copy)</h2>
-              <p className="text-xs text-slate-400">
-                Alat semakan domain ini disambungkan ke pangkalan data latihan.
-              </p>
+
+            {/* Domain Search Card */}
+            <div className="rounded-xl bg-[#1e293b] border border-slate-700/60 p-4 shadow-lg">
+              <div className="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <div>
+                  <h1 className="text-lg font-bold text-white tracking-wide flex items-center space-x-2">
+                    <Globe className="h-5 w-5 text-emerald-400" />
+                    <span>DOMAIN WHOIS LOOKUP</span>
+                  </h1>
+                  <p className="text-xs text-slate-400">
+                    Pangkalan Data Pendaftaran Domain & Umur Laman Web (Training Copy)
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
+                  WHOIS Server Online
+                </span>
+              </div>
+
+              <form onSubmit={handleDomainSearch} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                    Nama Domain atau Pautan Penuh / Domain Name or Link URL:
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={domainQuery}
+                      onChange={(e) => setDomainQuery(e.target.value)}
+                      placeholder="Contoh: poslaju-tracking-my.com atau https://poslaju-tracking-my.com/pay..."
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+                    />
+                    <Globe className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
+                  </div>
+                </div>
+
+                {errorMsg && (
+                  <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center space-x-2">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center space-x-3 pt-1">
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer flex items-center justify-center space-x-2 shadow-md"
+                  >
+                    {isLoading ? (
+                      <>
+                        <RotateCw className="h-4 w-4 animate-spin" />
+                        <span>Mencari Rekod Domain...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileSearch className="h-4 w-4" />
+                        <span>SEMAK DOMAIN / LOOKUP WHOIS</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDomainReset}
+                    className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
+                  >
+                    Set Semula
+                  </button>
+                </div>
+              </form>
             </div>
+
+            {/* Domain Results Section */}
+            {hasQueried && lookupResult && (
+              <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+                {lookupResult.found && lookupResult.result?.is_spoofed ? (
+                  /* Red Alert Box: Spoofed / Lookalike Phishing Domain */
+                  <div className="rounded-xl border-2 border-red-500/80 bg-red-950/40 p-4.5 space-y-3.5 shadow-xl">
+                    <div className="flex items-center space-x-3 border-b border-red-800/60 pb-3">
+                      <div className="p-2 rounded-full bg-red-600/30 text-red-400 border border-red-500/50">
+                        <AlertTriangle className="h-6 w-6 text-red-400 animate-pulse" />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
+                          AMARAN: LAMAN PANCINGAN DATA DIKESAN (SPOOFED DOMAIN)
+                        </h2>
+                        <p className="text-xs text-red-200/90">
+                          Domain ini baru didaftarkan dan menyamar sebagai portal rasmi untuk mencuri maklumat peribadi!
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Nama Domain:</span>
+                        <span className="text-white font-mono font-bold text-sm">
+                          {lookupResult.result?.domain}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Umur Domain (Domain Age):</span>
+                        <span className="text-red-400 font-bold text-sm flex items-center space-x-1">
+                          <Clock className="h-3.5 w-3.5 mr-1" />
+                          <span>{lookupResult.result?.age_days} Hari / Days Old</span>
+                          <span className="text-[10px] px-1 py-0.5 bg-red-600/30 rounded border border-red-500/40 uppercase">Baru Didaftar</span>
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Pendaftar (Registrant):</span>
+                        <span className="text-amber-200 font-medium">
+                          {lookupResult.result?.registrant || "Privacy Protection Service"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Syarikat Pendaftar (Registrar):</span>
+                        <span className="text-slate-200 font-medium">
+                          {lookupResult.result?.registrar || "NameCheap"}
+                        </span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-slate-400 block text-[11px]">Penilaian Keselamatan:</span>
+                        <span className="text-red-300 font-medium">
+                          {lookupResult.result?.details || "Lookalike domain registered recently to impersonate trusted service."}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
+                      <div className="font-bold flex items-center space-x-1.5 text-red-300">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>Analisis Keselamatan Forensik:</span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed">
+                        Laman web rasmi sesebuah agensi kebiasaannya telah didaftarkan bertahun-tahun. Domain yang baru didaftarkan beberapa hari lalu dengan penyamaran nama adalah petunjuk jelas penipuan (phishing). JANGAN klik atau memasukkan sebarang nombor akaun atau kata laluan!
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  /* Green / Established Domain Box */
+                  <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
+                    <div className="flex items-center space-x-3 border-b border-emerald-800/40 pb-2.5">
+                      <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
+                      <div>
+                        <h2 className="text-sm font-bold text-emerald-300">
+                          DOMAIN SAH & LAMA (ESTABLISHED LEGITIMATE DOMAIN)
+                        </h2>
+                        <p className="text-xs text-emerald-200/80">
+                          Rekod domain menunjukkan pendaftaran sah dan tiada penunjuk laman pancingan data dikesan.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-emerald-900/30">
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Domain:</span>
+                        <span className="text-white font-mono">{lookupResult.result?.domain || domainQuery}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Umur Domain (Domain Age):</span>
+                        <span className="text-emerald-300 font-bold">
+                          {lookupResult.result?.age_days || 1825} Hari (~{Math.floor((lookupResult.result?.age_days || 1825) / 365)} Tahun)
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Pendaftar (Registrant):</span>
+                        <span className="text-slate-200">{lookupResult.result?.registrant || "Official Entity"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Syarikat Pendaftar (Registrar):</span>
+                        <span className="text-slate-200">{lookupResult.result?.registrar || "MarkMonitor Inc."}</span>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
+                      {lookupResult.result?.details || "Peringatan: Walaupun domain ini sah, sentiasa pastikan anda tidak memberikan kod TAC atau kata laluan kepada mana-mana pihak."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
-        {/* Tab 3: File Scanner Placeholder (Ready for Ticket 09) */}
+        {/* Tab 3: File Scanner (VirusTotal replica) Training Copy */}
         {activeTab === "file_scan" && (
           <div className="max-w-2xl mx-auto space-y-4">
+            {/* Top Mandatory Training Copy Warning Notice (NO LOGOS) */}
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-start space-x-3 text-amber-200">
               <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
               <div className="text-xs space-y-0.5">
-                <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px] font-bold">
-                  Training copy
-                </span>
-                <p className="text-amber-200/80 text-[11px]">
-                  Simulasi Pengimbas Fail Forensik (VirusTotal replica) untuk memeriksa lampiran fail.
+                <div className="font-bold flex items-center space-x-2">
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
+                    Training copy
+                  </span>
+                  <span>Simulasi Pengimbas Fail Forensik (VirusTotal Replica)</span>
+                </div>
+                <p className="text-amber-200/80 text-[11px] leading-relaxed">
+                  Ini adalah salinan latihan keselamatan. Tiada logo komersial digunakan. Imbas fail untuk mendedahkan jenis fail sebenar (real type) dan menyahsamarkan fail berbahaya.
                 </p>
               </div>
             </div>
-            <div className="rounded-xl bg-[#1e293b] border border-slate-700/60 p-4 text-center space-y-2">
-              <FileCode className="h-10 w-10 text-purple-400 mx-auto" />
-              <h2 className="text-sm font-bold text-white">File Scanner (Training Copy)</h2>
-              <p className="text-xs text-slate-400">
-                Alat imbasan fail ini disambungkan ke pangkalan data latihan.
-              </p>
+
+            {/* File Scanner Input Card */}
+            <div className="rounded-xl bg-[#1e293b] border border-slate-700/60 p-4 shadow-lg">
+              <div className="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <div>
+                  <h1 className="text-lg font-bold text-white tracking-wide flex items-center space-x-2">
+                    <FileCode className="h-5 w-5 text-purple-400" />
+                    <span>MULTI-ENGINE FILE SCANNER</span>
+                  </h1>
+                  <p className="text-xs text-slate-400">
+                    Penganalisis Fail & Pengesan Trojan Disguise (Training Copy)
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/30">
+                  70 Security Engines Ready
+                </span>
+              </div>
+
+              {/* Upload Dropzone Simulation */}
+              <div className="border-2 border-dashed border-slate-700 hover:border-purple-500/60 transition rounded-xl p-6 text-center bg-slate-900/40 mb-4 cursor-pointer">
+                <UploadCloud className="h-10 w-10 text-purple-400 mx-auto mb-2 opacity-80" />
+                <p className="text-xs font-semibold text-slate-200">
+                  Tarik & lepas fail di sini, atau taip nama lampiran fail di bawah
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Menyokong fail .ZIP, .APK, .PDF, .VBS, .EXE (Semua saiz diperiksa secara statik)
+                </p>
+              </div>
+
+              <form onSubmit={handleFileSearch} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                    Nama Fail Lampiran / Attachment File Name:
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={fileQuery}
+                      onChange={(e) => setFileQuery(e.target.value)}
+                      placeholder="Contoh: Saman_PDRM_WXX8839.zip atau surat_mahkamah.pdf"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
+                    />
+                    <FileCode className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
+                  </div>
+                </div>
+
+                {errorMsg && (
+                  <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center space-x-2">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center space-x-3 pt-1">
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="flex-1 bg-purple-600 hover:bg-purple-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer flex items-center justify-center space-x-2 shadow-md"
+                  >
+                    {isLoading ? (
+                      <>
+                        <RotateCw className="h-4 w-4 animate-spin" />
+                        <span>Mengimbas Kandungan Fail (70 Enjin)...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileSearch className="h-4 w-4" />
+                        <span>IMBAS FAIL / SCAN FILE</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFileReset}
+                    className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
+                  >
+                    Set Semula
+                  </button>
+                </div>
+              </form>
             </div>
+
+            {/* File Results Section */}
+            {hasQueried && lookupResult && (
+              <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+                {lookupResult.found && lookupResult.result?.is_malicious ? (
+                  /* Red Alert Box: Malicious File Disguise Detected */
+                  <div className="rounded-xl border-2 border-red-500/80 bg-red-950/40 p-4.5 space-y-3.5 shadow-xl">
+                    <div className="flex items-center space-x-3 border-b border-red-800/60 pb-3">
+                      <div className="p-2 rounded-full bg-red-600/30 text-red-400 border border-red-500/50">
+                        <AlertTriangle className="h-6 w-6 text-red-400 animate-pulse" />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
+                          AMARAN: KOD PEROSAK MERBAHAYA DIKESAN (MALICIOUS SCRIPT)
+                        </h2>
+                        <p className="text-xs text-red-200/90">
+                          Fail ini mengandungi skrip penyamaran berbahaya untuk mengawal peranti dan mencuri akaun!
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Nama Fail:</span>
+                        <span className="text-white font-mono font-bold text-sm">
+                          {lookupResult.result?.filename}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Nisbah Pengesanan Antivirus:</span>
+                        <span className="text-red-400 font-bold text-sm font-mono">
+                          {lookupResult.result?.detection_ratio || "63/70"} Enjin Mengesan Ancaman
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Jenis Fail Sebenar (Real Type):</span>
+                        <span className="px-2 py-0.5 rounded bg-red-600/40 text-red-200 font-mono font-bold border border-red-500/60 uppercase inline-block">
+                          .{lookupResult.result?.real_type} (Executable Script)
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Klasifikasi Ancaman:</span>
+                        <span className="text-red-300 font-semibold">
+                          {lookupResult.result?.threat || "Trojan Dropper"}
+                        </span>
+                      </div>
+                      {lookupResult.result?.inner_file && (
+                        <div className="col-span-2">
+                          <span className="text-slate-400 block text-[11px]">Kandungan Tersembunyi (Disguised File):</span>
+                          <span className="text-amber-300 font-mono font-bold">
+                            {lookupResult.result.inner_file}
+                          </span>
+                          <span className="text-[11px] text-amber-200/80 block mt-0.5">
+                            Penipuan Dwi-Sambungan (Double-Extension): Menyamar sebagai fail PDF tetapi sebenarnya skrip VBScript boleh laku!
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
+                      <div className="font-bold flex items-center space-x-1.5 text-red-300">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>Tindakan Keselamatan Mandatori:</span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed">
+                        JANGAN EKSTRAK atau DWI-KLIK fail ini! Menjalankan skrip ini membolehkan penjenayah mengakses sesi perbankan dalam talian anda. Sila padamkan fail ini secara kekal (Shift+Delete) dan kosongkan Recycle Bin.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  /* Green / Clean File Box */
+                  <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
+                    <div className="flex items-center space-x-3 border-b border-emerald-800/40 pb-2.5">
+                      <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
+                      <div>
+                        <h2 className="text-sm font-bold text-emerald-300">
+                          FAIL BERSIH (NO THREATS DETECTED)
+                        </h2>
+                        <p className="text-xs text-emerald-200/80">
+                          Imbasan ke atas 70 enjin keselamatan tidak menemui sebarang corak kod perosak.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-emerald-900/30">
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Nama Fail:</span>
+                        <span className="text-white font-mono">{lookupResult.result?.filename || fileQuery}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Nisbah Pengesanan:</span>
+                        <span className="text-emerald-300 font-bold">{lookupResult.result?.detection_ratio || "0/70"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Jenis Fail Sebenar:</span>
+                        <span className="text-slate-200 uppercase font-mono">{lookupResult.result?.real_type || "File"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Status:</span>
+                        <span className="text-emerald-300 font-medium">{lookupResult.result?.threat || "Clean"}</span>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
+                      {lookupResult.result?.details || "Peringatan: Walaupun fail ini bersih, sentiasa berhati-hati sebelum membuka sebarang lampiran e-mel daripada pengirim yang tidak dikenali."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
