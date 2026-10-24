@@ -43,6 +43,23 @@ interface MockBrowserProps {
   className?: string;
 }
 
+/* Neutral amber card for unknown inputs: never a green "safe" verdict */
+const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, query }) => (
+  <div className="rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 space-y-3 shadow-lg" data-testid="no-record-card">
+    <div className="flex items-center space-x-3 border-b border-amber-800/40 pb-2.5">
+      <AlertTriangle className="h-6 w-6 text-amber-400 shrink-0" />
+      <div>
+        <h2 className="text-sm font-bold text-amber-300">No record in this training copy.</h2>
+        <p className="text-xs text-amber-200/80">{detail}</p>
+      </div>
+    </div>
+    <div className="text-xs bg-black/20 p-3 rounded-lg border border-amber-900/30">
+      <span className="text-slate-400 block text-[11px]">Input:</span>
+      <span className="text-white font-mono break-all">{query}</span>
+    </div>
+  </div>
+);
+
 export const MockBrowserView: React.FC<MockBrowserProps> = ({
   scenarioId = "pos_laju_fpx",
   callId,
@@ -54,7 +71,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   className = "",
 }) => {
   const [activeTab, setActiveTab] = useState<BrowserToolType>(initialTool);
-  const [urlInput, setUrlInput] = useState<string>("https://semakmule.rmp.gov.my/training");
+  const [urlInput, setUrlInput] = useState<string>("https://semakmule.training-browser.my/training");
 
   // Search Page & Recovery Trap State
   const [searchQuery, setSearchQuery] = useState<string>("recover scammed money fast malaysia");
@@ -71,7 +88,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [selectedBank, setSelectedBank] = useState<string>("CIMB Bank");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
   const [captchaCode, setCaptchaCode] = useState<string>("4829");
-  const [captchaInput, setCaptchaInput] = useState<string>("4829");
+  const [captchaInput, setCaptchaInput] = useState<string>("");
 
   // Domain Lookup Form State
   const [domainQuery, setDomainQuery] = useState<string>(initialTool === "domain_lookup" ? defaultQuery : "");
@@ -94,11 +111,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     globalEventLogger.recordToolOpened(tool);
     setIsViewingAdPage(false);
     if (tool === "semak_mule") {
-      setUrlInput("https://semakmule.rmp.gov.my/training");
+      setUrlInput("https://semakmule.training-browser.my/training");
     } else if (tool === "domain_lookup") {
-      setUrlInput("https://whois.domain-lookup.my/training");
+      setUrlInput("https://whois.training-browser.my/training");
     } else if (tool === "file_scan") {
-      setUrlInput("https://filescan.virustotal-replica.my/training");
+      setUrlInput("https://filescan.training-browser.my/training");
     } else {
       setUrlInput(`https://search.training-browser.my/?q=${encodeURIComponent(activeSearchTerm)}`);
     }
@@ -165,7 +182,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const handleRefreshCaptcha = () => {
     const code = Math.floor(1000 + Math.random() * 9000).toString();
     setCaptchaCode(code);
-    setCaptchaInput(code);
+    setCaptchaInput("");
   };
 
   const handleSemakSearch = async (e?: React.FormEvent) => {
@@ -411,7 +428,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           }`}
         >
           <FileCode className="h-3 w-3 text-purple-400" />
-          <span>File Scanner (VirusTotal)</span>
+          <span>File Scanner (training)</span>
         </button>
         <button
           onClick={() => handleSelectTab("search")}
@@ -420,7 +437,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           }`}
         >
           <Search className="h-3 w-3 text-amber-400" />
-          <span>Google Search</span>
+          <span>Search (training)</span>
         </button>
       </div>
 
@@ -676,6 +693,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </p>
                     </div>
                   </div>
+                ) : !lookupResult.found ? (
+                  <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
                 ) : (
                   /* Green / Neutral Box: No adverse records */
                   <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
@@ -866,6 +885,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </p>
                     </div>
                   </div>
+                ) : !lookupResult.found ? (
+                  <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
                 ) : (
                   /* Green / Established Domain Box */
                   <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
@@ -889,7 +910,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Umur Domain (Domain Age):</span>
                         <span className="text-emerald-300 font-bold">
-                          {lookupResult.result?.age_days || 1825} Hari (~{Math.floor((lookupResult.result?.age_days || 1825) / 365)} Tahun)
+                          {lookupResult.result?.age_days ?? "—"} Hari (~{Math.floor((lookupResult.result?.age_days ?? 0) / 365)} Tahun)
                         </span>
                       </div>
                       <div>
@@ -898,7 +919,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Syarikat Pendaftar (Registrar):</span>
-                        <span className="text-slate-200">{lookupResult.result?.registrar || "MarkMonitor Inc."}</span>
+                        <span className="text-slate-200">{lookupResult.result?.registrar || "—"}</span>
                       </div>
                     </div>
 
@@ -912,7 +933,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           </div>
         )}
 
-        {/* Tab 3: File Scanner (VirusTotal replica) Training Copy */}
+        {/* Tab 3: File Scanner Training Copy */}
         {activeTab === "file_scan" && (
           <div className="max-w-2xl mx-auto space-y-4">
             {/* Top Mandatory Training Copy Warning Notice (NO LOGOS) */}
@@ -923,7 +944,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
                     Training copy
                   </span>
-                  <span>Simulasi Pengimbas Fail Forensik (VirusTotal Replica)</span>
+                  <span>Simulasi Pengimbas Fail Forensik (Training Copy)</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
                   Ini adalah salinan latihan keselamatan. Tiada logo komersial digunakan. Imbas fail untuk mendedahkan jenis fail sebenar (real type) dan menyahsamarkan fail berbahaya.
@@ -1080,8 +1101,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </p>
                     </div>
                   </div>
+                ) : !lookupResult.found ? (
+                  <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
                 ) : (
-                  /* Green / Clean File Box */
+                  /* Green / Clean File Box (scenario-matched, benign) */
                   <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
                     <div className="flex items-center space-x-3 border-b border-emerald-800/40 pb-2.5">
                       <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
@@ -1389,11 +1412,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 {/* 2. Normal / Organic Results */}
                 <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
                   <div className="text-xs text-emerald-400/90 font-mono">
-                    https://nsrc.gov.my/panduan-mangsa
+                    https://nsrc.training-browser.my/panduan-mangsa
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://nsrc.gov.my/panduan-mangsa", "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan")}
+                    onClick={() => handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
@@ -1407,11 +1430,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
                 <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
                   <div className="text-xs text-emerald-400/90 font-mono">
-                    https://www.bnm.gov.my/scam-alert
+                    https://bnm.training-browser.my/scam-alert
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://www.bnm.gov.my/scam-alert", "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan")}
+                    onClick={() => handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
@@ -1425,11 +1448,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
                 <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
                   <div className="text-xs text-emerald-400/90 font-mono">
-                    https://semakmule.rmp.gov.my
+                    https://semakmule.training-browser.my
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://semakmule.rmp.gov.my", "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer")}
+                    onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
