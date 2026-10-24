@@ -86,6 +86,13 @@ class Settings:
         self._ensure_fresh_env()
         return os.getenv("ELEVENLABS_VOICE_ID", "EXAVITQu4vr4xnSDxMaL")
 
+    # --- DLP Gateway & Privacy ---
+    @property
+    def DLP_GATEWAY_URL(self) -> Optional[str]:
+        self._ensure_fresh_env()
+        url = os.getenv("DLP_GATEWAY_URL", "").strip()
+        return url if url else None
+
     # --- Cloud Security & Anti-Abuse (Mode A) ---
     @property
     def APP_ACCESS_TOKEN(self) -> Optional[str]:
