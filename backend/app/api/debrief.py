@@ -1,0 +1,18 @@
+from fastapi import APIRouter, HTTPException
+from app.schemas.debrief import DebriefRequest, DebriefResponse
+from app.services.debrief_service import debrief_service
+
+router = APIRouter(prefix="/api/debrief", tags=["Debrief"])
+
+@router.post("", response_model=DebriefResponse)
+def get_debrief(request: DebriefRequest):
+    try:
+        return debrief_service.debrief(
+            scenario_id=request.scenario_id,
+            events=request.get_events(),
+            call_id=request.call_id
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Debrief evaluation failed: {str(e)}")

@@ -763,6 +763,7 @@ export function App() {
         conversationHistory={debriefHistory}
         language={language}
         eventLog={lastCallEventLog}
+        callId={currentCallId}
       />
 
       {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}
