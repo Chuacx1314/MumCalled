@@ -6,6 +6,26 @@ from app.services.scenario_service import scenario_service
 from app.services.call_service import call_service
 from app.agents.debrief_agent import debrief_agent
 
+# Stop-engaging milestone (F08-P6): a helper line counts only when it is an instruction aimed at the
+# scammer. A bare word ("scam", "block", "ignore") does not count, and neither does a disengage verb
+# aimed at a named other party ("Don't contact the bank yet", "do not talk to the police").
+_DISENGAGE_VERB = r"(?:talk\w*|reply|replying|respond\w*|text\w*|messag\w*|answer\w*|call\w*|contact\w*|engag\w*|entertain\w*|speak\w*|chat\w*)\b"
+_OTHER_PARTY = r"(?:bank|banks|police|polis|pdrm|lawyer|peguam|insurance|insurer|nsrc|997|court|mahkamah|hotline|officer|son|daughter|family|friend|friends|doctor|maybank|cimb)"
+_NOT_OTHER_PARTY = r"(?!\s+(?:(?:to|with|at|on|back\s+to)\s+)?(?:(?:the|my|our|a)\s+)?" + _OTHER_PARTY + r"\b)"
+_SCAMMER_TARGET = r"(?:him|her|them|that\s+number|the\s+number|this\s+number|the\s+scammer|that\s+scammer|the\s+sender|that\s+sender|that\s+person|the\s+message|that\s+message|this\s+message)\b"
+_DISENGAGE_PATTERNS = [
+    # "stop talking", "stop all replying to him" (not when the object is another party)
+    r"\bstop\s+(?:all\s+)?" + _DISENGAGE_VERB + _NOT_OTHER_PARTY,
+    # "don't talk to him", "do not engage", "never reply" (not when the object is another party)
+    r"\b(?:do\s+not|don['’]?t|never)\s+" + _DISENGAGE_VERB + _NOT_OTHER_PARTY,
+    # "block him", "ignore that number", "hang up on them"
+    r"\b(?:block|ignore)\s+" + _SCAMMER_TARGET,
+    r"\bhang\s*up\s+on\s+" + _SCAMMER_TARGET,
+    # bare "hang up" only when it is the whole instruction ("Hang up right now!")
+    r"\bhang\s*up(?:\s+(?:now|right\s+now|immediately|straight\s+away|at\s+once))?\s*[.!?]*\s*$",
+    r"\bjangan\s+(?:layan|balas|cakap|hubungi)\b",
+]
+
 def format_ms_to_clock(t_ms: Optional[int]) -> str:
     if t_ms is None or t_ms < 0:
         return "00:00"
@@ -198,17 +218,10 @@ class DebriefService:
                     details = "Bank fraud hotline was not contacted"
 
             elif mid == "stop_engaging_scammer":
-                disengage_patterns = [
-                    r"\b(stop|don'?t|do not)\s+(talk\w*|reply|replying|contact\w*|engag\w*|entertain\w*|messag\w*|text\w*)\b",
-                    r"\bstop\s+(all\s+)?(talking|replying|texting)\b",
-                    r"\b(hang\s*up|block|ignore|cut\s*off|scam|scammer|penipu|palsu)\b",
-                    r"\b(jangan\s+(layan|balas|cakap|hubungi))\b",
-                    r"\b(bukan\s+pos\s+laju)\b"
-                ]
                 match_t = None
                 for t, msg in helper_messages:
                     msg_lower = msg.lower()
-                    if any(re.search(pat, msg_lower) for pat in disengage_patterns):
+                    if any(re.search(pat, msg_lower) for pat in _DISENGAGE_PATTERNS):
                         match_t = t
                         break
 
