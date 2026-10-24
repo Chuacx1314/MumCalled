@@ -76,7 +76,7 @@ class TrainingToolService:
                 "holder_name": None,
                 "reports": 0,
                 "status": "no_record",
-                "message": "Tiada rekod laporan polis ditemui bagi nombor akaun ini / No adverse police reports found."
+                "message": "No record in this training copy. This does not mean the account is safe."
             }
         }
 
@@ -112,12 +112,12 @@ class TrainingToolService:
             "found": False,
             "result": {
                 "domain": clean_domain or raw_input,
-                "age_days": 1825,
-                "registrar": "MarkMonitor Inc.",
-                "registrant": "Official Organization Registrant / Verified Entity",
+                "age_days": None,
+                "registrar": None,
+                "registrant": None,
                 "is_spoofed": False,
-                "status": "established",
-                "details": "Registered 5 years ago (1,825 days). Established domain with no spoofing indicators."
+                "status": "no_record",
+                "details": "No record in this training copy. This does not mean the site is safe."
             }
         }
 
@@ -159,11 +159,11 @@ class TrainingToolService:
             "result": {
                 "filename": clean_name or raw_input,
                 "real_type": ext,
-                "detection_ratio": "0/70",
-                "threat": "Clean",
+                "detection_ratio": "No record",
+                "threat": "No record",
                 "is_malicious": False,
-                "status": "clean",
-                "details": "No security vendors identified this file as malicious. Matches standard file structure."
+                "status": "no_record",
+                "details": "No record in this training copy. This does not mean the file is safe."
             }
         }
 

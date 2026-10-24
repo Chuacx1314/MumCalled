@@ -450,11 +450,6 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                         <span className="font-bold text-xs sm:text-sm text-white block truncate">
                           {opt.label}
                         </span>
-                        {isEmergency && (
-                          <span className="text-[10px] font-bold bg-red-500/30 text-red-300 border border-red-500/40 px-2 py-0.2 rounded-full shrink-0">
-                            Transfer to Person
-                          </span>
-                        )}
                       </div>
                       <span className="text-[11px] text-slate-400 block mt-0.5 line-clamp-1">
                         {opt.description}
@@ -465,11 +460,6 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
               })}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-800 text-center">
-              <span className="text-[11px] text-slate-500">
-                Tip: Press 1 on your keyboard or tap above to speak directly to the Fraud Desk
-              </span>
-            </div>
           </div>
         )}
 
