@@ -8,6 +8,7 @@
   "difficulty": "Normal",
   "initial_loss": "RM 0.00 (False Alarm - Zero Loss)",
   "victim_name": "Mum",
+  "victim_bank": "Maybank",
   "preview_message": "RM0.00: Maybank2u scheduled system maintenance on Sunday 12AM-3AM. Sila maklum...",
   "phase": "pre_incident",
   "is_benign": true,

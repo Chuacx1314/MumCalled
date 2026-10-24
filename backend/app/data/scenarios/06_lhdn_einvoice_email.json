@@ -6,6 +6,7 @@
   "difficulty": "Normal",
   "initial_loss": "RM 0.00 (Pre-Incident - Pending Link Click)",
   "victim_name": "Mum",
+  "victim_bank": "Maybank",
   "preview_message": "LHDN Malaysia: Notis Audit Ketidakpatuhan e-Invois 2026...",
   "phase": "pre_incident",
   "victim_persona": "56-year-old Malaysian Chinese mother running a small tailor shop. Confused by recent government e-Invois implementation. Terrified of tax penalties and audit raids. Calls child immediately upon receiving the scary email.",

@@ -6,6 +6,7 @@
   "difficulty": "Hard",
   "initial_loss": "RM 0.00 (Pre-Incident - Pending Extraction)",
   "victim_name": "Mum",
+  "victim_bank": "Maybank",
   "preview_message": "PDRM Traffic: Outstanding summons notice for vehicle WXX 8839...",
   "phase": "pre_incident",
   "victim_persona": "56-year-old Malaysian Chinese mother. Scared of traffic police fines and demerit points. Received an email on her family laptop stating she has an unpaid speeding summons with an attached ZIP file. Disturbed and calls child to verify.",

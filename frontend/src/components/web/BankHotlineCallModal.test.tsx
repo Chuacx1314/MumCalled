@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { BankHotlineCallModal } from "./BankHotlineCallModal";
-import { sendHotlineTurn } from "../../services/api";
+import { sendHotlineTurn, fetchBankMenu } from "../../services/api";
 import { audioManager } from "../../utils/audioEffects";
 
 vi.mock("../../services/api", async (importOriginal) => {
@@ -129,7 +129,7 @@ describe("BankHotlineCallModal neutral IVR (F04-P1)", () => {
   }, 10000);
 
   it("option 1 opens with the neutral officer line and does not ask for account or amount", async () => {
-    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} bankName="Maybank" />);
     const option1 = await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
     fireEvent.click(option1);
 
@@ -209,5 +209,74 @@ describe("BankHotlineCallModal freeze card (F04-P2)", () => {
     );
     expect(screen.queryByText(/Bank Officer Instructions/i)).toBeNull();
     expect(screen.queryByText(/police report/i)).toBeNull();
+  }, 10000);
+});
+
+describe("BankHotlineCallModal bank name (x05)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows no Maybank and a neutral Bank label when no bankName is given", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Thank you. What is the account number?",
+      freeze_confirmed: false,
+    } as any);
+
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    fireEvent.click(await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 }));
+    await waitFor(() =>
+      expect(
+        screen.getByText("Bank 24/7 Fraud Desk, Officer Sarah speaking. How can I help?")
+      ).toBeTruthy()
+    );
+
+    expect(document.body.textContent).toContain("Bank Fraud Hotline");
+    expect(document.body.textContent).not.toMatch(/Maybank/);
+    expect(fetchBankMenu).not.toHaveBeenCalled();
+
+    const input = screen.getByPlaceholderText("Speak to Bank Officer...");
+    fireEvent.change(input, { target: { value: "I need help" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(sendHotlineTurn).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(sendHotlineTurn).mock.calls[0][0].victim_bank).toBeUndefined();
+  }, 10000);
+
+  it("shows the given bank name when bankName is set", async () => {
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} bankName="CIMB Bank" />);
+
+    fireEvent.click(await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 }));
+    await waitFor(() =>
+      expect(
+        screen.getByText("CIMB Bank 24/7 Fraud Desk, Officer Sarah speaking. How can I help?")
+      ).toBeTruthy()
+    );
+
+    expect(document.body.textContent).toContain("CIMB Bank Fraud Hotline");
+    expect(document.body.textContent).not.toMatch(/Maybank/);
+  }, 10000);
+});
+
+describe("BankHotlineCallModal bank number (x05 rework)", () => {
+  it("shows no Maybank number and a neutral line when no bank number is given", async () => {
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+
+    expect(document.body.textContent).toContain("Your bank's fraud line");
+    expect(document.body.textContent).not.toContain("03-5891 4744");
+    expect(document.body.textContent).not.toContain("0358914744");
+  }, 10000);
+
+  it("shows the bank number it is given", async () => {
+    render(
+      <BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} bankNumber="03-6204 7788" />
+    );
+
+    await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+
+    expect(document.body.textContent).toContain("03-6204 7788");
+    expect(document.body.textContent).not.toContain("03-5891 4744");
   }, 10000);
 });

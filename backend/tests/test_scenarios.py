@@ -36,3 +36,13 @@ def test_kwsp_fake_bonus_scenario_details():
     assert scenario is not None
     assert scenario.id == "kwsp_fake_bonus"
     assert scenario.phishing_artifact.type == "apk"
+
+def test_scenario_01_detail_api_returns_victim_bank_maybank(client):
+    response = client.get("/api/scenarios/pos_laju_fpx")
+    assert response.status_code == 200
+    assert response.json()["victim_bank"] == "Maybank"
+
+def test_scenario_without_named_victim_bank_returns_none(client):
+    response = client.get("/api/scenarios/kwsp_fake_bonus")
+    assert response.status_code == 200
+    assert response.json()["victim_bank"] is None
