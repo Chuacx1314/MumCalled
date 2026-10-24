@@ -110,7 +110,8 @@ def test_debrief_endpoint_milestones_reached_on_time():
     assert "contact_bank_freeze" in milestones_by_id
     m3 = milestones_by_id["contact_bank_freeze"]
     assert m3["status"] == "reached"
-    assert m3["t_ms"] == 65000
+    # Reached at the bank's freeze order (70s), not the dial (65s): spec S2.
+    assert m3["t_ms"] == 70000
 
     # 4. lodge_police_report: reached
     assert "lodge_police_report" in milestones_by_id
@@ -292,3 +293,21 @@ def test_timeline_count_up_clock_and_descriptions():
 
     assert timeline[5]["time_formatted"] == "02:05"
     assert "Call ended" in timeline[5]["description"]
+
+def test_bank_dial_without_freeze_does_not_reach_contact_bank_freeze():
+    """
+    Spec S2: contact_bank_freeze needs a bank freeze event, not just a dial to the bank.
+    A helper who dials the bank but never gets a freeze ordered has missed the milestone.
+    """
+    event_log = [
+        {"t_ms": 0, "actor": "system", "type": "call_started", "payload": {"reason": "Call connected"}},
+        {"t_ms": 35000, "actor": "helper", "type": "dial", "payload": {"number": "997", "target": "nsrc"}},
+        {"t_ms": 65000, "actor": "helper", "type": "dial", "payload": {"number": "03-5891 4744", "target": "bank"}},
+        {"t_ms": 70000, "actor": "bank", "type": "hotline_message",
+         "payload": {"text": "Please give the account number and amount.", "role": "bank", "freeze_ordered": False}},
+    ]
+    res = client.post("/api/debrief", json={"scenario_id": "pos_laju_fpx", "events": event_log})
+    assert res.status_code == 200
+    m_bank = {m["id"]: m for m in res.json()["milestones"]}["contact_bank_freeze"]
+    assert m_bank["status"] == "missed"
+    assert m_bank["t_ms"] is None
