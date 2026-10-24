@@ -321,11 +321,32 @@ STOP_ENGAGING_REACHED = [
     "Stop all talking to him now.",
     "don't message them",
     "do not engage",
+    "Stop talking to Insp Wong.",
+    "Don't talk to him anymore",
+    "Hang up on him now.",
+    "Block that number!",
+    "ignore him, it is fake",
+    "Hang up right now",
+    "jangan balas",
+    "jangan layan",
 ]
 
 STOP_ENGAGING_MISSED = [
     "Ok",
     "just wait lah",
+    "this is a scam",
+    "scam",
+    "scammer",
+    "penipu",
+    "palsu",
+    "ignore",
+    "block",
+    "Don't contact the bank yet",
+    "do not talk to the police",
+    "Don't call 997 yet",
+    "Stop talking to the bank.",
+    "Ignore the bank for now",
+    "bukan pos laju",
 ]
 
 
