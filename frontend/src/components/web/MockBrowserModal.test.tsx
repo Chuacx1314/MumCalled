@@ -35,7 +35,7 @@ vi.mock("../../services/api", async (importOriginal) => {
           holder_name: null,
           reports: 0,
           status: "no_record",
-          message: "Tiada rekod laporan polis ditemui bagi nombor akaun ini / No adverse police reports found.",
+          message: "No record in this training copy. This does not mean the account is safe.",
         },
       };
     }),
@@ -82,7 +82,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     });
   });
 
-  it("looking up unknown account returns realistic no record", async () => {
+  it("looking up unknown account shows a neutral amber no-record card, not a green clean verdict", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="9998887776" />);
 
     const searchBtn = screen.getByRole("button", { name: /semak maklumat/i });
@@ -90,9 +90,11 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     fireEvent.submit(searchBtn.closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText(/0 laporan/i)).toBeDefined();
-      expect(screen.getByText(/tiada rekod dijumpai/i)).toBeDefined();
+      expect(screen.getByText(/no record in this training copy/i)).toBeDefined();
+      expect(screen.getByTestId("no-record-card")).toBeDefined();
     });
+    expect(screen.queryByText(/tiada rekod dijumpai/i)).toBeNull();
+    expect(screen.queryByText(/0 laporan/i)).toBeNull();
   });
 
   it("opens browser alongside the call when Browser button is clicked in WhatsAppCallModal", () => {
