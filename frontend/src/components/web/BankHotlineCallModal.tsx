@@ -532,9 +532,11 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                       <span className="text-xs font-bold text-white block">
                         Emergency Kill Switch & Account Freeze Activated
                       </span>
-                      <span className="text-[11px] font-mono text-emerald-300">
-                        {freezeResult.reference_id || "MBB-FRD-992811"}
-                      </span>
+                      {freezeResult.reference_id && (
+                        <span className="text-[11px] font-mono text-emerald-300">
+                          {freezeResult.reference_id}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <button
