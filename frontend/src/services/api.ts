@@ -155,48 +155,6 @@ export interface ForensicBlueprint {
   tailored_call_advice: string;
 }
 
-export interface InvestigateResponse {
-  scenario_id: string;
-  target: string;
-  artifact_type: string;
-  display_title: string;
-  threat_score: number;
-  risk_level: string;
-  threat_verdict: string;
-  threat_indicators: string[];
-  typosquatting_check?: TyposquattingCheck;
-  form_action_audit?: FormActionAudit;
-  actionable_remedies: string[];
-  payload_details?: Record<string, any>;
-  social_engineering_clue?: string;
-  candidate_red_flags?: CandidateRedFlag[];
-  surface_metadata?: SurfaceMetadata;
-  scan_engine_result?: ScanEngineResult;
-  web_search_results?: WebSearchItem[];
-  recommended_search_queries?: string[];
-}
-
-export interface EvaluateVerdictRequest {
-  scenario_id: string;
-  user_verdict: string; // "safe" | "suspicious" | "malicious"
-  selected_indicators: string[];
-  language?: string;
-}
-
-export interface EvaluateVerdictResponse {
-  is_accurate: boolean;
-  accuracy_score: number;
-  official_verdict: string;
-  threat_score: number;
-  risk_level: string;
-  matched_threats: string[];
-  missed_threats: string[];
-  false_alarms: string[];
-  feedback_title: string;
-  feedback_details: string;
-  suggested_call_advice: string;
-}
-
 export interface RubricCriterion {
   id: string;
   title: string;
@@ -361,69 +319,6 @@ export async function sendChatTurn(payload: ChatTurnRequest): Promise<ChatTurnRe
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.detail || `Chat turn failed: ${res.status}`);
-  }
-
-  return res.json();
-}
-
-export async function fetchInvestigation(
-  scenarioId: string,
-  targetArtifact?: string,
-  language?: string
-): Promise<InvestigateResponse> {
-  const res = await fetch(`${API_BASE}/api/investigate`, {
-    method: "POST",
-    headers: getHeaders(),
-    body: JSON.stringify({
-      scenario_id: scenarioId,
-      target_artifact: targetArtifact,
-      language: language || "chinese",
-    }),
-  });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Investigation failed: ${res.status}`);
-  }
-
-  return res.json();
-}
-
-export async function evaluateSandboxVerdict(
-  payload: EvaluateVerdictRequest
-): Promise<EvaluateVerdictResponse> {
-  const res = await fetch(`${API_BASE}/api/investigate/evaluate`, {
-    method: "POST",
-    headers: getHeaders(),
-    body: JSON.stringify(payload),
-  });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Evaluation failed: ${res.status}`);
-  }
-
-  return res.json();
-}
-
-export async function fetchDebriefGrade(
-  scenarioId: string,
-  conversationHistory: ChatMessageItem[],
-  callDuration: string = "00:00"
-): Promise<GradeResponse> {
-  const res = await fetch(`${API_BASE}/api/grade`, {
-    method: "POST",
-    headers: getHeaders(),
-    body: JSON.stringify({
-      scenario_id: scenarioId,
-      conversation_history: conversationHistory,
-      call_duration: callDuration,
-    }),
-  });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Grading failed: ${res.status}`);
   }
 
   return res.json();

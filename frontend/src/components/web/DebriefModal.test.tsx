@@ -105,7 +105,6 @@ vi.mock("../../services/api", async (importOriginal) => {
         ],
       };
     }),
-    fetchDebriefGrade: vi.fn(async () => null),
     askDebriefQuestion: vi.fn(async (scenarioId: string, question: string, eventLog: CallEventItem[]) => {
       return {
         scenario_id: scenarioId,

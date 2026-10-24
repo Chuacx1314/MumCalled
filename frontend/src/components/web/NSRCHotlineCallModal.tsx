@@ -14,6 +14,8 @@ import { audioManager } from "../../utils/audioEffects";
 import { sendHotlineTurn, type NSRCTurnResponse, type HotlineTurnResponse, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
 
+const HOTLINE_BUSY_LINE ="Line busy, please try again.";
+
 interface NSRCHotlineCallModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -179,33 +181,12 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
         setStage("freeze_success");
       }
     } catch (err) {
+      // Failed turn: no freeze is recorded. The line is neutral so the user retries for real.
       console.error("NSRC call turn error:", err);
-      const isEvidence = msg.toLowerCase().includes("cimb") || msg.toLowerCase().includes("7029") || msg.toLowerCase().includes("rm");
-      
-      let fallbackReply = "";
-      if (isEvidence) {
-        fallbackReply = `Insp. Rozlan received: Beneficiary ${evidenceData?.mule_bank || "CIMB Bank"} account ${evidenceData?.mule_account || "7012984123"}, amount ${evidenceData?.loss_amount || "RM 4,850.00"}. Inter-bank stop-payment issued via PayNet! Official Ref: NSRC-2026-997812. Hang up now and call your mother back immediately to verify her Maybank Kill Switch!`;
-        setFreezeResult({
-          reply: fallbackReply,
-          freeze_confirmed: true,
-          reference_id: "NSRC-2026-997812",
-          officer_name: "Insp. Rozlan (NSRC / CCID)",
-          mule_bank: evidenceData?.mule_bank || "CIMB Bank",
-          mule_account: evidenceData?.mule_account || "7012984123",
-          loss_amount: evidenceData?.loss_amount || "RM 4,850.00",
-          next_action_advice: "Call your mother back immediately to confirm Maybank Kill Switch is active, then proceed to the nearest police station.",
-        });
-        setStage("freeze_success");
-      } else {
-        fallbackReply = "Understood. If this unauthorized transfer occurred recently, we have inter-bank emergency powers via PayNet to freeze the funds. Please state the recipient bank name, the mule account number, and the exact amount transferred immediately.";
-      }
-
       setMessages((prev) => [
         ...prev,
-        { role: "officer", content: fallbackReply, timestamp: "Just now" },
+        { role: "officer", content: HOTLINE_BUSY_LINE, timestamp: "Just now" },
       ]);
-
-      audioManager.speak(fallbackReply);
     } finally {
       setIsLoading(false);
     }
