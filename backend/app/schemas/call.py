@@ -1,11 +1,14 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
+
+# The five actors that can appear in a call's event log (same list as the frontend's EventActor).
+CallActor = Literal["helper", "mum", "nsrc", "bank", "system"]
 
 class CallEvent(BaseModel):
     type: str  # e.g. "fact_revealed", "evidence_sent", "call_ended", "action_taken", "tool_rejected", "link_clicked"
     payload: Dict[str, Any] = Field(default_factory=dict)
     t_ms: Optional[int] = 0
-    actor: Optional[str] = "helper"
+    actor: CallActor = "system"
 
 class CallState(BaseModel):
     call_id: str
@@ -15,7 +18,7 @@ class CallState(BaseModel):
     money_lost: float = 0.0
     frozen: bool = False
     ended: bool = False
-    events: List[Dict[str, Any]] = Field(default_factory=list)
+    events: List[CallEvent] = Field(default_factory=list)
 
 class StartCallRequest(BaseModel):
     scenario_id: str

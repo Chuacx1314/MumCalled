@@ -1,24 +1,4 @@
-export type EventActor = "helper" | "mum" | "nsrc" | "bank" | "system";
-
-export type CallEventType =
-  | "message"
-  | "fact_revealed"
-  | "evidence_sent"
-  | "action_taken"
-  | "dial"
-  | "hotline_message"
-  | "tool_opened"
-  | "tool_query"
-  | "tool_result"
-  | "link_clicked"
-  | "call_ended";
-
-export interface CallEventRecord {
-  t_ms: number;
-  actor: EventActor;
-  type: CallEventType;
-  payload: Record<string, any>;
-}
+import type { CallEventItem, EventActor } from "./api";
 
 export interface ReplayedMessage {
   actor: EventActor;
@@ -71,7 +51,7 @@ export interface ScreenState {
 }
 
 export function replayScreenState(
-  events: CallEventRecord[],
+  events: CallEventItem[],
   atTimeMs?: number
 ): ScreenState {
   const cutoff = atTimeMs !== undefined ? atTimeMs : Number.POSITIVE_INFINITY;

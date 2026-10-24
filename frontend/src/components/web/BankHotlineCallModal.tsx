@@ -13,6 +13,7 @@ import {
   Headphones,
 } from "lucide-react";
 import { audioManager } from "../../utils/audioEffects";
+import { globalEventLogger } from "../../services/eventLogger";
 import {
   sendHotlineTurn,
   fetchBankMenu,
@@ -247,6 +248,9 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         conversation_history: apiHistory,
         language: "english",
       });
+
+      // Log the bank officer's reply so the debrief can see whether a freeze was ordered (spec S2).
+      globalEventLogger.recordHotlineMessage("bank", res.reply, "bank", Boolean(res.freeze_confirmed));
 
       setMessages((prev) => [
         ...prev,

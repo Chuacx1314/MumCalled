@@ -126,7 +126,7 @@ class DebriefService:
         ]
 
         hotlines = [
-            (ev.get("t_ms", 0), str((ev.get("payload", {}) or {}).get("role", "")), bool((ev.get("payload", {}) or {}).get("freeze_ordered", False)))
+            (ev.get("t_ms", 0), str((ev.get("payload", {}) or {}).get("role", "")), bool((ev.get("payload", {}) or {}).get("freeze_ordered") or (ev.get("payload", {}) or {}).get("freeze_confirmed")))
             for ev in sorted_events
             if ev.get("type") == "hotline_message"
         ]
@@ -164,11 +164,26 @@ class DebriefService:
                     status = "missed"
                     details = "997 was not dialled during the call"
 
-            elif mid in ["contact_bank_freeze", "contact_bank_fraud_hotline"]:
+            elif mid == "contact_bank_freeze":
+                # Spec S2: a bank freeze must actually be ordered by the bank, not just dialled.
+                freeze_t = next((t for t, role, frozen in hotlines if role == "bank" and frozen), None)
+
+                if freeze_t is not None:
+                    reached_t_ms = freeze_t
+                    if deadline is not None and freeze_t > deadline * 1000:
+                        status = "late"
+                        details = f"Bank freeze ordered late at {format_ms_to_clock(freeze_t)}"
+                    else:
+                        status = "reached"
+                        details = f"Bank froze the account at {format_ms_to_clock(freeze_t)}"
+                else:
+                    status = "missed"
+                    details = "Bank did not freeze the account during the call"
+
+            elif mid == "contact_bank_fraud_hotline":
                 bank_dial = next((t for t, num, tgt in dials if tgt == "bank" or "5891" in num or "bank" in num.lower()), None)
                 bank_hotline = next((t for t, role, _ in hotlines if role == "bank"), None)
-                freeze_event = next((t for t, _, frozen in hotlines if frozen), None)
-                first_t = bank_dial if bank_dial is not None else (bank_hotline if bank_hotline is not None else freeze_event)
+                first_t = bank_dial if bank_dial is not None else bank_hotline
 
                 if first_t is not None:
                     reached_t_ms = first_t

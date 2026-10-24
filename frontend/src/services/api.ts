@@ -562,7 +562,6 @@ export interface SemakMuleResponse {
   official_advisory_en: string;
   official_advisory_bm?: string;
   official_advisory_zh?: string;
-  ccid_action_prompt: string;
 }
 
 export async function checkSemakMule(payload: SemakMuleRequest): Promise<SemakMuleResponse> {
@@ -706,10 +705,27 @@ export async function lookupTrainingTool(payload: ToolLookupRequest): Promise<To
   return res.json();
 }
 
+export type EventActor = "helper" | "mum" | "nsrc" | "bank" | "system";
+
+export type CallEventType =
+  | "call_started"
+  | "message"
+  | "fact_revealed"
+  | "evidence_sent"
+  | "action_taken"
+  | "tool_rejected"
+  | "dial"
+  | "hotline_message"
+  | "tool_opened"
+  | "tool_query"
+  | "tool_result"
+  | "link_clicked"
+  | "call_ended";
+
 export interface CallEventItem {
   t_ms: number;
-  actor: "helper" | "mum" | "nsrc" | "bank" | "system";
-  type: string;
+  actor: EventActor;
+  type: CallEventType;
   payload: Record<string, any>;
 }
 
@@ -776,11 +792,21 @@ export interface DebriefEvaluationResponse {
   missed_count: number;
 }
 
+export interface PastCallSummaryPayload {
+  call_id: string;
+  scenario_id: string;
+  date: string;
+  score: number;
+  missed_milestones: string[];
+  harmful_advice: string[];
+  key_milestone_times: Record<string, string>;
+}
+
 export async function fetchDebriefEvaluation(
   scenarioId: string,
   eventLog: CallEventItem[] = [],
   callId?: string,
-  pastSummaries?: any[]
+  pastSummaries?: PastCallSummaryPayload[]
 ): Promise<DebriefEvaluationResponse> {
   const res = await fetch(`${API_BASE}/api/debrief`, {
     method: "POST",

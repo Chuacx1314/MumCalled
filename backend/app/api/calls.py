@@ -29,7 +29,7 @@ def get_call_state(call_id: str):
 @router.post("/{call_id}/events")
 def record_call_event(call_id: str, event: CallEvent):
     try:
-        return call_service.record_event(call_id, event.model_dump())
+        return call_service.record_event(call_id, event)
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 

@@ -28,7 +28,6 @@ class SemakMuleService:
                 "advisory_en": "WARNING: This bank account is actively listed on PDRM CCID SemakMule as a mule account (Akaun Keldai) associated with fake courier FPX phishing syndicates. Do NOT transfer funds.",
                 "advisory_bm": "AMARAN: Akaun bank ini berada dalam pangkalan data SemakMule PDRM JSJK sebagai akaun keldai sindiket pancingan data FPX. JANGAN buat sebarang transaksi.",
                 "advisory_zh": "警告：该银行账户已被马来西亚皇家警察商业罪案调查局（PDRM CCID）SemakMule 列为活跃的钱骡账户（Akaun Keldai），涉及虚假包裹 FPX 钓鱼诈骗。切勿转账！",
-                "action_prompt": "Immediately freeze your banking access via Kill Switch. If funds were transferred within 24 hours, call NSRC 997 immediately."
             },
             "702910828812": {
                 "bank_name": "CIMB Bank",
@@ -45,7 +44,6 @@ class SemakMuleService:
                 "advisory_en": "WARNING: This bank account is flagged by JSJK Commercial Crime as a mule account used in unauthorized FPX payment interception.",
                 "advisory_bm": "AMARAN: Akaun ini dikenal pasti oleh JSJK sebagai akaun keldai bagi penipuan pemintasan FPX tidak sah.",
                 "advisory_zh": "警告：此账户已被商业罪案调查局确定为非法拦截 FPX 款项的钱骡账户。",
-                "action_prompt": "Activate Kill Switch and call NSRC 997 immediately."
             },
             "8009214812": {
                 "bank_name": "CIMB Bank",
@@ -63,7 +61,6 @@ class SemakMuleService:
                 "advisory_en": "CRITICAL ALERT: This account has 23 commercial crime police reports lodged against it for extorting victims under the guise of fake Bukit Aman police arrest warrants.",
                 "advisory_bm": "AMARAN KRITIKAL: Akaun ini mempunyai 23 laporan polis jenayah komersial kerana memeras ugut mangsa melalui penyamaran waran tangkap polis Bukit Aman.",
                 "advisory_zh": "严重警报：此账户已被提交 23 份商业罪案警报，涉案团伙假借武吉阿曼警察逮捕令勒索受害者。",
-                "action_prompt": "Hang up immediately. Police officers never request transfers to 'audit accounts' via telephone or WhatsApp. Call NSRC 997."
             }
         },
         "phone_number": {
@@ -80,7 +77,6 @@ class SemakMuleService:
                 "advisory_en": "CRITICAL: This phone number has been flagged in 19 police reports across Selangor and Penang for impersonating Bukit Aman police officers.",
                 "advisory_bm": "AMARAN: Nombor telefon ini telah dilaporkan dalam 19 kes polis menyamar sebagai pegawai polis Bukit Aman.",
                 "advisory_zh": "严重警告：此号码在雪兰莪和槟城的 19 份警方报案中被标记为冒充武吉阿曼警官进行电话诈骗。",
-                "action_prompt": "Block this number immediately. Do not disclose personal MyKad IC, banking credentials, or family details."
             },
             "0183921849": {
                 "report_count": 7,
@@ -94,7 +90,6 @@ class SemakMuleService:
                 "advisory_en": "HIGH RISK: Flagged in 7 reports for distributing malicious Android APK packages via hijacked messaging accounts.",
                 "advisory_bm": "RISIKO TINGGI: Dilaporkan dalam 7 kes mengedarkan pakej APK hasad melalui akaun mesej yang digodam.",
                 "advisory_zh": "高风险：在 7 起报案中被标记为通过被劫持的即时通讯账户散布恶意 Android APK 木马。",
-                "action_prompt": "Do not download any APK files sent from this number. Delete installation packages immediately."
             },
             "0132111222": {
                 "report_count": 0,
@@ -106,7 +101,6 @@ class SemakMuleService:
                 "advisory_en": "OFFICIAL VERIFIED: This is the official Royal Malaysia Police (PDRM) CCID Scam Response Infoline WhatsApp channel (013-211 1222). It is safe and verified.",
                 "advisory_bm": "DISAHKAN RASMI: Ini adalah saluran Infoline WhatsApp rasmi Jabatan Siasatan Jenayah Komersial (JSJK) PDRM (013-211 1222).",
                 "advisory_zh": "官方验证：此号码为马来西亚皇家警察商业罪案调查局（PDRM CCID）官方反诈 WhatsApp 专线（013-211 1222），安全属实。",
-                "action_prompt": "You can safely consult this official police line for inquiries regarding scam cases."
             }
         }
     }
@@ -159,7 +153,6 @@ class SemakMuleService:
                 official_advisory_en=rec["advisory_en"],
                 official_advisory_bm=rec.get("advisory_bm"),
                 official_advisory_zh=rec.get("advisory_zh"),
-                ccid_action_prompt=rec["action_prompt"]
             )
 
         # 2. Check dynamic scenarios for matching accounts or phone numbers
@@ -187,7 +180,6 @@ class SemakMuleService:
                     official_advisory_en="CAUTION: This phone number utilizes a Malaysian 015 VoIP virtual prefix, commonly rented by overseas syndicates for spoofed outbound robocalls.",
                     official_advisory_bm="PERHATIAN: Nombor ini menggunakan awalan VoIP 015 yang sering disewa oleh sindiket luar negara bagi panggilan palsu.",
                     official_advisory_zh="提示：该号码使用马来西亚 015 VoIP 虚拟专线前缀，此类号段常被境外诈骗呼叫中心租用伪造本地来电。",
-                    ccid_action_prompt="Never verify banking or police matters over incoming VoIP calls. Dial back using official directory numbers."
                 )
 
         # 4. Clean verdict for legitimate/unflagged entities
@@ -207,7 +199,6 @@ class SemakMuleService:
             official_advisory_en="No commercial crime police reports have been filed against this entity on the PDRM CCID SemakMule portal. Always remain vigilant and never disclose banking passwords or TACs.",
             official_advisory_bm="Tiada rekod laporan polis komersial difailkan terhadap entiti ini dalam pangkalan data SemakMule JSJK. Sentiasa berwaspada dan jangan kongsi kata laluan atau TAC.",
             official_advisory_zh="在警方商业罪案调查局 SemakMule 系统中未查获针对此对象的报案记录。在转账前仍需保持警惕，切勿泄露银行密码或 TAC 验证码。",
-            ccid_action_prompt="Double check recipient identity with official organizations before initiating any financial transaction."
         )
 
     @classmethod
@@ -249,7 +240,6 @@ class SemakMuleService:
                                 official_advisory_en=m_truth.get("warning") or f"ALERT: Flagged in {m_truth.get('reports', 14)} police reports.",
                                 official_advisory_bm=f"AMARAN: Akaun ini dilaporkan dalam {m_truth.get('reports', 14)} kes penipuan.",
                                 official_advisory_zh=f"警报：该账户在 {m_truth.get('reports', 14)} 起报案中被标记为涉案钱骡账户。",
-                                ccid_action_prompt="Refuse all demands and immediately secure your banking credentials."
                             )
 
             text_dump = f"{sc.incident_outline} {sc.initial_call_opener} {sc.initial_chat_message} "
@@ -275,7 +265,6 @@ class SemakMuleService:
                     official_advisory_en=f"ALERT: This entity is flagged under police operation records associated with '{sc.title}'. Do NOT proceed with any fund transfers or approvals.",
                     official_advisory_bm=f"AMARAN: Entiti ini ditandai dalam rekod operasi polis berkaitan '{sc.title}'. JANGAN teruskan transaksi.",
                     official_advisory_zh=f"警报：该对象在与 '{sc.title}' 相关的警方专项行动记录中被标记，请立即终止一切转账。",
-                    ccid_action_prompt="Refuse all demands and immediately secure your banking credentials."
                 )
 
         return None

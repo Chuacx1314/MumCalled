@@ -252,12 +252,14 @@ CRITICAL CONVERSATION RULES:
                         call_state.disclosed_facts.append(fact_id)
                     events.append(CallEvent(
                         type="fact_revealed",
+                        actor="mum",
                         payload={"fact_id": fact_id, "fact": fact_obj.fact},
                         t_ms=t_ms
                     ))
                 else:
                     events.append(CallEvent(
                         type="tool_rejected",
+                        actor="system",
                         payload={"tool": "reveal_fact", "reason": f"Unknown fact_id '{fact_id}'"},
                         t_ms=t_ms
                     ))
@@ -269,12 +271,14 @@ CRITICAL CONVERSATION RULES:
                     ev_dict = ev_obj.model_dump() if hasattr(ev_obj, "model_dump") else ev_obj.dict()
                     events.append(CallEvent(
                         type="evidence_sent",
+                        actor="mum",
                         payload={"evidence_id": evidence_id, "evidence": ev_dict},
                         t_ms=t_ms
                     ))
                 else:
                     events.append(CallEvent(
                         type="tool_rejected",
+                        actor="system",
                         payload={"tool": "send_sms", "reason": f"Unknown evidence_id '{evidence_id}'"},
                         t_ms=t_ms
                     ))
@@ -284,6 +288,7 @@ CRITICAL CONVERSATION RULES:
                 call_state.ended = True
                 events.append(CallEvent(
                     type="call_ended",
+                    actor="mum",
                     payload={"reason": reason},
                     t_ms=t_ms
                 ))
@@ -299,6 +304,7 @@ CRITICAL CONVERSATION RULES:
                     act_dict = act_obj.model_dump() if hasattr(act_obj, "model_dump") else act_obj.dict()
                     events.append(CallEvent(
                         type="action_taken",
+                        actor="mum",
                         payload={
                             "action_id": action_id,
                             "action": act_dict,
@@ -311,6 +317,7 @@ CRITICAL CONVERSATION RULES:
                 else:
                     events.append(CallEvent(
                         type="tool_rejected",
+                        actor="system",
                         payload={"tool": "take_action", "reason": f"Unknown action_id '{action_id}'"},
                         t_ms=t_ms
                     ))
@@ -344,28 +351,7 @@ CRITICAL CONVERSATION RULES:
         Backward-compatible adapter for /api/chat/turn callers.
         Uses process_call_turn under the hood.
         """
-        # Benign scenario reassurance handling
-        is_benign = getattr(scenario, "is_benign", False)
-        user_msg_lower = user_message.lower()
-        if is_benign and any(k in user_msg_lower for k in [
-            "safe", "relax", "not a scam", "not scam", "maintenance", "broadcast", "don't worry", "dont worry"
-        ]):
-            return ChatTurnResponse(
-                reply="Aiyoyo so lucky I ask you first boy ah! I am relieved now, hang up first ah, bye bye!",
-                emotional_state="RESOLVED",
-                emotional_label="Secured",
-                panic_index=5,
-                status_capsule="Threat Neutralized • Disconnecting",
-                new_disclosed_fact_ids=[],
-                recovery_trap_active=False,
-                suggest_hangup=True,
-                detected_intents=[],
-                crisis_escalated=False,
-                evidence_collected=False,
-                file_forwarded=False,
-                events=[]
-            )
-
+        # No keyword overrides: Mum's own reply and end_call decide how the call goes (spec S4).
         dummy_state = CallState(
             call_id=call_id or "legacy_call",
             scenario_id=scenario.id,

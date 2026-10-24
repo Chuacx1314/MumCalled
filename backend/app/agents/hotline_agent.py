@@ -77,13 +77,16 @@ class HotlineAgent:
         if acc_match:
             extracted["mule_account"] = acc_match.group(0)
 
-        # Amount
-        amt_match = re.search(r"(?:RM|rm)\s*[\d,]+(?:\.\d{2})?|\b[\d,]{3,}(?:\.\d{2})?\b", text)
-        if amt_match:
-            val = amt_match.group(0).strip()
-            if not val.upper().startswith("RM"):
-                val = f"RM {val}"
-            extracted["loss_amount"] = val
+        # Amount: an explicit "RM" amount, or a bare number short enough not to be an account number
+        rm_match = re.search(r"(?:RM|rm)\s*[\d,]+(?:\.\d{2})?", text)
+        if rm_match:
+            extracted["loss_amount"] = rm_match.group(0).strip()
+        else:
+            for bare in re.finditer(r"\b[\d,]{3,}(?:\.\d{2})?\b", text):
+                digits = re.sub(r"\D", "", bare.group(0))
+                if len(digits) <= 6:
+                    extracted["loss_amount"] = f"RM {bare.group(0).strip()}"
+                    break
 
         return extracted
 
@@ -314,7 +317,9 @@ Respond strictly in JSON format:
                     ref_id = None
                     sanitized_advice = f"State the {missing_str} to execute PayNet stop-payment."
 
-        # Hard invariant: update call state if freeze_confirmed and call_id provided
+        # Hard invariant: the frozen flag is earned only by the deterministic required-details check,
+        # never by the LLM's freeze_confirmed alone.
+        freeze_confirmed = bool(freeze_confirmed and has_required)
         if freeze_confirmed and request.call_id:
             from app.services.call_service import call_service
             call = call_service.get_call(request.call_id)

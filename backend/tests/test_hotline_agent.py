@@ -251,3 +251,36 @@ def test_bank_officer_overrides_llm_if_llm_claims_freeze_without_details(client,
     call_res = client.get(f"/api/calls/{call_id}")
     assert call_res.status_code == 200
     assert call_res.json()["frozen"] is False
+
+def test_bank_freeze_not_earned_by_account_number_alone(client, fake_llm):
+    """
+    Seam 1 (spec S1): The bank freezes only when the caller gives BOTH the account
+    number and the transaction amount. An account number alone must not count as
+    the amount, and a freeze claimed by the LLM must not set the call's frozen flag.
+    """
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Account 7012984123 frozen. Reference: MBB-FRD-992811.", "freeze_confirmed": true, "reference_id": "MBB-FRD-992811"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Please freeze account 7012984123 now!",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is False
+    assert data["reference_id"] is None
+    assert "transaction amount" in data["required_details_missing"]
+
+    call_data = client.get(f"/api/calls/{call_id}").json()
+    assert call_data["frozen"] is False

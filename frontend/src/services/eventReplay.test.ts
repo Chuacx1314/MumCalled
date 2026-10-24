@@ -1,12 +1,10 @@
 import { describe, it, expect } from "vitest";
-import {
-  replayScreenState,
-  type CallEventRecord,
-} from "./eventReplay";
+import { replayScreenState } from "./eventReplay";
+import type { CallEventItem } from "./api";
 
 describe("Event Replay - Slice 1: Dialogue and Call Lifecycle (Seam 2)", () => {
   it("rebuilds dialogue and call status accurately at different points in time", () => {
-    const events: CallEventRecord[] = [
+    const events: CallEventItem[] = [
       {
         t_ms: 0,
         actor: "mum",
@@ -65,7 +63,7 @@ describe("Event Replay - Slice 1: Dialogue and Call Lifecycle (Seam 2)", () => {
   });
 
   it("rebuilds facts, evidence, and harmful action consequences across time", () => {
-    const events: CallEventRecord[] = [
+    const events: CallEventItem[] = [
       {
         t_ms: 100,
         actor: "mum",
@@ -124,7 +122,7 @@ describe("Event Replay - Slice 1: Dialogue and Call Lifecycle (Seam 2)", () => {
   });
 
   it("rebuilds dialer, hotline conversation, browser tools, queries, results, and link clicks", () => {
-    const events: CallEventRecord[] = [
+    const events: CallEventItem[] = [
       {
         t_ms: 200,
         actor: "helper",

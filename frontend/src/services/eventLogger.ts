@@ -1,17 +1,20 @@
-import type { CallEventRecord, EventActor, CallEventType } from "./eventReplay";
-import { recordCallEvent, type CallEventItem } from "./api";
+import { recordCallEvent, type CallEventItem, type CallEventType, type EventActor } from "./api";
+import { readJson, writeJson } from "./safeStorage";
 
 const STORAGE_KEY_LATEST_LOG = "mumcalled_latest_event_log";
 const STORAGE_KEY_CALL_LOGS_PREFIX = "mumcalled_call_log_";
 
 export class EventLogger {
-  private events: CallEventRecord[] = [];
+  private events: CallEventItem[] = [];
   private answeredAt: number | null = null;
   private callId: string | null = null;
+  // The backend call id events are posted to. Only set when the caller gives a real one.
+  private serverCallId: string | null = null;
 
   startSession(answeredAtMs?: number, callId?: string): void {
     this.answeredAt = answeredAtMs !== undefined ? answeredAtMs : Date.now();
     this.callId = callId || `call_${Date.now()}`;
+    this.serverCallId = callId || null;
     this.events = [];
   }
 
@@ -27,8 +30,9 @@ export class EventLogger {
     actor: EventActor,
     type: CallEventType,
     payload: Record<string, any> = {},
-    customMs?: number
-  ): CallEventRecord {
+    customMs?: number,
+    postToCallId?: string
+  ): CallEventItem {
     const t_ms =
       customMs !== undefined
         ? customMs
@@ -36,7 +40,7 @@ export class EventLogger {
           ? Math.max(0, Date.now() - this.answeredAt)
           : 0;
 
-    const record: CallEventRecord = {
+    const record: CallEventItem = {
       t_ms,
       actor,
       type,
@@ -45,8 +49,9 @@ export class EventLogger {
 
     this.events.push(record);
 
-    if (this.callId) {
-      recordCallEvent(this.callId, record).catch((err) => {
+    const target = postToCallId ?? this.serverCallId;
+    if (target) {
+      recordCallEvent(target, record).catch((err) => {
         console.warn("Error dispatching event to backend:", err);
       });
     }
@@ -54,23 +59,23 @@ export class EventLogger {
     return record;
   }
 
-  recordMessage(actor: EventActor, text: string, customMs?: number): CallEventRecord {
+  recordMessage(actor: EventActor, text: string, customMs?: number): CallEventItem {
     return this.record(actor, "message", { text }, customMs);
   }
 
-  recordFactRevealed(factId: string, payload: Record<string, any> = {}, customMs?: number): CallEventRecord {
+  recordFactRevealed(factId: string, payload: Record<string, any> = {}, customMs?: number): CallEventItem {
     return this.record("mum", "fact_revealed", { fact_id: factId, ...payload }, customMs);
   }
 
-  recordEvidenceSent(evidenceId: string, payload: Record<string, any> = {}, customMs?: number): CallEventRecord {
+  recordEvidenceSent(evidenceId: string, payload: Record<string, any> = {}, customMs?: number): CallEventItem {
     return this.record("mum", "evidence_sent", { evidence_id: evidenceId, ...payload }, customMs);
   }
 
-  recordActionTaken(actionId: string, cost?: number, payload: Record<string, any> = {}, customMs?: number): CallEventRecord {
+  recordActionTaken(actionId: string, cost?: number, payload: Record<string, any> = {}, customMs?: number): CallEventItem {
     return this.record("mum", "action_taken", { action_id: actionId, cost, ...payload }, customMs);
   }
 
-  recordDial(number: string, target?: string, customMs?: number): CallEventRecord {
+  recordDial(number: string, target?: string, customMs?: number): CallEventItem {
     return this.record("helper", "dial", { number, target }, customMs);
   }
 
@@ -80,103 +85,62 @@ export class EventLogger {
     role?: "nsrc" | "bank",
     freezeOrdered?: boolean,
     customMs?: number
-  ): CallEventRecord {
+  ): CallEventItem {
     return this.record(actor, "hotline_message", { text, role, freeze_ordered: freezeOrdered }, customMs);
   }
 
-  recordToolOpened(tool: string, customMs?: number): CallEventRecord {
+  recordToolOpened(tool: string, customMs?: number): CallEventItem {
     return this.record("helper", "tool_opened", { tool }, customMs);
   }
 
-  recordToolQuery(tool: string, query: string, bank?: string, customMs?: number): CallEventRecord {
+  recordToolQuery(tool: string, query: string, bank?: string, customMs?: number): CallEventItem {
     return this.record("helper", "tool_query", { tool, query, bank }, customMs);
   }
 
-  recordToolResult(tool: string, result: any, found?: boolean, customMs?: number): CallEventRecord {
+  recordToolResult(tool: string, result: any, found?: boolean, customMs?: number): CallEventItem {
     return this.record("system", "tool_result", { tool, result, found }, customMs);
   }
 
-  recordLinkClicked(url: string, label?: string, isTrap?: boolean, customMs?: number): CallEventRecord {
+  recordLinkClicked(url: string, label?: string, isTrap?: boolean, customMs?: number): CallEventItem {
     return this.record("helper", "link_clicked", { url, label, is_trap: Boolean(isTrap) }, customMs);
   }
 
-  recordCallEnded(reason: string = "hangup", by: EventActor = "helper", customMs?: number): CallEventRecord {
+  recordCallEnded(reason: string = "hangup", by: EventActor = "helper", customMs?: number): CallEventItem {
     return this.record(by, "call_ended", { reason, by }, customMs);
   }
 
-  getEvents(): CallEventRecord[] {
+  getEvents(): CallEventItem[] {
     return [...this.events];
   }
 
-  endSession(reason: string = "hangup", by: EventActor = "helper"): CallEventRecord[] {
+  endSession(reason: string = "hangup", by: EventActor = "helper"): CallEventItem[] {
     this.recordCallEnded(reason, by);
     const finalEvents = [...this.events];
 
-    try {
-      if (typeof localStorage !== "undefined") {
-        const json = JSON.stringify(finalEvents);
-        localStorage.setItem(STORAGE_KEY_LATEST_LOG, json);
-        if (this.callId) {
-          localStorage.setItem(`${STORAGE_KEY_CALL_LOGS_PREFIX}${this.callId}`, json);
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to persist event log to localStorage:", e);
+    writeJson(STORAGE_KEY_LATEST_LOG, finalEvents);
+    if (this.callId) {
+      writeJson(`${STORAGE_KEY_CALL_LOGS_PREFIX}${this.callId}`, finalEvents);
     }
 
     return finalEvents;
   }
 
-  getLatestFinishedLog(): CallEventRecord[] | null {
+  getLatestFinishedLog(): CallEventItem[] | null {
     if (this.events.length > 0 && this.events.some((e) => e.type === "call_ended")) {
       return [...this.events];
     }
-    try {
-      if (typeof localStorage !== "undefined") {
-        const stored = localStorage.getItem(STORAGE_KEY_LATEST_LOG);
-        if (stored) {
-          return JSON.parse(stored);
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to read latest finished log:", e);
-    }
-    return null;
+    return readJson<CallEventItem[]>(STORAGE_KEY_LATEST_LOG);
   }
 
-  getStoredLogForCall(callId: string): CallEventRecord[] | null {
-    try {
-      if (typeof localStorage !== "undefined") {
-        const stored = localStorage.getItem(`${STORAGE_KEY_CALL_LOGS_PREFIX}${callId}`);
-        if (stored) {
-          return JSON.parse(stored);
-        }
-      }
-    } catch (e) {
-      console.warn(`Failed to read stored log for call ${callId}:`, e);
-    }
-    return null;
+  getStoredLogForCall(callId: string): CallEventItem[] | null {
+    return readJson<CallEventItem[]>(`${STORAGE_KEY_CALL_LOGS_PREFIX}${callId}`);
   }
 }
 
 // Global default singleton instance for app-wide sharing
 export const globalEventLogger = new EventLogger();
 
-// Standalone function wrappers for functional usage
-export function setCallAnsweredTimestamp(ts: number = Date.now()) {
-  globalEventLogger.startSession(ts);
-}
-
-export function getCallAnsweredTimestamp(): number | null {
-  return globalEventLogger.getAnsweredAt();
-}
-
-export function getElapsedMs(): number {
-  const ans = globalEventLogger.getAnsweredAt();
-  if (!ans) return 0;
-  return Math.max(0, Date.now() - ans);
-}
-
+// Used by MockBrowserModal to record an event against the call that is currently running.
 export function recordEvent(
   event: {
     actor?: EventActor;
@@ -189,19 +153,6 @@ export function recordEvent(
   const actor = event.actor || "helper";
   const type = event.type as CallEventType;
   const payload = event.payload || {};
-  const rec = globalEventLogger.record(actor, type, payload, event.t_ms);
-  if (callId) {
-    recordCallEvent(callId, rec).catch((err) => {
-      console.warn("Error dispatching event to backend:", err);
-    });
-  }
-  return rec;
-}
-
-export function getEventLog(): CallEventItem[] {
-  return globalEventLogger.getEvents();
-}
-
-export function clearEventLog() {
-  globalEventLogger.startSession();
+  // record() posts once: to callId when given, otherwise to the session's call id.
+  return globalEventLogger.record(actor, type, payload, event.t_ms, callId);
 }

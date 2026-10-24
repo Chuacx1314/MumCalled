@@ -1,7 +1,7 @@
 import re
 import uuid
 from typing import Dict, Optional, List, Any
-from app.schemas.call import CallState, StartCallResponse, CallTurnResponse
+from app.schemas.call import CallEvent, CallState, StartCallResponse, CallTurnResponse
 from app.services.scenario_service import scenario_service
 
 class CallService:
@@ -55,12 +55,12 @@ class CallService:
     def get_call(self, call_id: str) -> Optional[CallState]:
         return self._calls.get(call_id)
 
-    def record_event(self, call_id: str, event_data: Dict[str, Any]) -> Dict[str, Any]:
+    def record_event(self, call_id: str, event: CallEvent) -> CallEvent:
         state = self.get_call(call_id)
         if not state:
             raise ValueError(f"Call '{call_id}' not found")
-        state.events.append(event_data)
-        return event_data
+        state.events.append(event)
+        return event
 
     async def process_turn(
         self,

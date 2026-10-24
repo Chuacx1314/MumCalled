@@ -1,4 +1,7 @@
-import type { DebriefEvaluationResponse } from "./api";
+import type { DebriefEvaluationResponse, PastCallSummaryPayload } from "./api";
+import { readJson, writeJson, removeItem } from "./safeStorage";
+
+export type { PastCallSummaryPayload };
 
 export interface PastCallRecord {
   call_id: string;
@@ -25,54 +28,21 @@ export interface SkillTrend {
   recent_history: boolean[];
 }
 
-export interface PastCallSummaryPayload {
-  call_id: string;
-  scenario_id: string;
-  date: string;
-  score: number;
-  missed_milestones: string[];
-  harmful_advice: string[];
-  key_milestone_times: Record<string, string>;
-}
-
 const STORAGE_KEY = "mumcalled_past_calls_v1";
 
 export function getPastCalls(): PastCallRecord[] {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return [];
-  }
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed;
-  } catch (err) {
-    console.warn("Failed to load past calls from localStorage:", err);
-    return [];
-  }
+  const parsed = readJson<unknown>(STORAGE_KEY);
+  return Array.isArray(parsed) ? (parsed as PastCallRecord[]) : [];
 }
 
 export function savePastCall(record: PastCallRecord): void {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return;
-  }
-  try {
-    const current = getPastCalls();
-    // Deduplicate by call_id if already saved
-    const filtered = current.filter((c) => c.call_id !== record.call_id);
-    const updated = [record, ...filtered];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch (err) {
-    console.warn("Failed to save past call to localStorage:", err);
-  }
+  // Deduplicate by call_id if already saved
+  const filtered = getPastCalls().filter((c) => c.call_id !== record.call_id);
+  writeJson(STORAGE_KEY, [record, ...filtered]);
 }
 
 export function clearPastCalls(): void {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return;
-  }
-  localStorage.removeItem(STORAGE_KEY);
+  removeItem(STORAGE_KEY);
 }
 
 export function computeCallScore(debrief: DebriefEvaluationResponse): number {

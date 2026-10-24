@@ -359,3 +359,36 @@ def test_mum_unknown_action_id_rejected(fake_llm):
     assert "fake_unauthorized_action_xyz" not in call_check.json()["actions_taken"]
 
 
+
+def test_mum_events_are_labelled_as_mum(fake_llm):
+    """
+    Seam 1 (spec J6): events Mum causes (fact revealed) are labelled with actor 'mum',
+    not the default helper actor.
+    """
+    start_resp = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    call_id = start_resp.json()["call_id"]
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="reveal_fact", arguments={"fact_id": "fact_creds_entered"})],
+            text="I typed my login on the page!"
+        )
+    ])
+    turn_resp = client.post(f"/api/calls/{call_id}/message", json={"message": "Mum, did you key in your login?"})
+    revealed = [e for e in turn_resp.json()["events"] if e["type"] == "fact_revealed"]
+    assert len(revealed) == 1
+    assert revealed[0]["actor"] == "mum"
+
+def test_call_event_actor_must_be_a_known_actor(client):
+    """
+    Seam 1 (spec J6): the call event log only accepts the five actors the app uses.
+    """
+    start_resp = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    call_id = start_resp.json()["call_id"]
+
+    bad = client.post(f"/api/calls/{call_id}/events", json={"type": "message", "actor": "wizard", "payload": {}, "t_ms": 0})
+    assert bad.status_code == 422
+
+    good = client.post(f"/api/calls/{call_id}/events", json={"type": "message", "actor": "helper", "payload": {"text": "hi"}, "t_ms": 5})
+    assert good.status_code == 200
+    state = client.get(f"/api/calls/{call_id}").json()
+    assert state["events"][-1]["actor"] == "helper"
