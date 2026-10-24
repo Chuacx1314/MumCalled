@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppCallModal } from "./WhatsAppCallModal";
+import { lookupTrainingTool } from "../../services/api";
 
 vi.mock("../../services/api", async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -328,5 +329,98 @@ describe("Domain and File Scanner tabs show facts only (F06-P1)", () => {
     expect(screen.queryByText(/double-extension/i)).toBeNull();
     expect(screen.queryByText(/reveal its real type/i)).toBeNull();
     expect(screen.queryByText(/unmask/i)).toBeNull();
+  });
+});
+
+describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
+  it("domain result shows Not in record for missing fields, with no invented registrant or age", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "domain_lookup",
+      input: "sparse-example.com.my",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { domain: "sparse-example.com.my" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="sparse-example.com.my" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/domain valid & established/i)).toBeDefined();
+    });
+    expect(screen.getAllByText("Not in record").length).toBe(3);
+    expect(screen.queryByText(/official entity/i)).toBeNull();
+    expect(screen.queryByText(/privacy protection/i)).toBeNull();
+    expect(screen.queryByText(/years\)/i)).toBeNull();
+  });
+
+  it("file result shows Not in record for missing fields, with no invented ratio, type or threat", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "file_scan",
+      input: "notes.pdf",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { filename: "notes.pdf" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="notes.pdf" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /scan file/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/file clean/i)).toBeDefined();
+    });
+    expect(screen.getAllByText("Not in record").length).toBe(3);
+    expect(screen.queryByText("0/70")).toBeNull();
+    expect(screen.queryByText("File")).toBeNull();
+    expect(screen.queryByText(/^clean$/i)).toBeNull();
+  });
+
+  it("clears the previous verdict as soon as a new domain lookup starts", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="poslaju-tracking-my.com" />);
+    const submitForm = () => screen.getByRole("button", { name: /check domain/i }).closest("form")!;
+
+    fireEvent.submit(submitForm());
+    await waitFor(() => {
+      expect(screen.getByText(/phishing site detected/i)).toBeDefined();
+    });
+
+    let resolveLookup!: (value: unknown) => void;
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveLookup = resolve; }) as any
+    );
+    fireEvent.change(screen.getByPlaceholderText("Enter a domain or full link"), { target: { value: "another-site.my" } });
+    fireEvent.submit(submitForm());
+
+    // While the new lookup is in flight, the old verdict must not be visible
+    expect(screen.getByText(/searching domain records/i)).toBeDefined();
+    expect(screen.queryByText(/phishing site detected/i)).toBeNull();
+    expect(screen.queryByText(/2 Days Old/i)).toBeNull();
+
+    resolveLookup({
+      tool: "domain_lookup",
+      input: "another-site.my",
+      scenario_id: "pos_laju_fpx",
+      found: false,
+      result: {},
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/no record in this training copy/i)).toBeDefined();
+    });
+    expect(screen.queryByText(/phishing site detected/i)).toBeNull();
+  });
+
+  it("file scanner form submit (the Enter-key path) starts a scan like the button", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
+    const input = screen.getByPlaceholderText(/example: saman_pdrm/i);
+
+    fireEvent.change(input, { target: { value: "Saman_PDRM_WXX8839.zip" } });
+    fireEvent.submit(input.closest("form")!);
+
+    await waitFor(() => {
+      expect(lookupTrainingTool).toHaveBeenCalledWith(
+        expect.objectContaining({ tool_name: "file_scan", input: "Saman_PDRM_WXX8839.zip" })
+      );
+      expect(screen.getByText(/court_letter\.pdf\.vbs/i)).toBeDefined();
+    });
   });
 });

@@ -68,6 +68,10 @@ const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, que
   </div>
 );
 
+/* Shows a backend field as returned, or "Not in record" when the backend did not send it */
+const recordValue = (value: unknown): string =>
+  value === undefined || value === null || value === "" ? "Not in record" : String(value);
+
 export const MockBrowserView: React.FC<MockBrowserProps> = ({
   scenarioId = "pos_laju_fpx",
   callId,
@@ -229,6 +233,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       return;
     }
     setErrorMsg(null);
+    setLookupResult(null);
     setIsLoading(true);
     setHasQueried(true);
 
@@ -254,6 +259,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       return;
     }
     setErrorMsg(null);
+    setLookupResult(null);
     setIsLoading(true);
     setHasQueried(true);
 
@@ -859,20 +865,24 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <span className="text-slate-400 block text-[11px]">Domain Age:</span>
                         <span className="text-red-400 font-bold text-sm flex items-center space-x-1">
                           <Clock className="h-3.5 w-3.5 mr-1" />
-                          <span>{lookupResult.result?.age_days} Days Old</span>
+                          <span>
+                            {lookupResult.result?.age_days != null
+                              ? `${lookupResult.result.age_days} Days Old`
+                              : "Not in record"}
+                          </span>
                           <span className="text-[10px] px-1 py-0.5 bg-red-600/30 rounded border border-red-500/40 uppercase">Newly Registered</span>
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Registrant:</span>
                         <span className="text-amber-200 font-medium">
-                          {lookupResult.result?.registrant || "Privacy Protection Service"}
+                          {recordValue(lookupResult.result?.registrant)}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Registrar:</span>
                         <span className="text-slate-200 font-medium">
-                          {lookupResult.result?.registrar || "NameCheap"}
+                          {recordValue(lookupResult.result?.registrar)}
                         </span>
                       </div>
                       {lookupResult.result?.details && (
@@ -907,16 +917,18 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Domain Age:</span>
                         <span className="text-emerald-300 font-bold">
-                          {lookupResult.result?.age_days ?? "—"} Days (~{Math.floor((lookupResult.result?.age_days ?? 0) / 365)} Years)
+                          {lookupResult.result?.age_days != null
+                            ? `${lookupResult.result.age_days} Days (~${Math.floor(lookupResult.result.age_days / 365)} Years)`
+                            : "Not in record"}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Registrant:</span>
-                        <span className="text-slate-200">{lookupResult.result?.registrant || "Official Entity"}</span>
+                        <span className="text-slate-200">{recordValue(lookupResult.result?.registrant)}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Registrar:</span>
-                        <span className="text-slate-200">{lookupResult.result?.registrar || "—"}</span>
+                        <span className="text-slate-200">{recordValue(lookupResult.result?.registrar)}</span>
                       </div>
                     </div>
 
@@ -1053,25 +1065,29 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">File Name:</span>
                         <span className="text-white font-mono font-bold text-sm">
-                          {lookupResult.result?.filename}
+                          {recordValue(lookupResult.result?.filename)}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Antivirus Detection Ratio:</span>
                         <span className="text-red-400 font-bold text-sm font-mono">
-                          {lookupResult.result?.detection_ratio || "63/70"} Engines Detected a Threat
+                          {lookupResult.result?.detection_ratio
+                            ? `${lookupResult.result.detection_ratio} Engines Detected a Threat`
+                            : "Not in record"}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Real File Type:</span>
                         <span className="px-2 py-0.5 rounded bg-red-600/40 text-red-200 font-mono font-bold border border-red-500/60 uppercase inline-block">
-                          .{lookupResult.result?.real_type} (Executable Script)
+                          {lookupResult.result?.real_type
+                            ? `.${lookupResult.result.real_type} (Executable Script)`
+                            : "Not in record"}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Threat Classification:</span>
                         <span className="text-red-300 font-semibold">
-                          {lookupResult.result?.threat || "Trojan Dropper"}
+                          {recordValue(lookupResult.result?.threat)}
                         </span>
                       </div>
                       {lookupResult.result?.inner_file && (
@@ -1105,15 +1121,15 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Detection Ratio:</span>
-                        <span className="text-emerald-300 font-bold">{lookupResult.result?.detection_ratio || "0/70"}</span>
+                        <span className="text-emerald-300 font-bold">{recordValue(lookupResult.result?.detection_ratio)}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Real File Type:</span>
-                        <span className="text-slate-200 uppercase font-mono">{lookupResult.result?.real_type || "File"}</span>
+                        <span className="text-slate-200 uppercase font-mono">{recordValue(lookupResult.result?.real_type)}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Status:</span>
-                        <span className="text-emerald-300 font-medium">{lookupResult.result?.threat || "Clean"}</span>
+                        <span className="text-emerald-300 font-medium">{recordValue(lookupResult.result?.threat)}</span>
                       </div>
                     </div>
 
