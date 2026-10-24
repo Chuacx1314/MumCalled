@@ -305,7 +305,7 @@
   - Frontend-only change for this ticket. No backend logic changed.
   - API change, already on this branch and additive: optional `masked_by` (`"gateway" | "regex" | null`) on `POST /api/privacy/mask` and `GET /api/privacy/demo` (typed in `frontend/src/services/api.ts`). Clients that ignore it are unaffected.
   - Training tool domain lookup may return `null` for `registrar` and `age_days` (`backend/app/services/training_tool_service.py`). The domain card shows "Not in record" for them.
-  - Organic result click still logs the event title "Semak Mule CCID PDRM - ..." (internal event log, not shown on screen).
+  - Organic result click still stores the title "Semak Mule CCID PDRM - ..." in the event payload under `title`. The debrief and replay read only `label` and `url`, so the title is not shown on screen.
   - Not changed, follow-up: Semak placeholders "Example: 7012984123" and "Example: 01128941029" (`MockBrowserModal.tsx`) may hint at scenario data.
 - **5. Verification & Tests (测试状态)**:
   - `cd frontend && npx vitest run`: **110 passed** (17 files).

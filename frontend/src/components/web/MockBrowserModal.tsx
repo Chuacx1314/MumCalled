@@ -323,7 +323,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             }`}
           >
             <Shield className="h-3.5 w-3.5 text-blue-400 shrink-0" />
-            <span className="truncate max-w-[140px]">Semak Mule (training copy)</span>
+            <span className="truncate max-w-[140px]">Semak Mule</span>
             <span className="text-[10px] px-1 py-0.2 bg-amber-500/20 text-amber-300 rounded font-mono">Training</span>
           </button>
 
