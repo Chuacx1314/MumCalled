@@ -335,6 +335,15 @@ export function App() {
     setShowCallbackMumBanner(false);
   };
 
+  // "Try this call again": reset like "Choose another scenario", then start the same scenario
+  // the way the mission hub does. A past debrief record is cleared so the new call does not show it.
+  const handleRetryScenario = () => {
+    const scenarioToRetry = viewingPastDebrief?.scenario_id || activeScenarioId;
+    setViewingPastDebrief(null);
+    handleRestartScenario();
+    handleConfirmLaunch(scenarioToRetry);
+  };
+
   const handleTriggerDialer997 = () => {
     setIsPhoneDialerOpen(true);
     if (callStatus === "active") {
@@ -782,6 +791,7 @@ export function App() {
           setShowCallbackMumBanner(false);
         }}
         onRestart={handleRestartScenario}
+        onRetry={handleRetryScenario}
         callDuration={viewingPastDebrief?.call_duration || callDuration}
         scenarioId={viewingPastDebrief?.scenario_id || activeScenarioId}
         conversationHistory={debriefHistory}
