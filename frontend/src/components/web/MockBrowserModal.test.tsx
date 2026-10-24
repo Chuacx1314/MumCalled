@@ -353,8 +353,11 @@ describe("Domain and File Scanner tabs show facts only (F06-P1)", () => {
     await waitFor(() => {
       expect(screen.getByText(/Real File Type/i)).toBeDefined();
       expect(screen.getByText(/court_letter\.pdf\.vbs/i)).toBeDefined();
-      expect(screen.getByText("63/70 Engines Detected a Threat")).toBeDefined();
+      expect(screen.getByText("63/70")).toBeDefined();
     });
+    expect(screen.queryByText(/Detected a Threat/i)).toBeNull();
+    expect(screen.queryByText(/Executable Script/i)).toBeNull();
+    expect(screen.queryByText(/Disguised/i)).toBeNull();
     expect(screen.queryByText(/mandatory safety action/i)).toBeNull();
     expect(screen.queryByText(/do not extract/i)).toBeNull();
     expect(screen.queryByText(/double-extension/i)).toBeNull();
@@ -615,6 +618,25 @@ describe("Final-review fixes: no hint leaks, facts-only training tools (R1)", ()
     });
     expect(screen.queryByText(/police record found/i)).toBeNull();
     expect(screen.queryByText(/suspected mule account/i)).toBeNull();
+    expect(screen.queryByTestId("no-record-card")).toBeNull();
+  });
+
+  it("a found record with 0 reports still shows the neutral Account record box with 0", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "semak_mule",
+      input: "5550003333",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { bank: "Maybank", account: "5550003333", reports: 0, status: "clean" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="5550003333" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Account record" })).toBeDefined();
+      expect(screen.getByText("0 Reports")).toBeDefined();
+    });
     expect(screen.queryByTestId("no-record-card")).toBeNull();
   });
 
