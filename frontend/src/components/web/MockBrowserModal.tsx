@@ -71,7 +71,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [selectedBank, setSelectedBank] = useState<string>("CIMB Bank");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
   const [captchaCode, setCaptchaCode] = useState<string>("4829");
-  const [captchaInput, setCaptchaInput] = useState<string>("4829");
+  const [captchaInput, setCaptchaInput] = useState<string>("");
 
   // Domain Lookup Form State
   const [domainQuery, setDomainQuery] = useState<string>(initialTool === "domain_lookup" ? defaultQuery : "");
@@ -165,7 +165,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const handleRefreshCaptcha = () => {
     const code = Math.floor(1000 + Math.random() * 9000).toString();
     setCaptchaCode(code);
-    setCaptchaInput(code);
+    setCaptchaInput("");
   };
 
   const handleSemakSearch = async (e?: React.FormEvent) => {

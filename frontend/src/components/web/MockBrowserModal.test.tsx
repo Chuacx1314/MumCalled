@@ -67,6 +67,27 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     expect(screen.getAllByText(/semak maklumat/i).length).toBeGreaterThan(0);
   });
 
+  it("leaves the captcha answer empty on open, after refresh and after Set Semula, while the code stays shown", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    const getInput = () =>
+      screen.getByText(/masukkan kod di atas/i).parentElement!.querySelector("input") as HTMLInputElement;
+    const getCode = () =>
+      screen.getByText(/kod keselamatan/i).parentElement!.querySelector("div.font-mono") as HTMLElement;
+
+    expect(getInput().value).toBe("");
+    expect(getCode().textContent).toMatch(/^\d{4}$/);
+
+    fireEvent.click(screen.getByTitle("Tukar Kod"));
+    expect(getInput().value).toBe("");
+    expect(getCode().textContent).toMatch(/^\d{4}$/);
+
+    fireEvent.change(getInput(), { target: { value: "1234" } });
+    fireEvent.click(screen.getAllByRole("button", { name: /set semula/i })[0]);
+    expect(getInput().value).toBe("");
+    expect(getCode().textContent).toMatch(/^\d{4}$/);
+  });
+
   it("looking up scenario mule account returns its 14 reports and holder name", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
 
