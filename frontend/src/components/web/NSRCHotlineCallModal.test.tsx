@@ -156,3 +156,67 @@ describe("NSRCHotlineCallModal turn payload", () => {
     expect(payload.role).toBe("nsrc");
   }, 10000);
 });
+
+describe("NSRCHotlineCallModal freeze card (F04-P5)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("freeze card keeps status, reference, copy and return button, with no advice or Directives block", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Stop-payment order sent to the bank.",
+      freeze_confirmed: true,
+      reference_id: "NSRC-2026-111222",
+      next_action_advice: "Advise Mum to lodge a police report today.",
+    } as any);
+
+    render(
+      <NSRCHotlineCallModal
+        isOpen
+        onClose={vi.fn()}
+        onCompletedFreeze={vi.fn()}
+        evidenceData={{ mule_bank: "CIMB", mule_account: "7012984123", loss_amount: "RM 4,850.00" }}
+      />
+    );
+
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Insp. Rozlan..."),
+      { timeout: 4000 }
+    );
+    fireEvent.change(input, { target: { value: "CIMB 7012984123 RM 4,850" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(screen.getByText("PayNet Inter-Bank Stop-Payment Dispatched")).toBeTruthy()
+    );
+    expect(screen.getByText("NSRC-2026-111222")).toBeTruthy();
+    expect(screen.getByTitle("Copy Reference Number")).toBeTruthy();
+    expect(screen.getByText("Hang Up & Return to Mum's Call")).toBeTruthy();
+    expect(screen.queryByText(/Directives/i)).toBeNull();
+    expect(screen.queryByText(/Advise Mum to lodge a police report/i)).toBeNull();
+    expect(screen.queryByText(/police report/i)).toBeNull();
+  }, 10000);
+
+  it("freeze card shows no directives or police fallback when the backend sends no advice", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Stop-payment order sent to the bank.",
+      freeze_confirmed: true,
+      reference_id: "NSRC-2026-333444",
+    } as any);
+
+    render(<NSRCHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Insp. Rozlan..."),
+      { timeout: 4000 }
+    );
+    fireEvent.change(input, { target: { value: "CIMB 7012984123 RM 4,850" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(screen.getByText("PayNet Inter-Bank Stop-Payment Dispatched")).toBeTruthy()
+    );
+    expect(screen.queryByText(/Directives/i)).toBeNull();
+    expect(screen.queryByText(/police report/i)).toBeNull();
+  }, 10000);
+});
