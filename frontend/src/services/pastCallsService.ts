@@ -1,4 +1,6 @@
-import type { DebriefEvaluationResponse } from "./api";
+import type { DebriefEvaluationResponse, PastCallSummaryPayload } from "./api";
+
+export type { PastCallSummaryPayload };
 
 export interface PastCallRecord {
   call_id: string;
@@ -23,16 +25,6 @@ export interface SkillTrend {
   success_rate: number;
   trend_direction: "improving" | "declining" | "stable";
   recent_history: boolean[];
-}
-
-export interface PastCallSummaryPayload {
-  call_id: string;
-  scenario_id: string;
-  date: string;
-  score: number;
-  missed_milestones: string[];
-  harmful_advice: string[];
-  key_milestone_times: Record<string, string>;
 }
 
 const STORAGE_KEY = "mumcalled_past_calls_v1";

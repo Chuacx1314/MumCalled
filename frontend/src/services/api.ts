@@ -792,11 +792,21 @@ export interface DebriefEvaluationResponse {
   missed_count: number;
 }
 
+export interface PastCallSummaryPayload {
+  call_id: string;
+  scenario_id: string;
+  date: string;
+  score: number;
+  missed_milestones: string[];
+  harmful_advice: string[];
+  key_milestone_times: Record<string, string>;
+}
+
 export async function fetchDebriefEvaluation(
   scenarioId: string,
   eventLog: CallEventItem[] = [],
   callId?: string,
-  pastSummaries?: any[]
+  pastSummaries?: PastCallSummaryPayload[]
 ): Promise<DebriefEvaluationResponse> {
   const res = await fetch(`${API_BASE}/api/debrief`, {
     method: "POST",
