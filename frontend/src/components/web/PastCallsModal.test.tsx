@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { PastCallsModal } from "./PastCallsModal";
 import * as pastCallsService from "../../services/pastCallsService";
 import type { PastCallRecord } from "../../services/pastCallsService";
@@ -90,5 +90,84 @@ describe("PastCallsModal", () => {
 
     expect(onOpenDebriefMock).toHaveBeenCalledTimes(1);
     expect(onOpenDebriefMock).toHaveBeenCalledWith(mockCalls[0]);
+  });
+
+  describe("skill card trend pill and attempt dots", () => {
+    // getPastCalls returns newest first. status997 undefined = call had no 997 milestone.
+    const makeCall = (id: string, status997?: "reached" | "missed"): PastCallRecord => ({
+      ...mockCalls[0],
+      call_id: id,
+      debrief: {
+        ...mockCalls[0].debrief,
+        milestones: status997
+          ? [{ id: "call_nsrc_997", goal: "Call 997", status: status997, t_ms: 35000, time_formatted: "00:35", source: "NSRC" }]
+          : [],
+      },
+    });
+
+    const skillCard = (name: string) => screen.getByText(name).closest("div.rounded-xl") as HTMLElement;
+
+    const renderWith = (records: PastCallRecord[]) => {
+      vi.spyOn(pastCallsService, "getPastCalls").mockReturnValue(records);
+      render(<PastCallsModal isOpen={true} onClose={vi.fn()} onOpenDebrief={vi.fn()} />);
+    };
+
+    it("shows Last: passed when the most recent attempt reached the milestone", () => {
+      renderWith([makeCall("new", "reached"), makeCall("old", "missed")]);
+
+      expect(within(skillCard("997 Rapid Reporting")).getByText("Last: passed")).toBeDefined();
+      expect(screen.queryByText("Improving")).toBeNull();
+      expect(screen.queryByText("Declining")).toBeNull();
+      expect(screen.queryByText("Stable")).toBeNull();
+    });
+
+    it("shows Last: missed when the most recent attempt missed, with 5 dots (3 grey, then reached, missed)", () => {
+      renderWith([makeCall("new", "missed"), makeCall("old", "reached")]);
+
+      const card = skillCard("997 Rapid Reporting");
+      expect(within(card).getByText("Last: missed")).toBeDefined();
+
+      const dots = within(card).getAllByTestId("attempt-dot");
+      expect(dots.map((d) => d.getAttribute("data-state"))).toEqual([
+        "none",
+        "none",
+        "none",
+        "reached",
+        "missed",
+      ]);
+    });
+
+    it("caps dots at the 5 most recent attempts", () => {
+      renderWith([
+        makeCall("c6", "reached"),
+        makeCall("c5", "missed"),
+        makeCall("c4", "reached"),
+        makeCall("c3", "reached"),
+        makeCall("c2", "missed"),
+        makeCall("c1", "missed"),
+      ]);
+
+      const card = skillCard("997 Rapid Reporting");
+      const dots = within(card).getAllByTestId("attempt-dot");
+      expect(dots).toHaveLength(5);
+      expect(dots.map((d) => d.getAttribute("data-state"))).toEqual([
+        "missed",
+        "reached",
+        "reached",
+        "missed",
+        "reached",
+      ]);
+      expect(within(card).getByText("Last: passed")).toBeDefined();
+    });
+
+    it("shows Last: none and five grey dots when a skill has no attempts", () => {
+      renderWith([makeCall("only", undefined)]);
+
+      const card = skillCard("997 Rapid Reporting");
+      expect(within(card).getByText("Last: none")).toBeDefined();
+      const dots = within(card).getAllByTestId("attempt-dot");
+      expect(dots).toHaveLength(5);
+      expect(dots.every((d) => d.getAttribute("data-state") === "none")).toBe(true);
+    });
   });
 });
