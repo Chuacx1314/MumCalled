@@ -25,7 +25,6 @@ import {
   ShieldAlert,
   FileText,
   ExternalLink,
-  MoreHorizontal,
   Globe,
 } from "lucide-react";
 import { MockBrowserView } from "./MockBrowserModal";
@@ -1133,14 +1132,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
           {/* Bottom Action Bar */}
           <div className="flex items-center justify-between px-5 pb-5 pt-1 space-x-3 w-full">
-            {/* Options Button (...) */}
-            <button
-              type="button"
-              className="w-12 h-12 rounded-full bg-[#202c33] hover:bg-[#2a3942] text-white flex items-center justify-center cursor-pointer transition shrink-0"
-              title="More options"
-            >
-              <MoreHorizontal className="w-5 h-5 text-[#8696a0]" />
-            </button>
+            {/* Options (...) button removed: it had no handler. Spacer keeps Accept/Decline in the same place. */}
+            <div className="w-12 h-12 shrink-0" aria-hidden="true" />
 
             {/* Accept Call Wide Pill Button */}
             <button
