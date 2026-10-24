@@ -226,3 +226,22 @@ async def test_pre_incident_turn_tolerance_investigating():
     # Crisis should not prematurely escalate on turn 3
     assert res.crisis_escalated is False
     assert res.phase_transition is None
+
+def test_semakmule_response_does_not_tell_helper_what_to_do():
+    """
+    Spec S5: the Semak Mule response must not carry a 'what to do' instruction
+    (e.g. 'call 997'), because that would hand the helper the answer during the call.
+    """
+    token = settings.APP_ACCESS_TOKEN or "sk_live_NJEm4wrJtVJe9FFotC93SV8JjGRbJ9A4ipQaGQrFEj0"
+    headers = {"X-App-Security-Token": token}
+
+    res = client.post(
+        "/api/intel/semakmule",
+        json={"query_type": "bank_account", "value": "7012-984-123", "bank_name": "CIMB"},
+        headers=headers
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["is_flagged"] is True
+    assert "ccid_action_prompt" not in data
+    assert "997" not in str(data.get("official_advisory_en", ""))

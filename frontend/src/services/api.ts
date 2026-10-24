@@ -562,7 +562,6 @@ export interface SemakMuleResponse {
   official_advisory_en: string;
   official_advisory_bm?: string;
   official_advisory_zh?: string;
-  ccid_action_prompt: string;
 }
 
 export async function checkSemakMule(payload: SemakMuleRequest): Promise<SemakMuleResponse> {

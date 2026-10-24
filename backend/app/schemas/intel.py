@@ -40,4 +40,3 @@ class SemakMuleResponse(BaseModel):
     official_advisory_en: str = Field(..., description="Official PDRM CCID English advisory message")
     official_advisory_bm: Optional[str] = Field(None, description="Official PDRM CCID Bahasa Melayu advisory notice")
     official_advisory_zh: Optional[str] = Field(None, description="Official PDRM CCID Chinese advisory translation")
-    ccid_action_prompt: str = Field(..., description="Standardized rapid guidance for the victim/player")
