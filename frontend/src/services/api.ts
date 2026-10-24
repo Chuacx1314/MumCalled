@@ -705,10 +705,27 @@ export async function lookupTrainingTool(payload: ToolLookupRequest): Promise<To
   return res.json();
 }
 
+export type EventActor = "helper" | "mum" | "nsrc" | "bank" | "system";
+
+export type CallEventType =
+  | "call_started"
+  | "message"
+  | "fact_revealed"
+  | "evidence_sent"
+  | "action_taken"
+  | "tool_rejected"
+  | "dial"
+  | "hotline_message"
+  | "tool_opened"
+  | "tool_query"
+  | "tool_result"
+  | "link_clicked"
+  | "call_ended";
+
 export interface CallEventItem {
   t_ms: number;
-  actor: "helper" | "mum" | "nsrc" | "bank" | "system";
-  type: string;
+  actor: EventActor;
+  type: CallEventType;
   payload: Record<string, any>;
 }
 

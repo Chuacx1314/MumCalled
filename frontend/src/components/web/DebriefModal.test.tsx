@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { DebriefModal } from "./DebriefModal";
-import type { CallEventRecord } from "../../services/eventReplay";
+import type { CallEventItem } from "../../services/api";
 
 vi.mock("../../services/api", async (importOriginal) => {
   const actual: any = await importOriginal();
   return {
     ...actual,
-    fetchDebriefEvaluation: vi.fn(async (scenarioId: string, eventLog: CallEventRecord[]) => {
+    fetchDebriefEvaluation: vi.fn(async (scenarioId: string, eventLog: CallEventItem[]) => {
       return {
         scenario_id: scenarioId,
         milestones: [
@@ -106,7 +106,7 @@ vi.mock("../../services/api", async (importOriginal) => {
       };
     }),
     fetchDebriefGrade: vi.fn(async () => null),
-    askDebriefQuestion: vi.fn(async (scenarioId: string, question: string, eventLog: CallEventRecord[]) => {
+    askDebriefQuestion: vi.fn(async (scenarioId: string, question: string, eventLog: CallEventItem[]) => {
       return {
         scenario_id: scenarioId,
         question: question,
@@ -117,7 +117,7 @@ vi.mock("../../services/api", async (importOriginal) => {
 });
 
 describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
-  const sampleEvents: CallEventRecord[] = [
+  const sampleEvents: CallEventItem[] = [
     { t_ms: 0, actor: "system", type: "call_ended", payload: {} },
     { t_ms: 12000, actor: "helper", type: "message", payload: { text: "Mum stop talking to the scammer!" } },
     { t_ms: 20000, actor: "mum", type: "message", payload: { text: "Okay boy, I won't reply!" } },

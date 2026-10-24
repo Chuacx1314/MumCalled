@@ -31,7 +31,7 @@ import {
   sendCallMessage,
 } from "./services/api";
 import { globalEventLogger } from "./services/eventLogger";
-import type { CallEventRecord } from "./services/eventReplay";
+import type { CallEventItem } from "./services/api";
 
 export function App() {
   const [activeChatId, setActiveChatId] = React.useState("mum");
@@ -110,7 +110,7 @@ export function App() {
   const [currentCallId, setCurrentCallId] = React.useState<string>("");
   const [currentCallOpening, setCurrentCallOpening] = React.useState<string>("");
   const [activeScenario, setActiveScenario] = React.useState<ScenarioDetail | null>(null);
-  const [lastCallEventLog, setLastCallEventLog] = React.useState<CallEventRecord[]>([]);
+  const [lastCallEventLog, setLastCallEventLog] = React.useState<CallEventItem[]>([]);
 
   // Chat message stream with Mum
   const [messages, setMessages] = React.useState<

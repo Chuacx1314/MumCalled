@@ -33,14 +33,14 @@ import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
 import { sendChatTurn, sendCallMessage, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
-import type { CallEventRecord } from "../../services/eventReplay";
+import type { CallEventItem } from "../../services/api";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
   isOutgoingCall?: boolean;
   onAccept: () => void;
   onDecline: () => void;
-  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user" | "bank" | "system"; text: string; time: string }>, eventLog?: CallEventRecord[]) => void;
+  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user" | "bank" | "system"; text: string; time: string }>, eventLog?: CallEventItem[]) => void;
   onMinimize: () => void;
   onExpand: () => void;
   onAdviceSent?: (text: string) => void;

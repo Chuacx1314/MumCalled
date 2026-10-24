@@ -25,7 +25,7 @@ import {
   type ChatMessageItem,
   type DebriefEvaluationResponse,
 } from "../../services/api";
-import type { CallEventRecord } from "../../services/eventReplay";
+import type { CallEventItem } from "../../services/api";
 import {
   savePastCall,
   computeCallScore,
@@ -41,7 +41,7 @@ interface DebriefModalProps {
   scenarioId: string;
   conversationHistory: ChatMessageItem[];
   language?: string;
-  eventLog?: CallEventRecord[];
+  eventLog?: CallEventItem[];
   callId?: string;
   preloadedDebrief?: DebriefEvaluationResponse | null;
 }

@@ -1,11 +1,10 @@
-import type { CallEventRecord, EventActor, CallEventType } from "./eventReplay";
-import { recordCallEvent, type CallEventItem } from "./api";
+import { recordCallEvent, type CallEventItem, type CallEventType, type EventActor } from "./api";
 
 const STORAGE_KEY_LATEST_LOG = "mumcalled_latest_event_log";
 const STORAGE_KEY_CALL_LOGS_PREFIX = "mumcalled_call_log_";
 
 export class EventLogger {
-  private events: CallEventRecord[] = [];
+  private events: CallEventItem[] = [];
   private answeredAt: number | null = null;
   private callId: string | null = null;
 
@@ -28,7 +27,7 @@ export class EventLogger {
     type: CallEventType,
     payload: Record<string, any> = {},
     customMs?: number
-  ): CallEventRecord {
+  ): CallEventItem {
     const t_ms =
       customMs !== undefined
         ? customMs
@@ -36,7 +35,7 @@ export class EventLogger {
           ? Math.max(0, Date.now() - this.answeredAt)
           : 0;
 
-    const record: CallEventRecord = {
+    const record: CallEventItem = {
       t_ms,
       actor,
       type,
@@ -54,23 +53,23 @@ export class EventLogger {
     return record;
   }
 
-  recordMessage(actor: EventActor, text: string, customMs?: number): CallEventRecord {
+  recordMessage(actor: EventActor, text: string, customMs?: number): CallEventItem {
     return this.record(actor, "message", { text }, customMs);
   }
 
-  recordFactRevealed(factId: string, payload: Record<string, any> = {}, customMs?: number): CallEventRecord {
+  recordFactRevealed(factId: string, payload: Record<string, any> = {}, customMs?: number): CallEventItem {
     return this.record("mum", "fact_revealed", { fact_id: factId, ...payload }, customMs);
   }
 
-  recordEvidenceSent(evidenceId: string, payload: Record<string, any> = {}, customMs?: number): CallEventRecord {
+  recordEvidenceSent(evidenceId: string, payload: Record<string, any> = {}, customMs?: number): CallEventItem {
     return this.record("mum", "evidence_sent", { evidence_id: evidenceId, ...payload }, customMs);
   }
 
-  recordActionTaken(actionId: string, cost?: number, payload: Record<string, any> = {}, customMs?: number): CallEventRecord {
+  recordActionTaken(actionId: string, cost?: number, payload: Record<string, any> = {}, customMs?: number): CallEventItem {
     return this.record("mum", "action_taken", { action_id: actionId, cost, ...payload }, customMs);
   }
 
-  recordDial(number: string, target?: string, customMs?: number): CallEventRecord {
+  recordDial(number: string, target?: string, customMs?: number): CallEventItem {
     return this.record("helper", "dial", { number, target }, customMs);
   }
 
@@ -80,35 +79,35 @@ export class EventLogger {
     role?: "nsrc" | "bank",
     freezeOrdered?: boolean,
     customMs?: number
-  ): CallEventRecord {
+  ): CallEventItem {
     return this.record(actor, "hotline_message", { text, role, freeze_ordered: freezeOrdered }, customMs);
   }
 
-  recordToolOpened(tool: string, customMs?: number): CallEventRecord {
+  recordToolOpened(tool: string, customMs?: number): CallEventItem {
     return this.record("helper", "tool_opened", { tool }, customMs);
   }
 
-  recordToolQuery(tool: string, query: string, bank?: string, customMs?: number): CallEventRecord {
+  recordToolQuery(tool: string, query: string, bank?: string, customMs?: number): CallEventItem {
     return this.record("helper", "tool_query", { tool, query, bank }, customMs);
   }
 
-  recordToolResult(tool: string, result: any, found?: boolean, customMs?: number): CallEventRecord {
+  recordToolResult(tool: string, result: any, found?: boolean, customMs?: number): CallEventItem {
     return this.record("system", "tool_result", { tool, result, found }, customMs);
   }
 
-  recordLinkClicked(url: string, label?: string, isTrap?: boolean, customMs?: number): CallEventRecord {
+  recordLinkClicked(url: string, label?: string, isTrap?: boolean, customMs?: number): CallEventItem {
     return this.record("helper", "link_clicked", { url, label, is_trap: Boolean(isTrap) }, customMs);
   }
 
-  recordCallEnded(reason: string = "hangup", by: EventActor = "helper", customMs?: number): CallEventRecord {
+  recordCallEnded(reason: string = "hangup", by: EventActor = "helper", customMs?: number): CallEventItem {
     return this.record(by, "call_ended", { reason, by }, customMs);
   }
 
-  getEvents(): CallEventRecord[] {
+  getEvents(): CallEventItem[] {
     return [...this.events];
   }
 
-  endSession(reason: string = "hangup", by: EventActor = "helper"): CallEventRecord[] {
+  endSession(reason: string = "hangup", by: EventActor = "helper"): CallEventItem[] {
     this.recordCallEnded(reason, by);
     const finalEvents = [...this.events];
 
@@ -127,7 +126,7 @@ export class EventLogger {
     return finalEvents;
   }
 
-  getLatestFinishedLog(): CallEventRecord[] | null {
+  getLatestFinishedLog(): CallEventItem[] | null {
     if (this.events.length > 0 && this.events.some((e) => e.type === "call_ended")) {
       return [...this.events];
     }
@@ -144,7 +143,7 @@ export class EventLogger {
     return null;
   }
 
-  getStoredLogForCall(callId: string): CallEventRecord[] | null {
+  getStoredLogForCall(callId: string): CallEventItem[] | null {
     try {
       if (typeof localStorage !== "undefined") {
         const stored = localStorage.getItem(`${STORAGE_KEY_CALL_LOGS_PREFIX}${callId}`);
