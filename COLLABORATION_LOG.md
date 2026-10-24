@@ -329,8 +329,8 @@
   - `GET /api/scenarios/{id}` may include `victim_bank`.
   - `DebriefModal` takes a new `onRetry` prop.
 - **4. Impact on the other side (对另一端的影响)**:
-  - All API changes are additive and optional: `privacy_preview` (call turn), `victim_bank` (scenario detail), plus `masked_by` from R1. Old clients are unaffected.
-  - `victim_bank` request defaults in `schemas/hotline.py` and `schemas/chat.py` are now `None` (were "Maybank"). Callers that relied on the default now get the neutral "Bank" wording.
+  - New response fields are additive and optional: `privacy_preview` (call turn), `victim_bank` (scenario detail), plus `masked_by` from R1. Old clients are unaffected.
+  - [BREAKING CHANGE] `victim_bank` request defaults in `schemas/hotline.py` and `schemas/chat.py` are now `None` (were "Maybank"). Callers that relied on the default now get the neutral "Bank" wording.
   - Each call message now runs the masker a second time for the preview. With `DLP_GATEWAY_URL` set this adds one gateway round trip per reply.
   - Clear browser localStorage before a demo: old runs count as repeated mistakes.
 - **5. Verification & Tests (测试状态)**:
