@@ -134,7 +134,8 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                 ? "bg-[#2a3942] text-emerald-400"
                 : "text-[#8696a0] hover:bg-white/5 hover:text-emerald-400"
             }`}
-            title="Past Calls & Skill Mastery"
+            title="Past calls"
+            aria-label="Past calls"
           >
             <History className="h-6 w-6 stroke-[1.8]" />
           </button>
