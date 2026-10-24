@@ -147,9 +147,9 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
       const res = await sendNSRCTurn({
         user_message: msg,
         victim_name: "Mum",
-        loss_amount: evidenceData?.loss_amount || "RM 3,800.00",
+        loss_amount: evidenceData?.loss_amount || "RM 4,850.00",
         mule_bank: evidenceData?.mule_bank || "CIMB Bank",
-        mule_account: evidenceData?.mule_account || "7029-1082-8812",
+        mule_account: evidenceData?.mule_account || "7012984123",
         victim_bank: evidenceData?.victim_bank || "Maybank",
         conversation_history: apiHistory,
         language: "english",
@@ -176,15 +176,15 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
       
       let fallbackReply = "";
       if (isEvidence) {
-        fallbackReply = `Insp. Rozlan received: Beneficiary ${evidenceData?.mule_bank || "CIMB Bank"} account ${evidenceData?.mule_account || "7029-1082-8812"}, amount ${evidenceData?.loss_amount || "RM 3,800.00"}. Inter-bank stop-payment issued via PayNet! Official Ref: NSRC-2026-997812. Hang up now and call your mother back immediately to verify her Maybank Kill Switch!`;
+        fallbackReply = `Insp. Rozlan received: Beneficiary ${evidenceData?.mule_bank || "CIMB Bank"} account ${evidenceData?.mule_account || "7012984123"}, amount ${evidenceData?.loss_amount || "RM 4,850.00"}. Inter-bank stop-payment issued via PayNet! Official Ref: NSRC-2026-997812. Hang up now and call your mother back immediately to verify her Maybank Kill Switch!`;
         setFreezeResult({
           reply: fallbackReply,
           freeze_confirmed: true,
           reference_id: "NSRC-2026-997812",
           officer_name: "Insp. Rozlan (NSRC / CCID)",
           mule_bank: evidenceData?.mule_bank || "CIMB Bank",
-          mule_account: evidenceData?.mule_account || "7029-1082-8812",
-          loss_amount: evidenceData?.loss_amount || "RM 3,800.00",
+          mule_account: evidenceData?.mule_account || "7012984123",
+          loss_amount: evidenceData?.loss_amount || "RM 4,850.00",
           next_action_advice: "Call your mother back immediately to confirm Maybank Kill Switch is active, then proceed to the nearest police station.",
         });
         setStage("freeze_success");
@@ -354,7 +354,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                   <button
                     onClick={() =>
                       handleSendMessage(
-                        `Officer! Here are the transfer details: Recipient ${evidenceData.mule_bank || "CIMB Bank"} account ${evidenceData.mule_account || "7029-1082-8812"}, amount transferred ${evidenceData.loss_amount || "RM 3,800.00"}. Please issue the PayNet stop-payment freeze immediately!`
+                        `Officer! Here are the transfer details: Recipient ${evidenceData.mule_bank || "CIMB Bank"} account ${evidenceData.mule_account || "7012984123"}, amount transferred ${evidenceData.loss_amount || "RM 4,850.00"}. Please issue the PayNet stop-payment freeze immediately!`
                       )
                     }
                     disabled={isLoading}

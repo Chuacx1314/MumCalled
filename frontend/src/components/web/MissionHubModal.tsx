@@ -45,7 +45,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
   onLanguageChange: _onLanguageChange,
 }) => {
   const [selectedPhase, setSelectedPhase] = React.useState<"pre_incident" | "post_incident">("pre_incident");
-  const [selectedId, setSelectedId] = React.useState<string>(activeScenarioId || "04_wedding_invitation_apk");
+  const [selectedId, setSelectedId] = React.useState<string>(activeScenarioId || "pos_laju_fpx");
   const [crawlNotice, setCrawlNotice] = React.useState<{ text: string; isDuplicate?: boolean } | null>(null);
 
   const handleSelectPhase = (phase: "pre_incident" | "post_incident") => {

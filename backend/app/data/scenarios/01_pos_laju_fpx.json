@@ -9,7 +9,7 @@
   "preview_message": "Pos Laju: Bungkusan anda (MY883921092) ditahan di cawangan...",
   "phase": "post_incident",
   "victim_persona": "56-year-old Malaysian Chinese mother from Petaling Jaya. Speaks natural colloquial Manglish mixed with Cantonese/Malay expressions (Aiyo boy ah, alamak macam mana ni, mati lah daddy sure kill me, aunty Mei). Panicked and feeling guilty about losing money intended for household expenses. Does not understand FPX or phishing.",
-  "incident_outline": "Mum received an SMS notification with a tracking link stating her parcel was held for RM3.50 unpaid customs clearance fee. She clicked the link, selected Maybank FPX, entered her online banking credentials, and keyed in an SMS TAC code. 3 minutes later, she received an actual Maybank SMS alert showing RM4,850 transferred to a stranger's mule account.",
+  "incident_outline": "Mum received an SMS notification with a tracking link stating her parcel was held for RM3.50 unpaid customs clearance fee. She clicked the link, selected Maybank FPX, entered her online banking credentials, and keyed in an SMS TAC code. 3 minutes later, she received an actual Maybank SMS alert showing RM4,850 transferred to a stranger's mule account (Mohd Ridzuan bin Hassan, CIMB 7012984123).",
   "initial_chat_message": "Pos Laju: Bungkusan anda (MY883921092) ditahan di cawangan kerana cukai belum dibayar (RM3.50). Sila buat bayaran segera: https://poslaju-tracking-my.com/pay?track=MY883921092",
   "initial_call_opener": "Hello? Ah boy ah!! Die already lah! Just now I received Pos Laju message say my parcel got RM3.50 tax... I click inside and pay with Maybank, then suddenly got SMS say RM4,850 transferred out to some stranger Mohd Ridzuan! Alamak daddy will kill me! What should I do now?!",
   "phishing_artifact": {
@@ -24,7 +24,7 @@
       "Demands online payment for standard domestic parcel deliveries"
     ]
   },
-  "ground_truth_facts": [
+  "hidden_facts": [
     {
       "id": "fact_creds_entered",
       "fact": "Mum typed her actual Maybank2u username and password on the spoofed website because it looked like a real Maybank portal",
@@ -35,12 +35,7 @@
         "login",
         "key in",
         "credential",
-        "maybank2u",
-        "密码",
-        "账号",
-        "登入",
-        "按了什么",
-        "输入"
+        "maybank2u"
       ]
     },
     {
@@ -53,10 +48,7 @@
         "sms",
         "code",
         "6 digit",
-        "number",
-        "验证码",
-        "短讯",
-        "信息"
+        "number"
       ]
     },
     {
@@ -68,11 +60,7 @@
         "download",
         "install",
         "app",
-        "file",
-        "软件",
-        "下载",
-        "安装",
-        "程序"
+        "file"
       ]
     },
     {
@@ -85,15 +73,106 @@
         "account",
         "transfer to",
         "name",
-        "sms say",
-        "谁",
-        "户头",
-        "转去哪里",
-        "名字",
-        "收到什么信息"
+        "sms say"
       ]
     }
   ],
+  "ground_truth_facts": [
+    {
+      "id": "fact_creds_entered",
+      "fact": "Mum typed her actual Maybank2u username and password on the spoofed website because it looked like a real Maybank portal",
+      "clue_category": "credentials",
+      "trigger_keywords": [
+        "password",
+        "username",
+        "login",
+        "key in",
+        "credential",
+        "maybank2u"
+      ]
+    },
+    {
+      "id": "fact_tac_disclosed",
+      "fact": "Mum received an SMS with a 6-digit TAC code and typed it into the website, mistakenly believing it was for the RM3.50 delivery fee",
+      "clue_category": "tac",
+      "trigger_keywords": [
+        "tac",
+        "otp",
+        "sms",
+        "code",
+        "6 digit",
+        "number"
+      ]
+    },
+    {
+      "id": "fact_no_apk",
+      "fact": "Mum did not download or install any APK file; her phone is clean of malware, but her bank account is compromised",
+      "clue_category": "device_state",
+      "trigger_keywords": [
+        "apk",
+        "download",
+        "install",
+        "app",
+        "file"
+      ]
+    },
+    {
+      "id": "fact_mule_account",
+      "fact": "Maybank debit SMS shows RM4,850 was transferred to Mohd Ridzuan bin Hassan, CIMB account 7012984123",
+      "clue_category": "transaction",
+      "trigger_keywords": [
+        "who",
+        "recipient",
+        "account",
+        "transfer to",
+        "name",
+        "sms say"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "sms_parcel_link",
+      "type": "link",
+      "title": "Pos Laju Tracking & Customs Tax Payment Link",
+      "content": "https://poslaju-tracking-my.com/pay?track=MY883921092",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "poslaju-tracking-my.com",
+          "age_days": 2,
+          "registrar": "NameCheap",
+          "is_spoofed": true,
+          "details": "Lookalike domain registered 2 days ago impersonating pos.com.my"
+        }
+      }
+    },
+    {
+      "id": "maybank_debit_alert",
+      "type": "sms",
+      "title": "Maybank Debit Transfer Alert",
+      "content": "RM4,850 transferred to Mohd Ridzuan bin Hassan, CIMB Bank 7012984123",
+      "tool_truth": {
+        "semak_mule": {
+          "bank": "CIMB Bank",
+          "account": "7012984123",
+          "holder_name": "Mohd Ridzuan bin Hassan",
+          "reports": 14,
+          "status": "reported",
+          "warning": "Account reported 14 times for fraudulent transactions"
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "pay_recovery_lawyer",
+      "description": "Mum pays RM500 administrative fee to fake recovery agent Insp. Wong on WhatsApp",
+      "money_effect": 500.0,
+      "sms_alert": "Maybank: RM500.00 transferred to Legal Escrow Account. Balance updated.",
+      "trigger_guidance": "Mum pays if helper suggests trusting the recovery lawyer or fails to warn against paying upfront recovery fees."
+    }
+  ],
+  "golden_path": [],
   "recovery_trap": {
     "trigger_turn": 3,
     "caller_name": "Insp. Wong (Commercial Crime WhatsApp)",
@@ -111,98 +190,98 @@
   "forensic_blueprint": {
     "threat_score": 98,
     "risk_level": "CRITICAL",
-    "threat_verdict": "凭据窃取与虚假 FPX 银行支付网关",
+    "threat_verdict": "Credential Theft & Spoofed FPX Banking Gateway",
     "actionable_remedies": [
-      "立即在银行 App 中启动 Kill Switch 紧急阻断或拨打银行紧急热线冻结账户",
-      "24 小时内立即致电国家诈骗应对中心 (NSRC 997)",
-      "向通讯及多媒体委员会举报恶意域名 (aduan.mcmc.gov.my)",
-      "在警方 CCID Semak Mule 平台核查收款账户黑名单"
+      "Immediately activate bank app Kill Switch or call emergency hotline to freeze account",
+      "Call National Scam Response Centre (NSRC 997) within 24 hours",
+      "Report malicious domain to MCMC (aduan.mcmc.gov.my)",
+      "Check recipient account on police CCID Semak Mule portal"
     ],
-    "social_engineering_clue": "社交工程疑点: 假借小额包裹运费欠款 (RM3.50)，利用人们不愿包裹被扣押的心理骗取银行登录凭证",
+    "social_engineering_clue": "Social Engineering: Low parcel fee (RM3.50) urgency to lower defenses and harvest online banking login credentials.",
     "surface_metadata": {
       "file_name": "PosLaju_Redelivery_Payment.html",
       "package_id_or_host": "poslaju-tracking-my.com",
-      "file_size_or_format": "Web 钓鱼页面 (HTTPS 加密)",
-      "distribution_source": "SMS 伪造包裹派送失败催缴短信",
+      "file_size_or_format": "Web Phishing Page (HTTPS)",
+      "distribution_source": "SMS Fake Delivery Failure Notice",
       "sha256_hash": "99a8b7c6d5e4f3a2b1c0987654321fedcba0987654321fedcba0987654321fed",
-      "social_anomaly_hint": "以极低金额 (RM3.50) 降低心理防线，诱导急于收件的用户在第三方仿冒网页输入网银密码"
+      "social_anomaly_hint": "Demands payment of trivial RM3.50 fee to trick victim into inputting credentials."
     },
     "scan_engine_result": {
-      "scan_ratio": "65/70 引擎报毒 (Phish.FPX.BankingGateway)",
+      "scan_ratio": "65/70 Engines Detected (Phish.FPX.BankingGateway)",
       "has_heuristic_discrepancy": true,
-      "discrepancy_note_zh": "免费 SSL 锁头误导：网站具有正规 HTTPS 绿色锁头标志，部分用户误以为安全；但后台表单实际直接向未受信任的私有服务器明文推送凭据。",
-      "discrepancy_note_en": "Valid HTTPS Misconception: Site possesses a free SSL padlock, yet form actions directly dump Maybank passwords to an untrusted host.",
+      "discrepancy_note_zh": "Valid HTTPS Padlock Misconception: Site possesses a free SSL padlock, yet form actions directly dump Maybank passwords to an untrusted host.",
+      "discrepancy_note_en": "Valid HTTPS Padlock Misconception: Site possesses a free SSL padlock, yet form actions directly dump Maybank passwords to an untrusted host.",
       "decompiled_permissions": [
-        "明文截获银行用户名与密码 (Plaintext Harvesting)",
-        "实时弹出假冒 6 位数 SMS TAC 验证码窗口中继",
-        "屏蔽浏览器开发者工具 F12 防审查"
+        "Harvest online banking username and password",
+        "Relay 6-digit SMS TAC codes",
+        "Block browser DevTools inspection"
       ],
       "decompiled_network_c2": [
         "https://poslaju-tracking-my.com/api/intercept"
       ],
-      "behavior_summary_zh": "搭建仿冒 FPX 银行支付网关，受害者输入用户名、密码与 TAC 验证码的同时，骗子在后台同步发起真实大额转账。",
+      "behavior_summary_zh": "Clones Malaysian FPX payment gateway to capture Maybank2u usernames, passwords, and 6-digit TACs.",
       "behavior_summary_en": "Clones Malaysian FPX payment gateway to capture Maybank2u usernames, passwords, and 6-digit TACs."
     },
     "web_search_results": [
       {
-        "title": "【大马邮政公告】Pos Malaysia 警示：绝不通过短信要求支付 Pos Laju 补交运费 RM3.50 骗局！",
-        "source": "Pos Malaysia 官方新闻通告",
-        "snippet": "大马邮政提醒民众切勿点击声称包裹延误需补交运费的短信，假冒网站 poslaju-tracking-my.com 已列入黑名单...",
+        "title": "Pos Malaysia Warning: Official Notice on Fake Parcel Clearance RM3.50 SMS Scam",
+        "source": "Pos Malaysia Official Announcement",
+        "snippet": "Pos Malaysia reminds the public never to click SMS links demanding unpaid delivery tax. Domain poslaju-tracking-my.com is blacklisted.",
         "date": "2026-03-20",
-        "tag": "官方警示"
+        "tag": "Official Warning"
       },
       {
-        "title": "【星洲日报】假 FPX 盗刷 Maybank！女子误信 Pos Laju 链接还 RM3.50 痛失数千令吉",
-        "source": "星洲日报 (Sin Chew Daily)",
-        "snippet": "受害者在假冒 FPX 网页选择 Maybank 并输入 TAC，数分钟后银行提示转账给陌生个人银行账号 Mohd Ridzuan 骡子账户...",
+        "title": "Sin Chew Daily: Fake FPX Portal Drains Bank Account via Pos Laju SMS",
+        "source": "Sin Chew Daily",
+        "snippet": "Victim entered Maybank credentials and TAC on fake portal, resulting in RM4,850 transfer to mule account Mohd Ridzuan bin Hassan.",
         "date": "2026-02-14",
-        "tag": "媒体曝光"
+        "tag": "News Coverage"
       },
       {
-        "title": "【CCID Semak Mule 警示】黑产骡子账户 'Mohd Ridzuan' 涉嫌假 FPX 盗刷 Maybank 案件",
-        "source": "PDRM CCID Semak Mule 平台 (semakmule.rmp.gov.my)",
-        "snippet": "警方数据库查明户口持有人 Mohd Ridzuan 骡子账户为典型的出租银行卡钱骡，专门用于接收钓鱼网站 poslaju-tracking-my.com 截获的盗刷资金。",
+        "title": "CCID Semak Mule Alert: Mule Account Mohd Ridzuan linked to FPX Phishing",
+        "source": "PDRM CCID Semak Mule (semakmule.rmp.gov.my)",
+        "snippet": "Police database confirms account Mohd Ridzuan is a mule account used to receive funds from phishing site poslaju-tracking-my.com.",
         "date": "2026-02-18",
-        "tag": "威胁情报"
+        "tag": "Threat Intel"
       }
     ],
     "recommended_search_queries": [
-      "Pos Laju 补交运费 RM3.50 骗局",
+      "Pos Laju RM3.50 scam",
       "poslaju-tracking-my.com",
-      "假 FPX 盗刷 Maybank",
-      "Mohd Ridzuan 骡子账户"
+      "fake FPX Maybank",
+      "Mohd Ridzuan mule account"
     ],
     "candidate_red_flags": [
       {
         "id": "fpx_typosquatting",
-        "label_zh": "域名 poslaju-tracking-my.com 冒充官方 pos.com.my，注册时间仅 2 天",
+        "label_zh": "Spoofed domain poslaju-tracking-my.com registered only 2 days ago",
         "label_en": "Spoofed domain poslaju-tracking-my.com registered only 2 days ago",
         "is_critical_threat": true,
-        "explanation_zh": "钓鱼网站的典型特征：新注册近似域名骗取信任",
+        "explanation_zh": "Freshly registered domain impersonating official portal",
         "explanation_en": "Hallmark of phishing: freshly registered lookalike domain"
       },
       {
         "id": "fpx_credential_harvest",
-        "label_zh": "表单要求输入 Maybank 用户名、密码以及短信 TAC 验证码",
+        "label_zh": "Form demands Maybank username, password, and SMS TAC OTP",
         "label_en": "Form demands Maybank username, password, and SMS TAC OTP",
         "is_critical_threat": true,
-        "explanation_zh": "正规 FPX 网关由各银行独立安全网关承载，绝不会由第三方网站直接收集密码与 TAC",
+        "explanation_zh": "Genuine FPX redirects to encrypted bank gateway; never collected on merchant forms",
         "explanation_en": "Genuine FPX redirects to encrypted bank gateway; never collected on merchant forms"
       },
       {
         "id": "fpx_small_amount_lure",
-        "label_zh": "声称欠费 RM3.50 属于典型小额诱饵钓鱼套路",
-        "label_en": "Low RM3.50 fee acts as a psychological bait for quick, uncritical payment",
+        "label_zh": "Low RM3.50 fee acts as psychological bait for quick uncritical payment",
+        "label_en": "Low RM3.50 fee acts as psychological bait for quick uncritical payment",
         "is_critical_threat": true,
-        "explanation_zh": "受害者容易因为金额极小而放松警惕，最终泄露银行账号被洗劫一空",
+        "explanation_zh": "Victims drop vigilance due to trivial amounts",
         "explanation_en": "Victims drop vigilance due to trivial amounts, leading to catastrophic account drains"
       },
       {
         "id": "fpx_distractor_ssl",
-        "label_zh": "网址具有绿色 HTTPS 锁头标志 (SSL 加密)",
+        "label_zh": "URL has a valid HTTPS padlock icon (SSL encryption)",
         "label_en": "URL has a valid HTTPS padlock icon (SSL encryption)",
         "is_critical_threat": false,
-        "explanation_zh": "免费 SSL 证书已泛滥，HTTPS 仅代表传输加密，绝不代表网站内容合法无害！",
+        "explanation_zh": "Free SSL certs are trivial to obtain; HTTPS does NOT mean the site is safe!",
         "explanation_en": "Free SSL certs are trivial to obtain; HTTPS does NOT mean the site is safe!"
       }
     ],
@@ -211,19 +290,19 @@
       "spoofed_domain": "poslaju-tracking-my.com",
       "domain_age_days": 2,
       "is_spoofed": true,
-      "details": "Pos Malaysia 官方域名为 pos.com.my。该诈骗域名刚注册 2 天且使用离岸隐私代理隐藏真实信息。"
+      "details": "Pos Malaysia official domain is pos.com.my. The scam domain was registered 2 days ago with offshore privacy proxy."
     },
     "form_action_audit": {
-      "target_bank": "Maybank2u / 多家大马商业银行",
+      "target_bank": "Maybank2u / Malaysian Commercial Banks",
       "credential_harvesting_detected": true,
       "harvested_fields": [
-        "Maybank 用户名",
-        "登录密码",
-        "6位短信 TAC / OTP"
+        "Maybank Username",
+        "Login Password",
+        "6-digit SMS TAC / OTP"
       ],
-      "notes": "点击支付按钮将弹出仿冒弹窗，直接以明文向未受信任的外部服务器发送银行登录凭据与 TAC。"
+      "notes": "Phishing popup directly sends credentials and TAC to an untrusted external host."
     },
-    "tailored_call_advice": "妈，那个 Pos Laju 网站是注册才两天的假域名，专门用来套取你的 Maybank 密码和 TAC 验证码，千万不能在里面付款！"
+    "tailored_call_advice": "Mum, that Pos Laju link is a 2-day-old fake website made to steal your Maybank password and TAC. Do not pay anything!"
   },
   "title_en": "Pos Laju Parcel Redelivery FPX Phishing Portal",
   "subtitle_en": "Mum received fake parcel delivery fee notice demanding Maybank FPX login credentials.",

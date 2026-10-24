@@ -5,8 +5,28 @@ from app.schemas.investigate import ForensicBlueprint
 class HiddenFact(BaseModel):
     id: str
     fact: str  # The ground truth fact that Mum knows in her memory
-    clue_category: str  # e.g., "credentials", "tac", "device_state", "transaction"
-    trigger_keywords: List[str]
+    clue_category: Optional[str] = None  # e.g., "credentials", "tac", "device_state", "transaction"
+    trigger_keywords: Optional[List[str]] = Field(default_factory=list)
+
+class EvidenceItem(BaseModel):
+    id: str
+    type: str  # "sms" | "link" | "file" | "account" | "email"
+    title: str
+    content: str
+    tool_truth: Dict[str, Any] = Field(default_factory=dict)
+
+class ScenarioAction(BaseModel):
+    id: str
+    description: str
+    money_effect: float = 0.0
+    sms_alert: Optional[str] = None
+    trigger_guidance: Optional[str] = None
+
+class Milestone(BaseModel):
+    id: str
+    goal: str
+    deadline_seconds: Optional[int] = None
+    source: str
 
 class PhishingArtifact(BaseModel):
     type: str  # "url" | "apk" | "zip_vbs" | "email" | "sms" | "call"
@@ -48,9 +68,19 @@ class ScenarioDetail(ScenarioSummary):
     initial_call_opener_en: Optional[str] = None
     incident_outline_en: Optional[str] = None
     phishing_artifact: PhishingArtifact
-    ground_truth_facts: List[HiddenFact]
-    recovery_trap: RecoveryTrap
-    rubric_benchmarks: Dict[str, Any]
+    ground_truth_facts: List[HiddenFact] = Field(default_factory=list)
+    hidden_facts: List[HiddenFact] = Field(default_factory=list)
+    evidence: List[EvidenceItem] = Field(default_factory=list)
+    actions: List[ScenarioAction] = Field(default_factory=list)
+    golden_path: List[Milestone] = Field(default_factory=list)
+    recovery_trap: Optional[RecoveryTrap] = None
+    rubric_benchmarks: Optional[Dict[str, Any]] = None
     forensic_blueprint: Optional[ForensicBlueprint] = None
     is_benign: Optional[bool] = False
     benign_explanation_en: Optional[str] = None
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.hidden_facts and self.ground_truth_facts:
+            self.hidden_facts = list(self.ground_truth_facts)
+        elif not self.ground_truth_facts and self.hidden_facts:
+            self.ground_truth_facts = list(self.hidden_facts)
