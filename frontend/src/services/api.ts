@@ -599,6 +599,19 @@ export interface StartCallResponse {
   state: CallState;
 }
 
+export interface CallEvent {
+  type: string;
+  payload: Record<string, any>;
+  t_ms?: number;
+}
+
+export interface CallTurnResponse {
+  call_id: string;
+  reply: string;
+  events: CallEvent[];
+  state: CallState;
+}
+
 export async function startCall(scenarioId: string): Promise<StartCallResponse> {
   const res = await fetch(`${API_BASE}/api/calls/start`, {
     method: "POST",
@@ -609,6 +622,25 @@ export async function startCall(scenarioId: string): Promise<StartCallResponse> 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.detail || `Start call failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function sendCallMessage(
+  callId: string,
+  message: string,
+  t_ms: number = 0
+): Promise<CallTurnResponse> {
+  const res = await fetch(`${API_BASE}/api/calls/${callId}/message`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ message, t_ms }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Send call message failed: ${res.status}`);
   }
 
   return res.json();

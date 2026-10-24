@@ -14,6 +14,7 @@ class ChatTurnRequest(BaseModel):
     turn_count: int = 1
     call_mode: bool = True  # True if inside phone call dialog, False if WhatsApp text
     language: str = "english"  # "english" | "chinese"
+    call_id: Optional[str] = None
 
 class ChatTurnResponse(BaseModel):
     reply: str
@@ -33,6 +34,7 @@ class ChatTurnResponse(BaseModel):
     file_forwarded: bool = False
     mule_bank: Optional[str] = None
     mule_account: Optional[str] = None
+    events: List[Dict[str, Any]] = Field(default_factory=list)
 
 class NSRCTurnRequest(BaseModel):
     user_message: str
