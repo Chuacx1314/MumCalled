@@ -221,3 +221,79 @@ async def test_masking_covers_system_instruction_nested_parts_and_tool_results()
     assert "[EMAIL MASKED]" in sent_text
     assert "[ACCOUNT MASKED]" in sent_text
     assert "[IC MASKED]" in sent_text
+
+
+# F10-P4: masked_by tells the judge-facing UI who actually masked the text.
+
+@pytest.mark.asyncio
+async def test_masked_by_gateway_when_gateway_answers():
+    from unittest.mock import patch, AsyncMock
+    import httpx
+
+    mock_resp = httpx.Response(200, json={"masked_text": "GATEWAY_MASKED_OUTPUT"})
+
+    with patch("app.config.Settings.DLP_GATEWAY_URL", new="http://test-dlp-gateway:8001/mask"),          patch("httpx.AsyncClient.post", new=AsyncMock(return_value=mock_resp)):
+        masked, source = await PrivacyService.mask_text_with_source_async("User phone 012-3456789")
+        assert masked == "GATEWAY_MASKED_OUTPUT"
+        assert source == "gateway"
+
+
+@pytest.mark.asyncio
+async def test_masked_by_regex_when_gateway_unreachable():
+    from unittest.mock import patch
+    import httpx
+
+    with patch("app.config.Settings.DLP_GATEWAY_URL", new="http://unreachable-dlp-gateway:8001/mask"),          patch("httpx.AsyncClient.post", side_effect=httpx.ConnectError("Connection refused")):
+        masked, source = await PrivacyService.mask_text_with_source_async("My phone is 012-3456789")
+        assert source == "regex"
+        assert "[PHONE MASKED]" in masked
+
+
+@pytest.mark.asyncio
+async def test_masked_by_regex_when_gateway_times_out():
+    from unittest.mock import patch
+    import httpx
+
+    with patch("app.config.Settings.DLP_GATEWAY_URL", new="http://slow-dlp-gateway:8001/mask"),          patch("httpx.AsyncClient.post", side_effect=httpx.ReadTimeout("timed out")):
+        _, source = await PrivacyService.mask_text_with_source_async("My phone is 012-3456789")
+        assert source == "regex"
+
+
+@pytest.mark.asyncio
+async def test_masked_by_regex_when_gateway_returns_error_status():
+    from unittest.mock import patch, AsyncMock
+    import httpx
+
+    mock_resp = httpx.Response(500, json={"detail": "boom"})
+
+    with patch("app.config.Settings.DLP_GATEWAY_URL", new="http://test-dlp-gateway:8001/mask"),          patch("httpx.AsyncClient.post", new=AsyncMock(return_value=mock_resp)):
+        _, source = await PrivacyService.mask_text_with_source_async("My phone is 012-3456789")
+        assert source == "regex"
+
+
+@pytest.mark.asyncio
+async def test_masked_by_regex_when_no_gateway_configured():
+    from unittest.mock import patch
+
+    with patch("app.config.Settings.DLP_GATEWAY_URL", new=None):
+        _, source = await PrivacyService.mask_text_with_source_async("IC is 850102-14-5566")
+        assert source == "regex"
+
+
+@pytest.mark.asyncio
+async def test_mask_endpoint_reports_masked_by_gateway_and_regex():
+    from unittest.mock import patch, AsyncMock
+    import httpx
+    from app.api.privacy import mask_privacy_text, MaskRequest
+
+    ok = httpx.Response(200, json={"masked_text": "GATEWAY_MASKED_OUTPUT"})
+    with patch("app.config.Settings.DLP_GATEWAY_URL", new="http://test-dlp-gateway:8001/mask"),          patch("httpx.AsyncClient.post", new=AsyncMock(return_value=ok)):
+        resp = await mask_privacy_text(MaskRequest(text="hello"))
+        assert resp.masked_by == "gateway"
+        assert resp.masked_text == "GATEWAY_MASKED_OUTPUT"
+
+    with patch("app.config.Settings.DLP_GATEWAY_URL", new="http://down-dlp-gateway:8001/mask"),          patch("httpx.AsyncClient.post", side_effect=httpx.ConnectError("Connection refused")):
+        resp = await mask_privacy_text(MaskRequest(text="phone 012-3456789"))
+        assert resp.masked_by == "regex"
+        assert resp.gateway_active is True
+        assert "[PHONE MASKED]" in resp.masked_text
