@@ -8,10 +8,13 @@ export class EventLogger {
   private events: CallEventItem[] = [];
   private answeredAt: number | null = null;
   private callId: string | null = null;
+  // The backend call id events are posted to. Only set when the caller gives a real one.
+  private serverCallId: string | null = null;
 
   startSession(answeredAtMs?: number, callId?: string): void {
     this.answeredAt = answeredAtMs !== undefined ? answeredAtMs : Date.now();
     this.callId = callId || `call_${Date.now()}`;
+    this.serverCallId = callId || null;
     this.events = [];
   }
 
@@ -27,7 +30,8 @@ export class EventLogger {
     actor: EventActor,
     type: CallEventType,
     payload: Record<string, any> = {},
-    customMs?: number
+    customMs?: number,
+    postToCallId?: string
   ): CallEventItem {
     const t_ms =
       customMs !== undefined
@@ -45,8 +49,9 @@ export class EventLogger {
 
     this.events.push(record);
 
-    if (this.callId) {
-      recordCallEvent(this.callId, record).catch((err) => {
+    const target = postToCallId ?? this.serverCallId;
+    if (target) {
+      recordCallEvent(target, record).catch((err) => {
         console.warn("Error dispatching event to backend:", err);
       });
     }
@@ -148,11 +153,6 @@ export function recordEvent(
   const actor = event.actor || "helper";
   const type = event.type as CallEventType;
   const payload = event.payload || {};
-  const rec = globalEventLogger.record(actor, type, payload, event.t_ms);
-  if (callId) {
-    recordCallEvent(callId, rec).catch((err) => {
-      console.warn("Error dispatching event to backend:", err);
-    });
-  }
-  return rec;
+  // record() posts once: to callId when given, otherwise to the session's call id.
+  return globalEventLogger.record(actor, type, payload, event.t_ms, callId);
 }
