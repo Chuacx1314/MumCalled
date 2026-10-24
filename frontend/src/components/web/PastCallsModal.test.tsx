@@ -92,6 +92,22 @@ describe("PastCallsModal", () => {
     expect(onOpenDebriefMock).toHaveBeenCalledWith(mockCalls[0]);
   });
 
+  it("numbers calls Call 1 (oldest) to Call N (newest) while keeping newest-first order", () => {
+    // getPastCalls returns newest first, so the first record is Call 3.
+    const records: PastCallRecord[] = ["c3", "c2", "c1"].map((id) => ({ ...mockCalls[0], call_id: id }));
+    vi.spyOn(pastCallsService, "getPastCalls").mockReturnValue(records);
+    const onOpenDebriefMock = vi.fn();
+
+    render(<PastCallsModal isOpen={true} onClose={vi.fn()} onOpenDebrief={onOpenDebriefMock} />);
+
+    const labels = screen.getAllByText(/^Call \d$/).map((el) => el.textContent);
+    expect(labels).toEqual(["Call 3", "Call 2", "Call 1"]);
+
+    const debriefButtons = screen.getAllByRole("button", { name: /Open Debrief/i });
+    fireEvent.click(debriefButtons[0]);
+    expect(onOpenDebriefMock).toHaveBeenCalledWith(records[0]);
+  });
+
   describe("skill card trend pill and attempt dots", () => {
     // getPastCalls returns newest first. status997 undefined = call had no 997 milestone.
     const makeCall = (id: string, status997?: "reached" | "missed"): PastCallRecord => ({

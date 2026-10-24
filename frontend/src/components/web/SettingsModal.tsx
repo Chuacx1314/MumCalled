@@ -204,7 +204,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div>
                   <span className="text-[11px] text-gray-300 font-medium flex items-center space-x-1">
                     <span className="text-emerald-400 font-bold">⚡</span>
-                    <span>Live Call Model (实时通话)</span>
+                    <span>Live Call Model</span>
                   </span>
                   <span className="text-[10px] text-gray-400 block">Low latency for conversational phone turn</span>
                 </div>
@@ -217,7 +217,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div>
                   <span className="text-[11px] text-gray-300 font-medium flex items-center space-x-1">
                     <span className="text-sky-400 font-bold">🧠</span>
-                    <span>Authoring Model (大纲制作)</span>
+                    <span>Authoring Model</span>
                   </span>
                   <span className="text-[10px] text-gray-400 block">3.x Flash smart reasoning for scam scenarios</span>
                 </div>
@@ -260,7 +260,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="w-full py-2 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center justify-center space-x-2 transition cursor-pointer disabled:opacity-50"
               >
                 <Zap className={`h-3.5 w-3.5 text-[#25D366] ${testingLLM ? "animate-spin" : ""}`} />
-                <span>{testingLLM ? "Pinging Model Gateway..." : "Test Active API Connection (测试 API 连通性)"}</span>
+                <span>{testingLLM ? "Pinging Model Gateway..." : "Test Active API Connection"}</span>
               </button>
 
               {llmTestResult && (
@@ -308,7 +308,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex items-center space-x-2">
                 <ShieldCheck className="h-4 w-4 text-[#25D366]" />
                 <span className="text-xs font-semibold text-gray-200">
-                  Privacy Protection & DLP Gateway Masking (数据防泄漏 & 隐私脱敏)
+                  Privacy Protection & DLP Gateway Masking
                 </span>
               </div>
               <span className="inline-flex items-center space-x-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
@@ -326,7 +326,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
                 <label className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
-                  Interactive Masking Demo (实时脱敏演示)
+                  Interactive Masking Demo
                 </label>
                 <button
                   type="button"
@@ -357,7 +357,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   disabled={isMasking || !privacyInputText.trim()}
                   className="py-1 px-3 rounded-lg bg-[#25D366] hover:bg-[#20bd5a] text-xs font-semibold text-black transition cursor-pointer disabled:opacity-50"
                 >
-                  {isMasking ? "Masking..." : "Simulate DLP Masking (模拟数据脱敏)"}
+                  {isMasking ? "Masking..." : "Simulate DLP Masking"}
                 </button>
               </div>
 

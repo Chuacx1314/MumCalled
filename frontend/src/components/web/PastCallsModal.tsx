@@ -214,13 +214,17 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
-                {calls.map((call) => (
+                {calls.map((call, index) => (
                   <div
                     key={call.call_id}
                     className="p-4 rounded-xl border border-[#2a3942] bg-[#1d282f]/60 hover:border-[#3b4a54] transition flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div className="space-y-1.5 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
+                        {/* calls is newest-first, so the oldest call is Call 1. */}
+                        <span className="text-xs font-bold text-[#8696a0] shrink-0">
+                          Call {calls.length - index}
+                        </span>
                         <span className="text-sm font-bold text-[#e9edef] truncate">
                           {call.scenario_title || call.scenario_id}
                         </span>
