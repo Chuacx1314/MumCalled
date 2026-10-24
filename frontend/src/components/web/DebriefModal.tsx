@@ -44,6 +44,7 @@ interface DebriefModalProps {
   callId?: string;
   preloadedDebrief?: DebriefEvaluationResponse | null;
   phase?: string;
+  scenarioTitle?: string;
 }
 
 // Containment wording per tier, so a low tier never shows the S-tier line.
@@ -77,6 +78,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   callId,
   preloadedDebrief,
   phase,
+  scenarioTitle,
 }) => {
   const isZh = false;
   // Legacy grade scorecard: the /api/grade fallback was removed, so this stays null.
@@ -85,6 +87,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = React.useState<boolean>(false);
+  // Certificate ID is set once when the certificate opens, so re-renders keep it.
+  const [certId, setCertId] = React.useState<string>("");
   const [qaHistory, setQaHistory] = React.useState<Array<{ question: string; answer: string }>>([]);
   const [currentQuestion, setCurrentQuestion] = React.useState<string>("");
   const [isAsking, setIsAsking] = React.useState<boolean>(false);
@@ -194,6 +198,9 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const debriefMilestones = debriefEval?.milestones ?? [];
   const reachedMilestones = debriefMilestones.filter((m) => m.status === "reached");
   const allMilestonesReached = debriefMilestones.length > 0 && reachedMilestones.length === debriefMilestones.length;
+  // "00:00" is the loadDebrief default, so it counts as unknown.
+  const hasCertDuration = !!heroDuration && heroDuration !== "00:00";
+  const certSituation = scenarioTitle ? `the "${scenarioTitle}" training call` : "this training call";
 
   // Tier theme colors
   const getTierTheme = (t: string) => {
@@ -794,7 +801,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           <div className="flex items-center space-x-2">
             {allMilestonesReached && (
               <button
-                onClick={() => setIsCertModalOpen(true)}
+                onClick={() => {
+                  setCertId(`0x${Date.now().toString(16).toUpperCase()}`);
+                  setIsCertModalOpen(true);
+                }}
                 className="flex items-center space-x-1.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition shadow-md active:scale-95 cursor-pointer"
               >
                 <Award className="h-4 w-4 text-amber-400" />
@@ -812,10 +822,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
         </div>
       </div>
 
-      {/* Official Malaysian Family Cyber Defense Certificate Modal */}
+      {/* Training completion certificate modal (not an official document) */}
       {isCertModalOpen && allMilestonesReached && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in select-none">
-          <div className="relative w-full max-w-2xl rounded-3xl border-2 border-amber-400/50 bg-gradient-to-b from-[#131f24] via-[#0d161a] to-[#070c0e] p-6 sm:p-8 text-white shadow-[0_0_60px_rgba(245,158,11,0.25)] flex flex-col justify-between">
+          <div data-testid="certificate" className="relative w-full max-w-2xl rounded-3xl border-2 border-amber-400/50 bg-gradient-to-b from-[#131f24] via-[#0d161a] to-[#070c0e] p-6 sm:p-8 text-white shadow-[0_0_60px_rgba(245,158,11,0.25)] flex flex-col justify-between">
             {/* Top Close Button */}
             <button
               onClick={() => setIsCertModalOpen(false)}
@@ -828,13 +838,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <div className="text-center space-y-1.5 border-b border-amber-400/20 pb-4">
               <div className="inline-flex items-center space-x-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[10px] font-mono tracking-widest text-amber-300 uppercase">
                 <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
-                <span>NACSA & NSRC 997 / CCID COMBAT ACCREDITED</span>
+                <span>{isZh ? "训练副本 - 非官方文件" : "Training copy - not an official document"}</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black tracking-wider text-amber-200 uppercase font-serif">
-                {isZh ? "马来西亚家庭数字安全战术防御认证证书" : "Certificate of Malaysian Family Cyber Defense"}
+                {isZh ? "培训完成证书" : "Training Completion Certificate"}
               </h2>
               <p className="text-[11px] text-gray-400">
-                Official Operational Defense Accreditation • National Cyber Defense Framework
+                {isZh ? "由本模拟器颁发，不是认证或官方资格" : "Issued by this simulator. Not an accreditation or official qualification."}
               </p>
             </div>
 
@@ -843,17 +853,17 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               <div className="text-center space-y-1">
                 <p className="text-xs text-gray-400 italic">This is proudly awarded to:</p>
                 <p className="text-base sm:text-lg font-bold text-amber-300 font-mono tracking-wide">
-                  {isZh ? "数字化身守护者" : "Verified Family Cyber Shield Guardian"}
+                  {isZh ? "数字化身守护者（训练）" : "Family Cyber Shield Trainee"}
                 </p>
                 <p className="text-xs text-gray-300 leading-relaxed max-w-lg mx-auto pt-1">
                   {isZh
-                    ? `在突发针对长辈的网络诈骗紧急呼救中，沉着实施反诈诊断与安全处置，成功瓦解攻击并守护家庭数字资产安全。`
-                    : `For decisive tactical diagnosis and prompt intervention during a real-time crisis emergency, protecting family financial assets from cyber compromise.`}
+                    ? `在${certSituation}中完成全部 ${debriefMilestones.length} 个里程碑${hasCertDuration ? `，用时 ${heroDuration}` : ""}。`
+                    : `Completed ${certSituation} with all ${debriefMilestones.length} milestones reached${hasCertDuration ? ` in ${heroDuration}` : ""}.`}
                 </p>
               </div>
 
               {/* Performance Metrics Cards */}
-              <div className="grid grid-cols-3 gap-2.5 pt-2">
+              <div className={`grid ${hasCertDuration ? "grid-cols-3" : "grid-cols-2"} gap-2.5 pt-2`}>
                 <div className="rounded-2xl border border-amber-400/30 bg-amber-950/20 p-3 text-center">
                   <span className="text-[10px] text-gray-400 uppercase font-semibold block">
                     {isZh ? "战术防卫评级" : "Tactical Grade"}
@@ -878,17 +888,19 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   </span>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
-                  <span className="text-[10px] text-gray-400 uppercase font-semibold block">
-                    {isZh ? "应急阻断用时" : "Response Time"}
-                  </span>
-                  <span className="text-lg sm:text-xl font-black text-gray-200 font-mono mt-0.5 block">
-                    {heroDuration || "00:45"}
-                  </span>
-                  <span className="text-[9px] text-cyan-400 font-mono">
-                    {isZh ? "黄金阻断期" : "Golden Window"}
-                  </span>
-                </div>
+                {hasCertDuration && (
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
+                    <span className="text-[10px] text-gray-400 uppercase font-semibold block">
+                      {isZh ? "通话用时" : "Call Duration"}
+                    </span>
+                    <span className="text-lg sm:text-xl font-black text-gray-200 font-mono mt-0.5 block">
+                      {heroDuration}
+                    </span>
+                    <span className="text-[9px] text-cyan-400 font-mono">
+                      {isZh ? "来自通话记录" : "From call log"}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Milestones actually reached in this call (from debrief data) */}
@@ -910,10 +922,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             {/* Certificate Footer Stamp & Actions */}
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-amber-400/20 pt-4 gap-3">
               <div className="text-left text-[10px] text-gray-400 font-mono space-y-0.5">
-                <div className="text-amber-400 font-semibold">
-                  Certificate ID: 0x{Date.now().toString(16).toUpperCase()}
-                </div>
-                <div>MALAYSIAN NATIONAL ANTI-SCAM SIMULATOR • CCID VERIFIED</div>
+                <div className="text-amber-400 font-semibold">Certificate ID: {certId}</div>
+                <div>Anti-Scam Simulator • Training copy</div>
               </div>
 
               <div className="flex items-center space-x-2 print:hidden">

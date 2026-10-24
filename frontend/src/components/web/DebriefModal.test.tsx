@@ -1,5 +1,6 @@
+import type { ComponentProps } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { DebriefModal } from "./DebriefModal";
 import { savePastCall } from "../../services/pastCallsService";
 import type {
@@ -369,6 +370,95 @@ describe("Defense certificate only after every milestone is reached (F08-P1)", (
     expect(screen.queryByText(/Financial Loss/i)).toBeNull();
     expect(screen.queryByText(/Loss Prevented/i)).toBeNull();
     expect(screen.getAllByText(/Goal number 4/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("Training certificate wording and stable ID (F08-P5)", () => {
+  const debrief: DebriefEvaluationResponse = {
+    scenario_id: "pos_laju_fpx",
+    milestones: [0, 1, 2, 3, 4].map((i) => ({
+      id: `milestone_${i}`,
+      goal: `Goal number ${i}`,
+      status: "reached" as const,
+      t_ms: 1000 * (i + 1),
+      time_formatted: `00:0${i + 1}`,
+      deadline_seconds: null,
+      source: "Test source",
+      details: null,
+    })),
+    timeline: [],
+    critique: [],
+    harmful_advice: [],
+    total_milestones: 5,
+    reached_count: 5,
+    late_count: 0,
+    missed_count: 0,
+  };
+  // Stable references so a rerender does not re-run loadDebrief.
+  const history: never[] = [];
+
+  const modal = (overrides: Partial<ComponentProps<typeof DebriefModal>> = {}) => (
+    <DebriefModal
+      isOpen={true}
+      onClose={vi.fn()}
+      onRestart={vi.fn()}
+      callDuration="01:30"
+      scenarioId="pos_laju_fpx"
+      conversationHistory={history}
+      preloadedDebrief={debrief}
+      scenarioTitle="Pos Laju Parcel Tax"
+      {...overrides}
+    />
+  );
+
+  const openCertificate = async () => {
+    await waitFor(() => {
+      expect(screen.getByText(/Generate Defense Certificate/i)).toBeDefined();
+    });
+    fireEvent.click(screen.getByText(/Generate Defense Certificate/i));
+  };
+
+  it("says it is a training copy, drops official claims, and uses the real call duration", async () => {
+    render(modal());
+    await openCertificate();
+
+    const text = screen.getByTestId("certificate").textContent ?? "";
+    expect(text).toContain("Training Completion Certificate");
+    expect(text).toContain("Training copy - not an official document");
+    expect(text).not.toMatch(/CCID VERIFIED/);
+    expect(text).not.toMatch(/accredited/i);
+    expect(text).not.toMatch(/00:45/);
+    expect(text).not.toMatch(/Golden Window/);
+    expect(text).toContain('Completed the "Pos Laju Parcel Tax" training call with all 5 milestones reached in 01:30.');
+    expect(within(screen.getByTestId("certificate")).getByText("01:30")).toBeDefined();
+  });
+
+  it("omits the Response Time card and the duration phrase when the duration is unknown", async () => {
+    render(modal({ callDuration: "" }));
+    await openCertificate();
+
+    const cert = screen.getByTestId("certificate");
+    expect(within(cert).queryByText(/Response Time/)).toBeNull();
+    expect(cert.textContent ?? "").not.toMatch(/00:45/);
+    expect(cert.textContent ?? "").toContain("with all 5 milestones reached.");
+  });
+
+  it("keeps the certificate ID the same across re-renders", async () => {
+    let clock = 1000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
+    try {
+      const { rerender } = render(modal());
+      await openCertificate();
+      const first = screen.getByText(/Certificate ID:/).textContent;
+
+      rerender(modal());
+      const second = screen.getByText(/Certificate ID:/).textContent;
+
+      expect(first).toMatch(/Certificate ID: 0x[0-9A-F]+/);
+      expect(second).toBe(first);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });
 
