@@ -28,7 +28,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { lookupTrainingTool, type ToolLookupResponse, type CallEventItem } from "../../services/api";
-import { recordEvent } from "../../services/eventLogger";
+import { recordEvent, globalEventLogger } from "../../services/eventLogger";
 
 export type BrowserToolType = "semak_mule" | "domain_lookup" | "file_scan" | "search";
 
@@ -91,6 +91,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setLookupResult(null);
     setHasQueried(false);
     setErrorMsg(null);
+    globalEventLogger.recordToolOpened(tool);
     setIsViewingAdPage(false);
     if (tool === "semak_mule") {
       setUrlInput("https://semakmule.rmp.gov.my/training");
@@ -176,6 +177,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setErrorMsg(null);
     setIsLoading(true);
     setHasQueried(true);
+    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), selectedBank);
 
     try {
       const res = await lookupTrainingTool({
@@ -184,6 +186,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         scenario_id: scenarioId,
       });
       setLookupResult(res);
+      globalEventLogger.recordToolResult("semak_mule", res.result, res.found);
     } catch (err: any) {
       setErrorMsg(err?.message || "Semakan gagal. Sila cuba sebentar lagi.");
     } finally {

@@ -28,6 +28,8 @@ import {
   startCall,
   sendCallMessage,
 } from "./services/api";
+import { globalEventLogger } from "./services/eventLogger";
+import type { CallEventRecord } from "./services/eventReplay";
 
 export function App() {
   const [activeChatId, setActiveChatId] = React.useState("mum");
@@ -104,6 +106,7 @@ export function App() {
   const [currentCallId, setCurrentCallId] = React.useState<string>("");
   const [currentCallOpening, setCurrentCallOpening] = React.useState<string>("");
   const [activeScenario, setActiveScenario] = React.useState<ScenarioDetail | null>(null);
+  const [lastCallEventLog, setLastCallEventLog] = React.useState<CallEventRecord[]>([]);
 
   // Chat message stream with Mum
   const [messages, setMessages] = React.useState<
@@ -166,8 +169,11 @@ export function App() {
       const callData = await startCall(id);
       setCurrentCallId(callData.call_id);
       setCurrentCallOpening(callData.opening_line);
+      globalEventLogger.startSession(Date.now(), callData.call_id);
+      globalEventLogger.recordMessage("mum", callData.opening_line, 0);
     } catch (e) {
       console.warn("Failed to start call session:", e);
+      globalEventLogger.startSession(Date.now(), "fallback_call");
     }
 
     // Explicit confirmation triggers the incoming emergency phone call!
@@ -608,7 +614,7 @@ export function App() {
         onForwardFile={handleForwardFile}
         onAccept={() => setCallStatus("active")}
         onDecline={() => setCallStatus("hidden")}
-        onEndCall={(duration, fullTranscript) => {
+        onEndCall={(duration, fullTranscript, eventLog) => {
           setCallDuration(duration);
           let historyForDebrief: ChatMessageItem[] = [];
           if (fullTranscript && fullTranscript.length > 0) {
@@ -635,6 +641,8 @@ export function App() {
           if (historyForDebrief.length > 0) {
             setDebriefHistory(historyForDebrief);
           }
+          const finalLog = eventLog || globalEventLogger.getLatestFinishedLog() || [];
+          setLastCallEventLog(finalLog);
           setCallStatus("hidden");
           setIsOutgoingMumCall(false);
           setCallMode("normal");
@@ -754,6 +762,7 @@ export function App() {
         scenarioId={activeScenarioId}
         conversationHistory={debriefHistory}
         language={language}
+        eventLog={lastCallEventLog}
       />
 
       {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}

@@ -32,13 +32,15 @@ import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
 import { sendChatTurn, sendCallMessage, type ChatMessageItem } from "../../services/api";
+import { globalEventLogger } from "../../services/eventLogger";
+import type { CallEventRecord } from "../../services/eventReplay";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
   isOutgoingCall?: boolean;
   onAccept: () => void;
   onDecline: () => void;
-  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user" | "bank" | "system"; text: string; time: string }>) => void;
+  onEndCall: (duration: string, fullTranscript?: Array<{ sender: "mum" | "user" | "bank" | "system"; text: string; time: string }>, eventLog?: CallEventRecord[]) => void;
   onMinimize: () => void;
   onExpand: () => void;
   onAdviceSent?: (text: string) => void;
@@ -658,6 +660,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
 
   const handleAcceptCall = () => {
+    globalEventLogger.startSession(Date.now(), callId);
+    globalEventLogger.recordMessage("mum", currentOpener, 0);
     onAccept();
   };
 
@@ -665,6 +669,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     stopListening();
     audioManager.stopOutgoingRingtone();
     audioManager.playDisconnectTone();
+    globalEventLogger.endSession("declined", "helper");
     onDecline();
   };
 
@@ -683,7 +688,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     audioManager.stopOutgoingRingtone();
     audioManager.playDisconnectTone();
     audioManager.stopSpeaking();
-    onEndCall(formatTimer(seconds), transcriptRef.current);
+    globalEventLogger.endSession("hangup", "helper");
+    const eventLog = globalEventLogger.getEvents();
+    onEndCall(formatTimer(seconds), transcriptRef.current, eventLog);
   };
 
   const handleReplayVoice = (text: string) => {
@@ -743,6 +750,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     setInputText("");
     const currentDuration = formatTimer(seconds);
 
+    globalEventLogger.recordMessage("helper", text, seconds * 1000);
+
     const userEntry = {
       sender: "user" as const,
       text: text,
@@ -778,6 +787,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         if (res.events && res.events.length > 0) {
           for (const ev of res.events) {
+            globalEventLogger.record("mum", ev.type as any, ev.payload, seconds * 1000);
             if (ev.type === "fact_revealed" && ev.payload?.fact_id) {
               setDisclosedFacts((prev) => [...new Set([...prev, ev.payload.fact_id])]);
             } else if (ev.type === "evidence_sent") {
@@ -908,6 +918,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
 
       const replyTime = formatTimer(seconds + 1);
+      globalEventLogger.recordMessage("mum", replyContent, (seconds + 1) * 1000);
       const withMumReply = [
         ...updatedTranscript,
         { sender: "mum" as const, text: replyContent, time: replyTime },

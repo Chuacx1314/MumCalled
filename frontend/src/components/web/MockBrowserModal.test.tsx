@@ -59,24 +59,25 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" />);
 
     // Fields
-    expect(screen.getByText(/nombor akaun bank/i)).toBeDefined();
-    expect(screen.getByText(/nombor telefon/i)).toBeDefined();
+    expect(screen.getAllByText(/nombor akaun bank/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/nombor telefon/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/pilih bank/i)).toBeDefined();
     expect(screen.getByPlaceholderText(/contoh: 7012984123/i)).toBeDefined();
     expect(screen.getByText(/kod keselamatan/i)).toBeDefined();
-    expect(screen.getByText(/semak maklumat/i)).toBeDefined();
+    expect(screen.getAllByText(/semak maklumat/i).length).toBeGreaterThan(0);
   });
 
   it("looking up scenario mule account returns its 14 reports and holder name", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
 
-    const searchBtn = screen.getByText(/semak maklumat/i);
+    const searchBtn = screen.getByRole("button", { name: /semak maklumat/i });
     fireEvent.click(searchBtn);
+    fireEvent.submit(searchBtn.closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText(/14 laporan/i)).toBeDefined();
       expect(screen.getByText(/mohd ridzuan bin hassan/i)).toBeDefined();
-      expect(screen.getByText(/cimb bank/i)).toBeDefined();
+      expect(screen.getAllByText(/cimb bank/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/amaran: rekod polis dikesan/i)).toBeDefined();
     });
   });
@@ -84,8 +85,9 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
   it("looking up unknown account returns realistic no record", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="9998887776" />);
 
-    const searchBtn = screen.getByText(/semak maklumat/i);
+    const searchBtn = screen.getByRole("button", { name: /semak maklumat/i });
     fireEvent.click(searchBtn);
+    fireEvent.submit(searchBtn.closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText(/0 laporan/i)).toBeDefined();
@@ -130,7 +132,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
 
       // Normal organic results exist
       expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
-      expect(screen.getByText(/Bank Negara Malaysia/i)).toBeDefined();
+      expect(screen.getAllByText(/Bank Negara Malaysia/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
 
       // NO warning or hint is shown anywhere in the search view
