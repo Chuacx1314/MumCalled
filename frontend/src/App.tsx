@@ -9,6 +9,7 @@ import { NavigationRail, type NavTabType } from "./components/web/NavigationRail
 import { JudgeTourModal } from "./components/web/JudgeTourModal";
 import { PhoneDialerModal } from "./components/web/PhoneDialerModal";
 import { NSRCHotlineCallModal } from "./components/web/NSRCHotlineCallModal";
+import { BankHotlineCallModal } from "./components/web/BankHotlineCallModal";
 import { MockBrowserModal } from "./components/web/MockBrowserModal";
 import { DebugModal } from "./components/web/DebugModal";
 import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
@@ -43,9 +44,13 @@ export function App() {
   const [injectedAdvice, setInjectedAdvice] = React.useState<string>("");
   const [isMumTyping, setIsMumTyping] = React.useState<boolean>(false);
 
-  // NSRC 997 Emergency Call & Callback Mum states
+  // NSRC 997 Emergency Call & Bank Fraud Hotline states
   const [isPhoneDialerOpen, setIsPhoneDialerOpen] = React.useState(false);
   const [isNSRCHotlineOpen, setIsNSRCHotlineOpen] = React.useState(false);
+  const [isBankHotlineOpen, setIsBankHotlineOpen] = React.useState(false);
+  const [bankFreezeOrder, setBankFreezeOrder] = React.useState<HotlineTurnResponse | null>(null);
+  const [isCallFrozen, setIsCallFrozen] = React.useState(false);
+  const [dialedBankNumber, setDialedBankNumber] = React.useState("03-5891 4744");
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | HotlineTurnResponse | null>(null);
   const [collectedEvidence, setCollectedEvidence] = React.useState<{
@@ -151,6 +156,9 @@ export function App() {
     setShowCallbackMumBanner(false);
     setCollectedEvidence(null);
     setNsrcFreezeOrder(null);
+    setBankFreezeOrder(null);
+    setIsCallFrozen(false);
+    setIsBankHotlineOpen(false);
     setInjectedAdvice("");
 
     try {
@@ -283,8 +291,10 @@ export function App() {
     setCallMode("normal");
     setIsOutgoingMumCall(false);
     setNsrcFreezeOrder(null);
+    setBankFreezeOrder(null);
+    setIsCallFrozen(false);
+    setIsBankHotlineOpen(false);
     setCollectedEvidence(null);
-    setNsrcFreezeOrder(null);
     setInjectedAdvice("");
     setShowCallbackMumBanner(false);
   };
@@ -311,14 +321,37 @@ export function App() {
     }
   };
 
+  const handleCallBank = (bankNum: string) => {
+    setIsPhoneDialerOpen(false);
+    setDialedBankNumber(bankNum);
+    setIsBankHotlineOpen(true);
+    if (callStatus === "active") {
+      setCallStatus("minimized");
+    }
+  };
+
   const handleReturnToMumFromHotline = () => {
     setIsNSRCHotlineOpen(false);
     setCallStatus("active");
   };
 
+  const handleReturnToMumFromBankHotline = () => {
+    setIsBankHotlineOpen(false);
+    setCallStatus("active");
+  };
+
   const handleCompletedNSRCFreeze = (result: NSRCTurnResponse | HotlineTurnResponse) => {
     setNsrcFreezeOrder(result);
+    setIsCallFrozen(true);
     setIsNSRCHotlineOpen(false);
+    setCallMode("callback_mum");
+    setCallStatus("active");
+  };
+
+  const handleCompletedBankFreeze = (result: HotlineTurnResponse) => {
+    setBankFreezeOrder(result);
+    setIsCallFrozen(true);
+    setIsBankHotlineOpen(false);
     setCallMode("callback_mum");
     setCallStatus("active");
   };
@@ -448,6 +481,40 @@ export function App() {
           </div>
         )}
 
+        {/* Bank Freeze Success Banner */}
+        {bankFreezeOrder && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-gradient-to-r from-amber-950 via-slate-900 to-amber-950 border-2 border-amber-500 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 shadow-inner">
+                <ShieldCheck className="w-7 h-7" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-white tracking-wide">
+                    {language === "chinese" ? "🎉 银行 Kill Switch / 账户冻结令已生效！" : "🎉 Bank Kill Switch & Account Freeze Active!"}
+                  </span>
+                  <span className="text-[10px] bg-amber-500/30 text-amber-200 border border-amber-400/50 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
+                    {bankFreezeOrder.reference_id || "MBB-FRD-992811"}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  {language === "chinese"
+                    ? "银行指令：账户已紧急锁死，请立即通知 Mum 并在24小时内报警！"
+                    : "Bank Officer: Account locked. Return to Mum's call immediately and advise her to lodge a police report."}
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={handleInitiateCallbackMum}
+              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-amber-500/40 transition hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
+            >
+              <PhoneCall size={16} className="fill-current" />
+              <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
+            </button>
+          </div>
+        )}
+
         {/* Left Sidebar */}
         <div className={`h-full ${mobileView === "chats" ? "w-full flex" : "hidden"} md:flex md:w-[380px] lg:w-[420px] shrink-0`}>
           <Sidebar
@@ -565,6 +632,7 @@ export function App() {
         scenarioId={activeScenarioId}
         callId={currentCallId}
         initialLoss={activeScenario?.initial_loss}
+        isFrozen={isCallFrozen}
         initialOpener={currentCallOpening || activeScenario?.initial_call_opener}
         initialOpenerEn={activeScenario?.initial_call_opener_en}
         onTurnComplete={handleTurnComplete}
@@ -588,6 +656,8 @@ export function App() {
         isOpen={isPhoneDialerOpen}
         onClose={handleClosePhoneDialer}
         onCallNSRC={handleCallNSRC}
+        onCallBank={handleCallBank}
+        bankNumber={activeScenario?.victim_bank?.toLowerCase().includes("cimb") ? "0362047788" : "0358914744"}
         isChinese={language === "chinese"}
       />
 
@@ -597,6 +667,19 @@ export function App() {
         onClose={handleReturnToMumFromHotline}
         onReturnToMum={handleReturnToMumFromHotline}
         onCompletedFreeze={handleCompletedNSRCFreeze}
+        evidenceData={collectedEvidence || undefined}
+        isChinese={language === "chinese"}
+      />
+
+      {/* Bank 24/7 Fraud Hotline Modal (Menu first, then person) */}
+      <BankHotlineCallModal
+        isOpen={isBankHotlineOpen}
+        onClose={handleReturnToMumFromBankHotline}
+        onReturnToMum={handleReturnToMumFromBankHotline}
+        onCompletedFreeze={handleCompletedBankFreeze}
+        bankName={activeScenario?.victim_bank || "Maybank"}
+        bankNumber={dialedBankNumber}
+        callId={currentCallId}
         evidenceData={collectedEvidence || undefined}
         isChinese={language === "chinese"}
       />

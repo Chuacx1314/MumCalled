@@ -24,6 +24,7 @@ export interface ScenarioDetail extends ScenarioSummary {
   incident_outline_en?: string;
   is_benign?: boolean;
   benign_explanation_en?: string;
+  victim_bank?: string;
   phase: string;
   phishing_artifact: {
     type: string;
@@ -476,10 +477,38 @@ export interface HotlineTurnRequest {
   victim_bank?: string;
   mule_bank?: string;
   mule_account?: string;
+  account_number?: string;
+  victim_account?: string;
   loss_amount?: string;
   conversation_history?: ChatMessageItem[];
   language?: string;
 }
+
+export interface HotlineMenuOption {
+  digit: string;
+  label: string;
+  description: string;
+  transfer_to_person: boolean;
+}
+
+export interface HotlineMenuResponse {
+  bank: string;
+  hotline_number: string;
+  menu_prompt: string;
+  options: HotlineMenuOption[];
+}
+
+export async function fetchBankMenu(bank: string = "Maybank"): Promise<HotlineMenuResponse> {
+  const res = await fetch(`${API_BASE}/api/hotline/menu?bank=${encodeURIComponent(bank)}`, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Failed to fetch bank menu: ${res.status}`);
+  }
+  return res.json();
+}
+
 
 export interface HotlineTurnResponse {
   reply: string;
