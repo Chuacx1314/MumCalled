@@ -60,7 +60,7 @@ async def test_llm_connection():
     """
     provider, api_key, call_model, base_url = resolve_llm_credentials(for_authoring=False)
     _, _, authoring_model, _ = resolve_llm_credentials(for_authoring=True)
-    if not api_key:
+    if not api_key and LLMClient._fake is None:
         return {
             "success": False,
             "provider": provider,
