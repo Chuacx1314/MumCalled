@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-from app.schemas.call import StartCallRequest, StartCallResponse, CallState
+from app.schemas.call import StartCallRequest, StartCallResponse, CallState, CallEvent
 from app.services.call_service import call_service
 
 router = APIRouter(prefix="/api/calls", tags=["Calls"])
@@ -17,3 +17,10 @@ def get_call_state(call_id: str):
     if not state:
         raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found")
     return state
+
+@router.post("/{call_id}/events")
+def record_call_event(call_id: str, event: CallEvent):
+    try:
+        return call_service.record_event(call_id, event.model_dump())
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))

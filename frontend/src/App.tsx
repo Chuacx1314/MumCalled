@@ -621,6 +621,7 @@ export function App() {
           setActiveNavTab("chats");
         }}
         scenarioId={activeScenarioId}
+        callId={currentCallId}
       />
 
       {/* Post-Call Debrief Scorecard Modal */}
