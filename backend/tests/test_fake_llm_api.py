@@ -1,5 +1,30 @@
 import pytest
+from app import config as app_config
 from app.services.llm_client import LLMClient, ScriptedFakeLLM, ToolCall
+
+# Variables that LLM credential resolution (and the access check) read.
+LLM_ENV_VARS = (
+    "LLM_PROVIDER",
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL",
+    "GEMINI_AUTHORING_MODEL",
+    "OPENAI_API_KEY",
+    "OPENAI_MODEL",
+    "OPENAI_AUTHORING_MODEL",
+    "OPENAI_BASE_URL",
+    "APP_ACCESS_TOKEN",
+)
+
+@pytest.fixture(autouse=True)
+def no_real_llm_credentials(monkeypatch):
+    """
+    Keeps this file hermetic: a real backend/.env must not leak a key into
+    the "no API key" tests. settings re-reads .env through load_dotenv, so
+    stop that loader for the test and clear the LLM variables.
+    """
+    monkeypatch.setattr(app_config, "load_dotenv", lambda *args, **kwargs: False)
+    for name in LLM_ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
 
 def test_chat_turn_with_fake_llm_no_api_key(client, fake_llm):
     """
