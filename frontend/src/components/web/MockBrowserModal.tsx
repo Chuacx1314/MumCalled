@@ -24,7 +24,6 @@ import {
   Check,
   Award,
   ArrowUpRight,
-  Clock,
   UploadCloud,
 } from "lucide-react";
 import { lookupTrainingTool, type ToolLookupResponse, type CallEventItem } from "../../services/api";
@@ -71,6 +70,12 @@ const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, que
 /* Shows a backend field as returned, or "Not in record" when the backend did not send it */
 const recordValue = (value: unknown): string =>
   value === undefined || value === null || value === "" ? "Not in record" : String(value);
+
+/* File scanner headline built only from the detection count, e.g. "63/70 engines flagged this file" */
+const engineHeadline = (ratio: unknown): string | null => {
+  const match = typeof ratio === "string" ? ratio.match(/^\s*(\d+)\s*\/\s*(\d+)/) : null;
+  return match ? `${match[1]}/${match[2]} engines flagged this file` : null;
+};
 
 export const MockBrowserView: React.FC<MockBrowserProps> = ({
   scenarioId = "pos_laju_fpx",
@@ -207,6 +212,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       return;
     }
     setErrorMsg(null);
+    setLookupResult(null);
     setIsLoading(true);
     setHasQueried(true);
     globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), selectedBank);
@@ -672,7 +678,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Number of Police Reports:</span>
                         <span className="text-red-300 font-bold text-sm">
-                          {lookupResult.result?.reports || 14} Reports
+                          {lookupResult.result?.reports != null
+                            ? `${lookupResult.result.reports} Reports`
+                            : "Not in record"}
                         </span>
                       </div>
                       <div>
@@ -684,7 +692,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Bank:</span>
                         <span className="text-white font-medium">
-                          {lookupResult.result?.bank || selectedBank}
+                          {recordValue(lookupResult.result?.bank)}
                         </span>
                       </div>
                       <div>
@@ -703,16 +711,15 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       )}
                     </div>
 
-                    <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
-                      <div className="font-bold flex items-center space-x-1.5 text-red-300">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>Royal Malaysia Police (PDRM CCID) Advice:</span>
+                    {lookupResult.result?.warning && (
+                      <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
+                        <div className="font-bold flex items-center space-x-1.5 text-red-300">
+                          <AlertCircle className="h-4 w-4 shrink-0" />
+                          <span>Remarks:</span>
+                        </div>
+                        <p className="text-[11px] leading-relaxed">{lookupResult.result.warning}</p>
                       </div>
-                      <p className="text-[11px] leading-relaxed">
-                        {lookupResult.result?.warning ||
-                          "This account is suspected to be a mule account for a fraud syndicate. DO NOT continue any transaction or money transfer. If you have transferred money in the last 24 hours, contact the National Scam Response Centre (NSRC 997) immediately."}
-                      </p>
-                    </div>
+                    )}
                   </div>
                 ) : !lookupResult.found ? (
                   <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
@@ -844,87 +851,28 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             {/* Domain Results Section */}
             {hasQueried && lookupResult && (
               <div className="animate-in fade-in slide-in-from-top-2 duration-200">
-                {lookupResult.found && lookupResult.result?.is_spoofed ? (
-                  /* Red Alert Box: Spoofed / Lookalike Phishing Domain */
-                  <div className="rounded-xl border-2 border-red-500/80 bg-red-950/40 p-4.5 space-y-3.5 shadow-xl">
-                    <div className="flex items-center space-x-3 border-b border-red-800/60 pb-3">
-                      <div className="p-2 rounded-full bg-red-600/30 text-red-400 border border-red-500/50">
-                        <AlertTriangle className="h-6 w-6 text-red-400 animate-pulse" />
-                      </div>
-                      <div>
-                        <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
-                          WARNING: PHISHING SITE DETECTED (SPOOFED DOMAIN)
-                        </h2>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Domain Name:</span>
-                        <span className="text-white font-mono font-bold text-sm">
-                          {recordValue(lookupResult.result?.domain)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Domain Age:</span>
-                        <span className="text-red-400 font-bold text-sm flex items-center space-x-1">
-                          <Clock className="h-3.5 w-3.5 mr-1" />
-                          <span>
-                            {lookupResult.result?.age_days != null
-                              ? `${lookupResult.result.age_days} Days Old`
-                              : "Not in record"}
-                          </span>
-                          {lookupResult.result?.age_days != null && (
-                            <span className="text-[10px] px-1 py-0.5 bg-red-600/30 rounded border border-red-500/40 uppercase">Newly Registered</span>
-                          )}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Registrant:</span>
-                        <span className="text-amber-200 font-medium">
-                          {recordValue(lookupResult.result?.registrant)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Registrar:</span>
-                        <span className="text-slate-200 font-medium">
-                          {recordValue(lookupResult.result?.registrar)}
-                        </span>
-                      </div>
-                      {lookupResult.result?.details && (
-                        <div className="col-span-2">
-                          <span className="text-slate-400 block text-[11px]">Details:</span>
-                          <span className="text-red-300 font-medium">
-                            {lookupResult.result.details}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : !lookupResult.found ? (
+                {!lookupResult.found ? (
                   <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
                 ) : (
-                  /* Green / Established Domain Box */
-                  <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
-                    <div className="flex items-center space-x-3 border-b border-emerald-800/40 pb-2.5">
-                      <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
+                  /* One neutral box for every found record: facts only, no verdict colour */
+                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
+                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
+                      <Globe className="h-6 w-6 text-slate-400 shrink-0" />
                       <div>
-                        <h2 className="text-sm font-bold text-emerald-300">
-                          DOMAIN VALID & ESTABLISHED (LEGITIMATE DOMAIN)
-                        </h2>
+                        <h2 className="text-sm font-bold text-slate-200">Domain record</h2>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-emerald-900/30">
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
                       <div>
                         <span className="text-slate-400 block text-[11px]">Domain:</span>
-                        <span className="text-white font-mono">{lookupResult.result?.domain || domainQuery}</span>
+                        <span className="text-white font-mono">{recordValue(lookupResult.result?.domain)}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Domain Age:</span>
-                        <span className="text-emerald-300 font-bold">
+                        <span className="text-slate-200 font-bold">
                           {lookupResult.result?.age_days != null
-                            ? `${lookupResult.result.age_days} Days (~${Math.floor(lookupResult.result.age_days / 365)} Years)`
+                            ? `${lookupResult.result.age_days} Days Old`
                             : "Not in record"}
                         </span>
                       </div>
@@ -1054,20 +1002,18 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             {hasQueried && lookupResult && (
               <div className="animate-in fade-in slide-in-from-top-2 duration-200">
                 {lookupResult.found && lookupResult.result?.is_malicious ? (
-                  /* Red Alert Box: Malicious File Disguise Detected */
-                  <div className="rounded-xl border-2 border-red-500/80 bg-red-950/40 p-4.5 space-y-3.5 shadow-xl">
-                    <div className="flex items-center space-x-3 border-b border-red-800/60 pb-3">
-                      <div className="p-2 rounded-full bg-red-600/30 text-red-400 border border-red-500/50">
-                        <AlertTriangle className="h-6 w-6 text-red-400 animate-pulse" />
-                      </div>
+                  /* Match box: one neutral box, the detection count is the only coloured fact */
+                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
+                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
+                      <FileCode className="h-6 w-6 text-slate-400 shrink-0" />
                       <div>
-                        <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
-                          WARNING: MALICIOUS CODE DETECTED (MALICIOUS SCRIPT)
+                        <h2 className="text-sm font-bold text-red-300">
+                          {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
                         </h2>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
                       <div>
                         <span className="text-slate-400 block text-[11px]">File Name:</span>
                         <span className="text-white font-mono font-bold text-sm">
@@ -1084,7 +1030,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Real File Type:</span>
-                        <span className="px-2 py-0.5 rounded bg-red-600/40 text-red-200 font-mono font-bold border border-red-500/60 uppercase inline-block">
+                        <span className="px-2 py-0.5 rounded bg-slate-700/60 text-slate-200 font-mono font-bold border border-slate-500/60 uppercase inline-block">
                           {lookupResult.result?.real_type
                             ? `.${lookupResult.result.real_type} (Executable Script)`
                             : "Not in record"}
@@ -1092,7 +1038,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Threat Classification:</span>
-                        <span className="text-red-300 font-semibold">
+                        <span className="text-slate-200 font-semibold">
                           {recordValue(lookupResult.result?.threat)}
                         </span>
                       </div>
@@ -1109,18 +1055,18 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 ) : !lookupResult.found ? (
                   <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
                 ) : (
-                  /* Green / Clean File Box (scenario-matched, benign) */
-                  <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
-                    <div className="flex items-center space-x-3 border-b border-emerald-800/40 pb-2.5">
-                      <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
+                  /* Neutral box for a scenario-matched file: detection count is the only coloured fact */
+                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
+                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
+                      <FileCode className="h-6 w-6 text-slate-400 shrink-0" />
                       <div>
                         <h2 className="text-sm font-bold text-emerald-300">
-                          FILE CLEAN (NO THREATS DETECTED)
+                          {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
                         </h2>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-emerald-900/30">
+                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
                       <div>
                         <span className="text-slate-400 block text-[11px]">File Name:</span>
                         <span className="text-white font-mono">{lookupResult.result?.filename || fileQuery}</span>
@@ -1135,7 +1081,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Status:</span>
-                        <span className="text-emerald-300 font-medium">{recordValue(lookupResult.result?.threat)}</span>
+                        <span className="text-slate-200 font-medium">{recordValue(lookupResult.result?.threat)}</span>
                       </div>
                     </div>
 
