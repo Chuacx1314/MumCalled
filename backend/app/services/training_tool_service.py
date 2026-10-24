@@ -193,7 +193,7 @@ class TrainingToolService:
                 "title": "Semak Mule (training copy)",
                 "url": "https://semakmule.rmp.gov.my",
                 "display_url": "semakmule.rmp.gov.my",
-                "snippet": "Check a suspicious bank account or phone number before making any transaction. Official database of the PDRM Commercial Crime Investigation Department."
+                "snippet": "Check a suspicious bank account or phone number before making any transaction. Account and phone lookup (training copy)."
             }
         ]
         return {
