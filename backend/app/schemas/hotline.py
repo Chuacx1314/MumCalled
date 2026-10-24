@@ -12,6 +12,8 @@ class HotlineTurnRequest(BaseModel):
     victim_bank: Optional[str] = "Maybank"
     mule_bank: Optional[str] = None
     mule_account: Optional[str] = None
+    account_number: Optional[str] = None
+    victim_account: Optional[str] = None
     loss_amount: Optional[str] = None
     conversation_history: List[ChatMessage] = Field(default_factory=list)
     language: str = "english"
@@ -26,5 +28,19 @@ class HotlineTurnResponse(BaseModel):
     events: List[Dict[str, Any]] = Field(default_factory=list)
     mule_bank: Optional[str] = None
     mule_account: Optional[str] = None
+    account_number: Optional[str] = None
+    victim_account: Optional[str] = None
     loss_amount: Optional[str] = None
     next_action_advice: Optional[str] = None
+
+class HotlineMenuOption(BaseModel):
+    digit: str
+    label: str
+    description: str
+    transfer_to_person: bool
+
+class HotlineMenuResponse(BaseModel):
+    bank: str
+    hotline_number: str
+    menu_prompt: str
+    options: List[HotlineMenuOption]

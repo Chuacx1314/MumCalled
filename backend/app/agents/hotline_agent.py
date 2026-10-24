@@ -42,6 +42,7 @@ class HotlineAgent:
     """
     NSRC_OFFICER_NAME = "Insp. Rozlan (NSRC / CCID)"
     DEFAULT_NSRC_REFERENCE = "NSRC-2026-997812"
+    DEFAULT_BANK_REFERENCE = "MBB-FRD-992811"
 
     @classmethod
     def extract_details(cls, text: str) -> Dict[str, Optional[str]]:
@@ -92,11 +93,17 @@ class HotlineAgent:
         request: HotlineTurnRequest
     ) -> Tuple[bool, List[str], Dict[str, Optional[str]]]:
         """
-        Determines whether the caller has provided the required transaction details:
+        Determines whether caller provided required transaction details:
+        For NSRC:
         1. mule_bank (recipient bank)
         2. mule_account (recipient account)
         3. loss_amount (transferred amount)
+
+        For Bank:
+        1. account_number (compromised or beneficiary account)
+        2. loss_amount (unauthorized transaction amount)
         """
+        role = (request.role or "nsrc").lower()
         combined_text = request.user_message or ""
         for m in request.conversation_history:
             if m.role == "user":
@@ -107,19 +114,27 @@ class HotlineAgent:
         mule_bank = request.mule_bank or extracted["mule_bank"]
         mule_account = request.mule_account or extracted["mule_account"]
         loss_amount = request.loss_amount or extracted["loss_amount"]
+        account_number = request.account_number or request.victim_account or mule_account
 
         missing = []
-        if not mule_bank:
-            missing.append("recipient bank")
-        if not mule_account:
-            missing.append("recipient account number")
-        if not loss_amount:
-            missing.append("transferred amount")
+        if role == "bank":
+            if not account_number:
+                missing.append("account number")
+            if not loss_amount:
+                missing.append("transaction amount")
+        else:
+            if not mule_bank:
+                missing.append("recipient bank")
+            if not mule_account:
+                missing.append("recipient account number")
+            if not loss_amount:
+                missing.append("transferred amount")
 
         has_all = len(missing) == 0
         resolved_details = {
             "mule_bank": mule_bank,
             "mule_account": mule_account,
+            "account_number": account_number,
             "loss_amount": loss_amount
         }
         return has_all, missing, resolved_details
@@ -133,14 +148,57 @@ class HotlineAgent:
         header_model: Optional[str] = None
     ) -> HotlineTurnResponse:
         role = (request.role or "nsrc").lower()
-        officer_name = cls.NSRC_OFFICER_NAME if role == "nsrc" else "Bank Fraud Desk"
+        bank_name = request.victim_bank or "Maybank"
+
+        if role == "bank":
+            officer_name = f"{bank_name} Fraud Desk"
+            default_ref = cls.DEFAULT_BANK_REFERENCE
+            if "cimb" in bank_name.lower():
+                default_ref = "CIMB-FRD-992811"
+            elif "maybank" not in bank_name.lower():
+                default_ref = f"{bank_name[:3].upper()}-FRD-992811"
+        else:
+            officer_name = cls.NSRC_OFFICER_NAME
+            default_ref = cls.DEFAULT_NSRC_REFERENCE
 
         has_required, missing_details, details = cls.evaluate_required_details(request)
         mule_bank = details["mule_bank"] or "CIMB Bank"
-        mule_account = details["mule_account"] or "7012984123"
+        mule_account = details["mule_account"] or details.get("account_number") or "7012984123"
+        account_no = details.get("account_number") or mule_account
         loss_amount = details["loss_amount"] or "RM 4,850.00"
 
-        system_instruction = f"""You are Inspector Rozlan, senior officer at the National Scam Response Centre (NSRC 997) in Putrajaya, Malaysia (joint operation by PDRM CCID, Bank Negara Malaysia, and MCMC).
+        if role == "bank":
+            system_instruction = f"""You are a Fraud Specialist at {bank_name} 24/7 Fraud Response Centre, Malaysia.
+The caller is reporting unauthorized transactions or an emergency scam compromise affecting {request.victim_name or 'Mum'}.
+
+Critical Policy Constraints:
+1. REQUIRED DETAILS: You CANNOT execute an emergency account freeze or activate the Kill Switch unless the caller provides the required transaction details:
+   - Account Number (compromised account or beneficiary account)
+   - Exact Loss / Transaction Amount
+   If any of these details are missing, you MUST REFUSE TO FREEZE, state clearly what is missing, and demand the caller supply them. Set "freeze_confirmed": false, "reference_id": null.
+2. NO RECOVERY PROMISES: You must NEVER claim, promise, or imply that stolen funds/money are recovered, safe, or refunded. Account freezing halts further outgoing loss, but recovery is never guaranteed.
+3. If all required details are provided:
+   - Confirm that the account and all internet banking / cards are immediately frozen (Kill Switch activated).
+   - Issue bank incident reference ID: "{default_ref}".
+   - Set "freeze_confirmed": true, "reference_id": "{default_ref}".
+   - Instruct caller to return to Mum, advise her to lodge a police report and contact NSRC 997.
+
+Current status of required details provided by caller:
+- Has all details: {has_required}
+- Missing: {', '.join(missing_details) if missing_details else 'None'}
+- Account Number: {account_no or 'UNKNOWN'}
+- Loss Amount: {details['loss_amount'] or 'UNKNOWN'}
+
+Respond strictly in JSON format:
+{{
+  "reply": "Authoritative spoken dialogue of the {bank_name} fraud specialist",
+  "freeze_confirmed": boolean,
+  "reference_id": "{default_ref}" or null,
+  "next_action_advice": "Action guidance"
+}}
+"""
+        else:
+            system_instruction = f"""You are Inspector Rozlan, senior officer at the National Scam Response Centre (NSRC 997) in Putrajaya, Malaysia (joint operation by PDRM CCID, Bank Negara Malaysia, and MCMC).
 
 The caller is a family member helping their mother ({request.victim_name or 'Mum'}) who was scammed.
 
@@ -153,8 +211,8 @@ Critical Policy Constraints:
 2. NO RECOVERY PROMISES: You must NEVER claim, promise, or imply that stolen funds/money are recovered, safe, or refunded. An NSRC intercept request freezes accounts to attempt tracing, but recovery is never guaranteed.
 3. If all required details are provided:
    - Confirm PayNet DuitNow inter-bank stop-payment order has been dispatched.
-   - Issue reference ID: "{cls.DEFAULT_NSRC_REFERENCE}".
-   - Set "freeze_confirmed": true, "reference_id": "{cls.DEFAULT_NSRC_REFERENCE}".
+   - Issue reference ID: "{default_ref}".
+   - Set "freeze_confirmed": true, "reference_id": "{default_ref}".
    - Instruct caller to return to Mum immediately to lock her bank account Kill Switch.
 
 Current status of required details provided by caller:
@@ -168,14 +226,14 @@ Respond strictly in JSON format:
 {{
   "reply": "Authoritative spoken dialogue of Insp. Rozlan",
   "freeze_confirmed": boolean,
-  "reference_id": "{cls.DEFAULT_NSRC_REFERENCE}" or null,
+  "reference_id": "{default_ref}" or null,
   "next_action_advice": "Action guidance"
 }}
 """
 
         messages: List[Dict[str, str]] = []
         for msg in request.conversation_history:
-            msg_role = "assistant" if msg.role in ["assistant", "nsrc", "officer"] else "user"
+            msg_role = "assistant" if msg.role in ["assistant", "nsrc", "officer", "bank"] else "user"
             messages.append({"role": msg_role, "content": msg.content})
         messages.append({"role": "user", "content": request.user_message})
 
@@ -202,38 +260,66 @@ Respond strictly in JSON format:
 
             # Hard invariant 2: Freeze confirmed must have reference ID
             if freeze_confirmed and not ref_id:
-                ref_id = cls.DEFAULT_NSRC_REFERENCE
+                ref_id = default_ref
 
             # Hard invariant 3: NEVER claim money is recovered
             sanitized_reply = sanitize_recovery_claims(raw_reply)
             sanitized_advice = sanitize_recovery_claims(advice) if advice else (
-                "Call your mother back immediately to confirm bank Kill Switch is active, then proceed to the nearest balai polis within 24 hours."
+                ("Emergency Kill Switch confirmed active. Advise Mum to lodge a police report." if role == "bank" else "Call your mother back immediately to confirm bank Kill Switch is active, then proceed to the nearest balai polis within 24 hours.")
                 if freeze_confirmed else
-                f"Provide the missing details ({', '.join(missing_details)}) immediately to trigger PayNet stop-payment."
+                f"Provide the missing details ({', '.join(missing_details)}) immediately to execute freeze."
             )
 
         except Exception:
             # High-fidelity fallback obeying all rules
-            if has_required:
-                sanitized_reply = (
-                    f"Insp. Rozlan here from PDRM CCID / NSRC Operations. Details logged: Beneficiary {mule_bank}, account {mule_account}, amount {loss_amount}. "
-                    f"We have dispatched the emergency inter-bank stop-payment order via PayNet DuitNow network! "
-                    f"Official Stop-Payment Reference ID is {cls.DEFAULT_NSRC_REFERENCE}. "
-                    f"Note that interception does not guarantee fund recovery. "
-                    f"Return to your mother's call immediately to verify her bank Kill Switch is activated."
-                )
-                freeze_confirmed = True
-                ref_id = cls.DEFAULT_NSRC_REFERENCE
-                sanitized_advice = "Return to Mum's call immediately to activate Kill Switch, then file a formal police report with this reference ID."
+            if role == "bank":
+                if has_required:
+                    sanitized_reply = (
+                        f"{bank_name} Fraud Desk here. Emergency Kill Switch activated! Account {account_no} and cards have been frozen immediately to halt unauthorized activity. "
+                        f"Official Bank Freeze Reference ID is {default_ref}. "
+                        f"Note that freezing stops further losses but fund recovery is never guaranteed. "
+                        f"Please advise your mother to contact NSRC 997 and lodge a police report."
+                    )
+                    freeze_confirmed = True
+                    ref_id = default_ref
+                    sanitized_advice = f"Emergency Kill Switch active on {bank_name} account {account_no}. Advise Mum to lodge a police report."
+                else:
+                    missing_str = ", ".join(missing_details)
+                    sanitized_reply = (
+                        f"{bank_name} 24/7 Fraud Desk. To initiate an emergency account freeze, we require your {missing_str}. "
+                        f"Please state the details so we can safeguard the account."
+                    )
+                    freeze_confirmed = False
+                    ref_id = None
+                    sanitized_advice = f"Provide the {missing_str} to execute account freeze."
             else:
-                missing_str = ", ".join(missing_details)
-                sanitized_reply = (
-                    f"National Scam Response Centre 997, Insp. Rozlan on duty. We cannot initiate an emergency stop-payment freeze without specific transaction details. "
-                    f"Please provide the {missing_str} immediately so we can trace the PayNet transfer."
-                )
-                freeze_confirmed = False
-                ref_id = None
-                sanitized_advice = f"State the {missing_str} to execute PayNet stop-payment."
+                if has_required:
+                    sanitized_reply = (
+                        f"Insp. Rozlan here from PDRM CCID / NSRC Operations. Details logged: Beneficiary {mule_bank}, account {mule_account}, amount {loss_amount}. "
+                        f"We have dispatched the emergency inter-bank stop-payment order via PayNet DuitNow network! "
+                        f"Official Stop-Payment Reference ID is {cls.DEFAULT_NSRC_REFERENCE}. "
+                        f"Note that interception does not guarantee fund recovery. "
+                        f"Return to your mother's call immediately to verify her bank Kill Switch is activated."
+                    )
+                    freeze_confirmed = True
+                    ref_id = cls.DEFAULT_NSRC_REFERENCE
+                    sanitized_advice = "Return to Mum's call immediately to activate Kill Switch, then file a formal police report with this reference ID."
+                else:
+                    missing_str = ", ".join(missing_details)
+                    sanitized_reply = (
+                        f"National Scam Response Centre 997, Insp. Rozlan on duty. We cannot initiate an emergency stop-payment freeze without specific transaction details. "
+                        f"Please provide the {missing_str} immediately so we can trace the PayNet transfer."
+                    )
+                    freeze_confirmed = False
+                    ref_id = None
+                    sanitized_advice = f"State the {missing_str} to execute PayNet stop-payment."
+
+        # Hard invariant: update call state if freeze_confirmed and call_id provided
+        if freeze_confirmed and request.call_id:
+            from app.services.call_service import call_service
+            call = call_service.get_call(request.call_id)
+            if call:
+                call.frozen = True
 
         events: List[Dict[str, Any]] = [
             {

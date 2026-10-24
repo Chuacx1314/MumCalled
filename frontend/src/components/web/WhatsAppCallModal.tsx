@@ -73,6 +73,7 @@ interface WhatsAppCallModalProps {
   onForwardFile?: () => void;
   callId?: string;
   initialLoss?: string;
+  isFrozen?: boolean;
 }
 
 export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
@@ -88,6 +89,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   scenarioId = "pos_laju_fpx",
   callId,
   initialLoss,
+  isFrozen = false,
   initialOpener,
   initialOpenerEn,
   onTurnComplete,
@@ -1177,6 +1179,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             <span className="text-xs font-bold text-gray-100">Mum</span>
             <Heart className="h-3 w-3 fill-[#ea4335] text-[#ea4335]" />
             <span className="text-[10px] text-[#25D366] font-medium">• In Call</span>
+            {isFrozen && (
+              <span className="text-[9px] bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 px-1.5 py-0.2 rounded-full font-mono font-semibold">
+                Frozen
+              </span>
+            )}
           </div>
           <div className="flex items-center space-x-1.5 text-xs font-mono font-bold text-[#25D366]">
             <span>{formatTimer(seconds)}</span>
@@ -1338,6 +1345,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <span className="text-[10px] font-mono text-[#25D366] font-semibold bg-[#25D366]/10 px-2 py-0.5 rounded-full border border-[#25D366]/20">
                 {formatTimer(seconds)}
               </span>
+              {isFrozen && (
+                <span className="rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 px-2.5 py-0.5 text-[10px] font-semibold inline-flex items-center space-x-1 shadow-xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+                  <span>Account Frozen</span>
+                </span>
+              )}
             </div>
 
             {/* Center Stage: Large Avatar & Contact Info */}
