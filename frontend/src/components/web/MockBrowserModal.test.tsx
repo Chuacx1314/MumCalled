@@ -21,7 +21,7 @@ vi.mock("../../services/api", async (importOriginal) => {
             registrar: "NameCheap",
             registrant: "Privacy Protection Service Inc. / Redacted for Privacy",
             is_spoofed: true,
-            details: "Registered 2 days ago, impersonating pos.com.my",
+            details: "Registered 2 days ago",
           },
         };
       }
@@ -297,8 +297,11 @@ describe("Domain and File Scanner tabs show facts only (F06-P1)", () => {
     await waitFor(() => {
       expect(screen.getByText(/2 Days Old/i)).toBeDefined();
       expect(screen.getByText(/Privacy Protection Service/i)).toBeDefined();
-      expect(screen.getByText(/Registered 2 days ago, impersonating pos.com.my/i)).toBeDefined();
+      expect(screen.getByText("Registered 2 days ago")).toBeDefined();
+      expect(screen.getByText("Domain record")).toBeDefined();
     });
+    expect(screen.queryByText(/impersonat/i)).toBeNull();
+    expect(screen.queryByText(/phishing/i)).toBeNull();
     expect(screen.queryByText(/forensic security analysis/i)).toBeNull();
     expect(screen.queryByText(/do not click/i)).toBeNull();
     expect(screen.queryByText(/clear sign/i)).toBeNull();
@@ -323,6 +326,7 @@ describe("Domain and File Scanner tabs show facts only (F06-P1)", () => {
     await waitFor(() => {
       expect(screen.getByText(/Real File Type/i)).toBeDefined();
       expect(screen.getByText(/court_letter\.pdf\.vbs/i)).toBeDefined();
+      expect(screen.getByText("63/70 engines flagged this file")).toBeDefined();
     });
     expect(screen.queryByText(/mandatory safety action/i)).toBeNull();
     expect(screen.queryByText(/do not extract/i)).toBeNull();
@@ -346,7 +350,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText(/domain valid & established/i)).toBeDefined();
+      expect(screen.getByText("Domain record")).toBeDefined();
     });
     expect(screen.getAllByText("Not in record").length).toBe(3);
     expect(screen.queryByText(/official entity/i)).toBeNull();
@@ -367,7 +371,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     fireEvent.submit(screen.getByRole("button", { name: /scan file/i }).closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText(/file clean/i)).toBeDefined();
+      expect(screen.getByText("Scan result")).toBeDefined();
     });
     expect(screen.getAllByText("Not in record").length).toBe(3);
     expect(screen.queryByText("0/70")).toBeNull();
@@ -381,7 +385,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
 
     fireEvent.submit(submitForm());
     await waitFor(() => {
-      expect(screen.getByText(/phishing site detected/i)).toBeDefined();
+      expect(screen.getByText("Domain record")).toBeDefined();
     });
 
     let resolveLookup!: (value: unknown) => void;
@@ -393,7 +397,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
 
     // While the new lookup is in flight, the old verdict must not be visible
     expect(screen.getByText(/searching domain records/i)).toBeDefined();
-    expect(screen.queryByText(/phishing site detected/i)).toBeNull();
+    expect(screen.queryByText("Domain record")).toBeNull();
     expect(screen.queryByText(/2 Days Old/i)).toBeNull();
 
     resolveLookup({
@@ -406,7 +410,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     await waitFor(() => {
       expect(screen.getByText(/no record in this training copy/i)).toBeDefined();
     });
-    expect(screen.queryByText(/phishing site detected/i)).toBeNull();
+    expect(screen.queryByText("Domain record")).toBeNull();
   });
 
   it("spoofed domain without age_days shows Not in record and no Newly Registered badge", async () => {
@@ -422,7 +426,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText(/phishing site detected/i)).toBeDefined();
+      expect(screen.getByText("Domain record")).toBeDefined();
     });
     expect(screen.getAllByText("Not in record").length).toBe(3);
     expect(screen.queryByText(/newly registered/i)).toBeNull();
@@ -456,6 +460,79 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
         expect.objectContaining({ tool_name: "file_scan", input: "Saman_PDRM_WXX8839.zip" })
       );
       expect(screen.getByText(/court_letter\.pdf\.vbs/i)).toBeDefined();
+    });
+  });
+
+  it("benign file headline shows the detection count from the backend", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "file_scan",
+      input: "notes.pdf",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { filename: "notes.pdf", detection_ratio: "0/70", threat: "None" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="notes.pdf" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /scan file/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText("0/70 engines flagged this file")).toBeDefined();
+    });
+    expect(screen.queryByText(/malicious/i)).toBeNull();
+  });
+});
+
+describe("Semak Mule result uses only backend facts (F06-P4)", () => {
+  it("missing reports and bank show Not in record, not an invented 14 or the selected bank", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "semak_mule",
+      input: "5550001111",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { account: "5550001111", status: "reported" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="5550001111" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/warning: police record found/i)).toBeDefined();
+    });
+    expect(screen.queryByText(/14 reports/i)).toBeNull();
+    expect(screen.getAllByText("Not in record").length).toBe(2);
+    expect(screen.queryByText(/remarks:/i)).toBeNull();
+    expect(screen.queryByText(/do not continue/i)).toBeNull();
+  });
+
+  it("a second lookup hides the first result while it is pending", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
+    const submitForm = () => screen.getByRole("button", { name: /^check$/i }).closest("form")!;
+
+    fireEvent.submit(submitForm());
+    await waitFor(() => {
+      expect(screen.getByText(/14 reports/i)).toBeDefined();
+    });
+
+    let resolveLookup!: (value: unknown) => void;
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveLookup = resolve; }) as any
+    );
+    fireEvent.change(screen.getByPlaceholderText(/example: 7012984123/i), { target: { value: "9998887776" } });
+    fireEvent.submit(submitForm());
+
+    expect(screen.getByText(/checking database/i)).toBeDefined();
+    expect(screen.queryByText(/14 reports/i)).toBeNull();
+    expect(screen.queryByText(/mohd ridzuan bin hassan/i)).toBeNull();
+
+    resolveLookup({
+      tool: "semak_mule",
+      input: "9998887776",
+      scenario_id: "pos_laju_fpx",
+      found: false,
+      result: { bank: null, account: "9998887776", holder_name: null, reports: 0, status: "no_record" },
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("no-record-card")).toBeDefined();
     });
   });
 });
