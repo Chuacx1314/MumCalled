@@ -11,12 +11,13 @@ import {
   X,
 } from "lucide-react";
 import { audioManager } from "../../utils/audioEffects";
-import { sendNSRCTurn, type NSRCTurnResponse, type ChatMessageItem } from "../../services/api";
+import { sendHotlineTurn, type NSRCTurnResponse, type HotlineTurnResponse, type ChatMessageItem } from "../../services/api";
 
 interface NSRCHotlineCallModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCompletedFreeze: (freezeInfo: NSRCTurnResponse) => void;
+  onCompletedFreeze: (freezeInfo: NSRCTurnResponse | HotlineTurnResponse) => void;
+  onReturnToMum?: () => void;
   evidenceData?: {
     mule_bank?: string;
     mule_account?: string;
@@ -31,6 +32,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
   isOpen,
   onClose,
   onCompletedFreeze,
+  onReturnToMum,
   evidenceData,
 }) => {
   const [stage, setStage] = useState<"dialing" | "connected" | "freeze_success">("dialing");
@@ -38,7 +40,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
-  const [freezeResult, setFreezeResult] = useState<NSRCTurnResponse | null>(null);
+  const [freezeResult, setFreezeResult] = useState<NSRCTurnResponse | HotlineTurnResponse | null>(null);
   const [copied, setCopied] = useState(false);
   const [_isSpeaking, setIsSpeaking] = useState(false);
 
@@ -144,12 +146,13 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
         content: m.content,
       }));
 
-      const res = await sendNSRCTurn({
+      const res = await sendHotlineTurn({
+        role: "nsrc",
         user_message: msg,
         victim_name: "Mum",
-        loss_amount: evidenceData?.loss_amount || "RM 4,850.00",
-        mule_bank: evidenceData?.mule_bank || "CIMB Bank",
-        mule_account: evidenceData?.mule_account || "7012984123",
+        loss_amount: evidenceData?.loss_amount,
+        mule_bank: evidenceData?.mule_bank,
+        mule_account: evidenceData?.mule_account,
         victim_bank: evidenceData?.victim_bank || "Maybank",
         conversation_history: apiHistory,
         language: "english",
@@ -250,6 +253,23 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                audioManager.stopOutgoingRingtone();
+                audioManager.stopSpeaking();
+                if (onReturnToMum) {
+                  onReturnToMum();
+                } else {
+                  onClose();
+                }
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-medium transition cursor-pointer"
+              title="Return to Mum's Call"
+              aria-label="Return to Mum's Call"
+            >
+              <PhoneCall size={12} className="text-emerald-400" />
+              <span>Return to Mum</span>
+            </button>
             <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
               {stage === "dialing" ? "Calling..." : formatTimer(callSeconds)}
             </span>
@@ -257,10 +277,14 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
               onClick={() => {
                 audioManager.stopOutgoingRingtone();
                 audioManager.stopSpeaking();
-                onClose();
+                if (onReturnToMum) {
+                  onReturnToMum();
+                } else {
+                  onClose();
+                }
               }}
-              className="p-1.5 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition"
-              title="Close"
+              className="p-1.5 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition cursor-pointer"
+              title="Close and Return to Mum"
             >
               <X size={18} />
             </button>
@@ -444,7 +468,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                   className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-[#25D366] hover:from-emerald-400 hover:to-[#22bf5b] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
                 >
                   <PhoneCall size={14} className="fill-current" />
-                  <span>Hang Up & Call Mum Back to Lock Kill Switch</span>
+                  <span>Hang Up & Return to Mum's Call</span>
                 </button>
               </div>
             ) : (
@@ -470,10 +494,14 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                   onClick={() => {
                     audioManager.stopSpeaking();
                     audioManager.playDisconnectTone();
-                    onClose();
+                    if (onReturnToMum) {
+                      onReturnToMum();
+                    } else {
+                      onClose();
+                    }
                   }}
                   className="p-2 rounded-xl bg-red-600 hover:bg-red-500 text-white transition active:scale-95 cursor-pointer"
-                  title="Hang Up"
+                  title="Hang Up and Return to Mum"
                 >
                   <PhoneOff size={15} />
                 </button>

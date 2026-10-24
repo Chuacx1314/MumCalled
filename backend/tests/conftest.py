@@ -3,7 +3,6 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.services.llm_client import LLMClient, ScriptedFakeLLM
 from app.services.security import rate_limiter
-
 @pytest.fixture(autouse=True)
 def clean_rate_limiter():
     rate_limiter.reset_for_testing()
@@ -12,6 +11,7 @@ def clean_rate_limiter():
 
 @pytest.fixture
 def client():
+    rate_limiter.reset_for_testing()
     return TestClient(app)
 
 @pytest.fixture

@@ -3,6 +3,7 @@ import json
 from typing import Optional, List, Dict
 from app.schemas.chat import NSRCTurnRequest, NSRCTurnResponse, ChatMessage
 from app.services.llm_client import LLMClient
+from app.agents.hotline_agent import sanitize_recovery_claims
 
 class NSRCAgent:
     """
@@ -85,10 +86,10 @@ Respond strictly in JSON format:
                 header_model=header_model
             )
             data = json.loads(raw_text)
-            reply = data.get("reply", "")
+            reply = sanitize_recovery_claims(data.get("reply", ""))
             freeze_confirmed = data.get("freeze_confirmed", has_evidence)
             ref_id = data.get("reference_id", cls.DEFAULT_REFERENCE_ID if freeze_confirmed else None)
-            advice = data.get("next_action_advice", "")
+            advice = sanitize_recovery_claims(data.get("next_action_advice", ""))
 
             if not advice:
                 advice = (
