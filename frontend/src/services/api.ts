@@ -507,6 +507,35 @@ export async function checkSemakMule(payload: SemakMuleRequest): Promise<SemakMu
   return res.json();
 }
 
+export interface PrivacyMaskResponse {
+  original_text: string;
+  masked_text: string;
+  gateway_url?: string | null;
+  gateway_active: boolean;
+  entities_detected: string[];
+}
+
+export async function fetchPrivacyDemo(): Promise<PrivacyMaskResponse> {
+  const res = await fetch(`${API_BASE}/api/privacy/demo`, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch privacy demo: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function maskPrivacyText(text: string): Promise<PrivacyMaskResponse> {
+  const res = await fetch(`${API_BASE}/api/privacy/mask`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to mask text: ${res.status}`);
+  }
+  return res.json();
+}
 
 export interface CallState {
   call_id: string;
