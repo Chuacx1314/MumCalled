@@ -1,6 +1,37 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MissionHubModal } from "./MissionHubModal";
+import type { ScenarioSummary } from "../../services/api";
+
+const base = {
+  category: "Malicious Script",
+  difficulty: "Hard",
+  initial_loss: "RM 4,500.00",
+  victim_name: "Mum",
+  preview_message: "Hello, did you see this?",
+  subtitle: "Spoiler subtitle",
+  news_source_citation: "Verified Case Archive: CCID",
+};
+
+const scenarios: ScenarioSummary[] = [
+  { ...base, id: "pos_laju_fpx", title: "Pos Laju FPX Portal", title_en: "Pos Laju FPX Portal", phase: "post_incident" },
+  { ...base, id: "pdrm_summons_zip", title: "PDRM Summons ZIP", title_en: "PDRM Summons ZIP", phase: "pre_incident" },
+];
+
+const renderHub = (phase: "pre" | "post") =>
+  render(
+    <MissionHubModal
+      isOpen
+      onClose={vi.fn()}
+      scenarios={scenarios}
+      activeScenarioId={phase === "post" ? "pos_laju_fpx" : "pdrm_summons_zip"}
+      onConfirmLaunch={vi.fn()}
+      onStartRandom={vi.fn()}
+      onGenerateScenario={vi.fn()}
+      isGenerating={false}
+      cooldownLeft={0}
+    />
+  );
 
 const renderModal = () =>
   render(
@@ -16,6 +47,44 @@ const renderModal = () =>
       cooldownLeft={0}
     />
   );
+
+describe("MissionHubModal picker cards (F01-P2)", () => {
+  it("shows neutral call title and situation label on the post-incident card", () => {
+    const { container } = renderHub("post");
+    expect(screen.getByText("Call 1 of 2")).toBeTruthy();
+    expect(screen.getByText("Mum already paid")).toBeTruthy();
+    const cardTitles = Array.from(container.querySelectorAll("h3")).map((h) => h.textContent);
+    expect(cardTitles).toEqual(["Call 1 of 2"]);
+  });
+
+  it("shows the not-opened-yet label on the pre-incident card", () => {
+    renderHub("pre");
+    expect(screen.getByText("Call 2 of 2")).toBeTruthy();
+    expect(screen.getByText("Mum has not opened it yet")).toBeTruthy();
+  });
+
+  it("never shows category, difficulty, or reported loss on cards", () => {
+    const { container } = renderHub("post");
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/Malicious|Phishing|Dropper|Hard|Normal|Reported Loss|RM 4,500/);
+    expect(text).toContain('Mum: "Hello, did you see this?"');
+  });
+
+  it("never shows the news source citation on cards", () => {
+    const { container } = renderHub("post");
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/Verified Case Archive|CCID/);
+  });
+
+  it("footer shows the neutral call label, not the scenario title, after clicking a card", () => {
+    const { container } = renderHub("post");
+    fireEvent.click(screen.getByText("Call 1 of 2"));
+    expect(screen.getByText("Call 1 of 2 - Mum already paid")).toBeTruthy();
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("Pos Laju FPX Portal");
+    expect(text).not.toContain("PDRM Summons ZIP");
+  });
+});
 
 describe("MissionHubModal phase description (F01-P1)", () => {
   it("shows a neutral fact, not advice, in the Pre-Incident phase", () => {
