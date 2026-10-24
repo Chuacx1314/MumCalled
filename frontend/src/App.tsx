@@ -436,8 +436,8 @@ export function App() {
         if (debriefHistory.length === 0) {
           setDebriefHistory([
             { role: "assistant", content: "Undangan Perkahwinan: Sila pasang fail APK...", timestamp: "12:42" },
-            { role: "user", content: "妈！千万不要安装或打开那个文件！那是木马病毒！", timestamp: "12:43" },
-            { role: "assistant", content: "好！我马上拿爸爸的旧电话打 997 叫他们冻结！先挂了啊！", timestamp: "12:44" },
+            { role: "user", content: "Mum! Don't install or open that file! It's a trojan virus!", timestamp: "12:43" },
+            { role: "assistant", content: "Okay! I'll call 997 on Dad's old phone right now and ask them to freeze it! Bye for now!", timestamp: "12:44" },
           ]);
         }
         setIsDebriefOpen(true);
