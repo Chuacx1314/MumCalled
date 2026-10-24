@@ -10,7 +10,8 @@ async def get_debrief(request: DebriefRequest):
         return await debrief_service.debrief(
             scenario_id=request.scenario_id,
             events=request.get_events(),
-            call_id=request.call_id
+            call_id=request.call_id,
+            past_summaries=request.past_summaries
         )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))

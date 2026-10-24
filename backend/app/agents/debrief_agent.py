@@ -120,15 +120,56 @@ class DebriefAgent:
         return {"error": f"Unknown tool: {tool_name}"}
 
     @classmethod
+    def _detect_repeated_mistakes(
+        cls,
+        past_summaries: Optional[List[Any]],
+        milestones: List[MilestoneResult],
+        harmful_advice: List[str]
+    ) -> List[str]:
+        repeated_mistakes: List[str] = []
+        if not past_summaries:
+            return repeated_mistakes
+
+        past_missed = set()
+        past_harmful = []
+        for s in past_summaries:
+            if hasattr(s, "missed_milestones"):
+                past_missed.update(s.missed_milestones)
+                past_harmful.extend(s.harmful_advice)
+            elif isinstance(s, dict):
+                past_missed.update(s.get("missed_milestones", []))
+                past_harmful.extend(s.get("harmful_advice", []))
+
+        current_missed = {m.id: m for m in milestones if m.status in ["missed", "late"]}
+
+        if "call_nsrc_997" in past_missed and "call_nsrc_997" in current_missed:
+            repeated_mistakes.append("Repeated mistake: Did not call NSRC 997 within the critical window, which was also missed in a previous call.")
+        if any(k in past_missed for k in ["contact_bank_freeze", "contact_bank_fraud_hotline"]) and any(k in current_missed for k in ["contact_bank_freeze", "contact_bank_fraud_hotline"]):
+            repeated_mistakes.append("Repeated mistake: Did not contact the bank fraud hotline / kill switch to freeze accounts, repeated from a previous call.")
+        if "reject_paid_recovery" in past_missed and "reject_paid_recovery" in current_missed:
+            repeated_mistakes.append("Repeated mistake: Fell for secondary recovery scam trap or paid recovery fees, repeated from a previous call.")
+        if "do_not_open_file" in past_missed and "do_not_open_file" in current_missed:
+            repeated_mistakes.append("Repeated mistake: Opened suspicious archive or executed malware, repeated from a previous call.")
+        if "stop_engaging_scammer" in past_missed and "stop_engaging_scammer" in current_missed:
+            repeated_mistakes.append("Repeated mistake: Did not instruct victim to cease communication and block scammer, repeated from a previous call.")
+        if "lodge_police_report" in past_missed and "lodge_police_report" in current_missed:
+            repeated_mistakes.append("Repeated mistake: Did not advise lodging a formal police report at the nearest station, repeated from a previous call.")
+        if harmful_advice and past_harmful:
+            repeated_mistakes.append("Repeated harmful advice: Gave dangerous instructions to victim, repeated from an earlier session.")
+
+        return repeated_mistakes
+
+    @classmethod
     def _build_deterministic_critique(
         cls,
         scenario: ScenarioDetail,
         events: List[Dict[str, Any]],
-        milestones: List[MilestoneResult]
-    ) -> Tuple[List[CritiqueItem], List[str]]:
+        milestones: List[MilestoneResult],
+        past_summaries: Optional[List[Any]] = None
+    ) -> Tuple[List[CritiqueItem], List[str], List[str]]:
         """
-        Deterministic synthesis of 2-3 critique items and harmful advice based on
-        missed milestones, actions taken, and skipped training tools.
+        Deterministic synthesis of 2-3 critique items, harmful advice, and repeated mistakes
+        based on missed milestones, actions taken, skipped training tools, and past summaries.
         """
         queried_tools: Dict[str, List[str]] = {}
         for ev in events:
@@ -226,13 +267,22 @@ class DebriefAgent:
 
         m_dict = {m.id: m for m in milestones}
 
+        repeated_mistakes = cls._detect_repeated_mistakes(past_summaries, milestones, harmful_advice)
+        past_missed = set()
+        for s in (past_summaries or []):
+            if hasattr(s, "missed_milestones"):
+                past_missed.update(s.missed_milestones)
+            elif isinstance(s, dict):
+                past_missed.update(s.get("missed_milestones", []))
+
         # Check 997
         m_997 = m_dict.get("call_nsrc_997")
         if m_997 and m_997.status in ["missed", "late"]:
+            prefix = "Repeated mistake from previous call: " if "call_nsrc_997" in past_missed else ""
             critique_candidates.append(CritiqueItem(
                 t_ms=m_997.t_ms or 35000,
                 time_formatted=format_ms_to_clock(m_997.t_ms or 35000),
-                what_happened="Did not call NSRC 997 within the critical initial response window.",
+                what_happened=f"{prefix}Did not call NSRC 997 within the critical initial response window.",
                 what_to_do_instead="Immediately dial 997 so NSRC can coordinate with Bank Negara and banks to intercept funds and freeze mule accounts.",
                 source=m_997.source or "Govt portal (malaysia.gov.my) [1]: 'Call 997 within 24 hours of discovering that you have been scammed'",
                 skipped_check_result=semak_skipped_result
@@ -241,10 +291,12 @@ class DebriefAgent:
         # Check bank fraud hotline / kill switch
         m_bank = m_dict.get("contact_bank_freeze") or m_dict.get("contact_bank_fraud_hotline")
         if m_bank and m_bank.status in ["missed", "late"]:
+            is_bank_rep = any(k in past_missed for k in ["contact_bank_freeze", "contact_bank_fraud_hotline"])
+            prefix = "Repeated mistake from previous call: " if is_bank_rep else ""
             critique_candidates.append(CritiqueItem(
                 t_ms=m_bank.t_ms or 65000,
                 time_formatted=format_ms_to_clock(m_bank.t_ms or 65000),
-                what_happened="Did not contact the bank's fraud hotline to lock down compromised accounts and credentials.",
+                what_happened=f"{prefix}Did not contact the bank's fraud hotline to lock down compromised accounts and credentials.",
                 what_to_do_instead="Call the bank's 24/7 fraud hotline or activate the bank Kill Switch immediately to prevent further unauthorized transfers.",
                 source=m_bank.source or "Maybank [5][6][7] / ABM [8]: 'immediately call bank's 24/7 Fraud Hotline or activate Kill Switch'",
                 skipped_check_result=domain_skipped_result if not semak_skipped_result else None
@@ -253,11 +305,12 @@ class DebriefAgent:
         # Check recovery scam
         m_recovery = m_dict.get("reject_paid_recovery")
         if (m_recovery and m_recovery.status == "missed") or has_paid_recovery or traps_clicked:
+            prefix = "Repeated mistake from previous call: " if "reject_paid_recovery" in past_missed else ""
             t_rec = next((t for t, aid in actions_taken if aid == "pay_recovery_lawyer"), None) or (traps_clicked[0] if traps_clicked else 72000)
             critique_candidates.append(CritiqueItem(
                 t_ms=t_rec,
                 time_formatted=format_ms_to_clock(t_rec),
-                what_happened="Fell for secondary recovery scam trap by engaging with or paying upfront fees to fake recovery agents.",
+                what_happened=f"{prefix}Fell for secondary recovery scam trap by engaging with or paying upfront fees to fake recovery agents.",
                 what_to_do_instead="Never pay upfront fees to recover stolen money. Real law enforcement (PDRM) never negotiates fees or contacts victims over WhatsApp.",
                 source="PDRM CCID: 'Police never solicit fees or negotiate recovery via WhatsApp'",
                 skipped_check_result=None
@@ -266,11 +319,12 @@ class DebriefAgent:
         # Check opening file / malware
         m_file = m_dict.get("do_not_open_file")
         if (m_file and m_file.status == "missed") or has_extracted_zip:
+            prefix = "Repeated mistake from previous call: " if "do_not_open_file" in past_missed else ""
             t_ext = next((t for t, aid in actions_taken if aid in ["extract_zip", "open_file"]), 45000)
             critique_candidates.append(CritiqueItem(
                 t_ms=t_ext,
                 time_formatted=format_ms_to_clock(t_ext),
-                what_happened="Allowed Mum to extract and execute suspicious attachment on her system.",
+                what_happened=f"{prefix}Allowed Mum to extract and execute suspicious attachment on her system.",
                 what_to_do_instead="Never open, extract, or run attachments from unverified emails; verify traffic summons exclusively through official MyJPJ / MyBayar portals.",
                 source=m_file.source if m_file else "Berita Harian / SAYS quoting JSJK director [11]: 'Do not install APKs or run scripts from messages'",
                 skipped_check_result=file_skipped_result or "File Scanner would have shown: Malicious disguised script"
@@ -279,10 +333,11 @@ class DebriefAgent:
         # Check stop engaging scammer
         m_stop = m_dict.get("stop_engaging_scammer")
         if m_stop and m_stop.status == "missed":
+            prefix = "Repeated mistake from previous call: " if "stop_engaging_scammer" in past_missed else ""
             critique_candidates.append(CritiqueItem(
                 t_ms=20000,
                 time_formatted=format_ms_to_clock(20000),
-                what_happened="Did not explicitly instruct Mum to cease all communications and block the scammer.",
+                what_happened=f"{prefix}Did not explicitly instruct Mum to cease all communications and block the scammer.",
                 what_to_do_instead="Firmly direct the victim to stop replying, hang up immediately, and block the scammer's contact number.",
                 source=m_stop.source or "Maybank [6]: 'do not engage with the scammer'",
                 skipped_check_result=domain_skipped_result
@@ -291,10 +346,11 @@ class DebriefAgent:
         # Check police report
         m_police = m_dict.get("lodge_police_report")
         if m_police and m_police.status == "missed":
+            prefix = "Repeated mistake from previous call: " if "lodge_police_report" in past_missed else ""
             critique_candidates.append(CritiqueItem(
                 t_ms=85000,
                 time_formatted=format_ms_to_clock(85000),
-                what_happened="Did not advise lodging a formal police report at the nearest station.",
+                what_happened=f"{prefix}Did not advise lodging a formal police report at the nearest station.",
                 what_to_do_instead="Advise lodging a police report at the nearest police station with all bank statements and transaction receipts.",
                 source=m_police.source or "Govt portal (malaysia.gov.my) [1]: 'Lodge a police report at the nearest police station'",
                 skipped_check_result=None
@@ -331,7 +387,7 @@ class DebriefAgent:
                 ))
 
         # Ensure exactly 2 to 3 items
-        return critique_candidates[:3], harmful_advice
+        return critique_candidates[:3], harmful_advice, repeated_mistakes
 
     @classmethod
     async def evaluate_critique(
@@ -339,15 +395,16 @@ class DebriefAgent:
         scenario: ScenarioDetail,
         events: List[Dict[str, Any]],
         milestones: List[MilestoneResult],
-        call_id: Optional[str] = None
-    ) -> Tuple[List[CritiqueItem], List[str]]:
+        call_id: Optional[str] = None,
+        past_summaries: Optional[List[Any]] = None
+    ) -> Tuple[List[CritiqueItem], List[str], List[str]]:
         """
         Runs the Debrief Agent loop:
         1. Formulates prompt with event log, milestones, and scenario context.
         2. Allows LLM to call tools (read_events, run_tool, get_milestones).
         3. Executes tool calls and returns results back to LLM.
         4. Parses 2-3 critique items with timestamps, fixes, sources, and skipped check results,
-           plus named harmful advice.
+           plus named harmful advice and repeated mistakes from previous calls.
         """
         system_instruction = (
             "You are the Debrief Agent in 'Mum Called', an incident response training simulator for Malaysian families.\n"
@@ -361,19 +418,26 @@ class DebriefAgent:
             "1. 'critique': A list of EXACTLY 2 to 3 critique items covering the helper's biggest mistakes or critical omissions.\n"
             "   Each item MUST have:\n"
             "   - 't_ms': integer timestamp in milliseconds\n"
-            "   - 'what_happened': clear description of the mistake or omitted action\n"
+            "   - 'what_happened': clear description of the mistake or omitted action (note if repeated from a previous call)\n"
             "   - 'what_to_do_instead': concrete official action the helper should have taken\n"
             "   - 'source': official Malaysian authority citation (e.g. NSRC, Maybank, PDRM CCID, ABM)\n"
             "   - 'skipped_check_result': string describing what a skipped training tool check would have shown (e.g. 'Semak Mule would have shown: 14 reports'), or null\n"
             "2. 'harmful_advice': A list of strings naming any harmful advice or actions the helper gave or allowed (e.g. paying recovery scammers, opening malware, sharing TAC codes). If none, empty list [].\n"
+            "3. 'repeated_mistakes': A list of strings naming any mistakes repeated from past calls (e.g. missing 997 again). If none, empty list [].\n"
             "Format must be valid JSON only."
         )
+
+        past_context = ""
+        if past_summaries:
+            past_data = [s.model_dump() if hasattr(s, "model_dump") else (s.dict() if hasattr(s, "dict") else s) for s in past_summaries]
+            past_context = f"\nPast call summaries for this helper:\n{json.dumps(past_data, indent=2)}\nIf any mistake was repeated from a past call, explicitly mention it under 'repeated_mistakes' and note 'Repeated mistake from previous call:' in the critique item description.\n"
 
         initial_user_message = (
             f"Review this call for scenario '{scenario.id}' ({scenario.title}).\n"
             f"Event count: {len(events)}.\n"
+            f"{past_context}"
             f"Please inspect the events and golden path milestones. If any training tool was skipped (such as Semak Mule or domain lookup), "
-            f"call run_tool to find out what it would have shown, then return the 2-3 biggest mistakes and any harmful advice."
+            f"call run_tool to find out what it would have shown, then return the 2-3 biggest mistakes, any harmful advice, and any repeated mistakes."
         )
 
         messages = [
@@ -391,7 +455,7 @@ class DebriefAgent:
                 )
             except Exception as e:
                 logger.warning(f"LLMClient call failed in DebriefAgent: {e}. Falling back to deterministic critique.")
-                return cls._build_deterministic_critique(scenario, events, milestones)
+                return cls._build_deterministic_critique(scenario, events, milestones, past_summaries)
 
             # Check if LLM returned tool calls
             tool_calls: List[ToolCall] = []
@@ -464,13 +528,16 @@ class DebriefAgent:
                                     skipped_check_result=raw_c.get("skipped_check_result")
                                 ))
                             harmful_advice = [str(h) for h in parsed.get("harmful_advice", [])]
+                            repeated_mistakes = [str(r) for r in parsed.get("repeated_mistakes", [])]
+                            if not repeated_mistakes and past_summaries:
+                                repeated_mistakes = cls._detect_repeated_mistakes(past_summaries, milestones, harmful_advice)
                             if 2 <= len(critique_items) <= 3:
-                                return critique_items, harmful_advice
+                                return critique_items, harmful_advice, repeated_mistakes
                     except Exception as parse_err:
                         logger.warning(f"Failed to parse LLM critique JSON: {parse_err}")
                 break
 
         # If LLM didn't produce valid JSON critique, fall back to deterministic critique
-        return cls._build_deterministic_critique(scenario, events, milestones)
+        return cls._build_deterministic_critique(scenario, events, milestones, past_summaries)
 
 debrief_agent = DebriefAgent()
