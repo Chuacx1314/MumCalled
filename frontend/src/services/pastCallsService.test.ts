@@ -145,4 +145,22 @@ describe("pastCallsService", () => {
     expect(summaries[0].call_id).toBe("call-1");
     expect(summaries[0].missed_milestones).toContain("call_nsrc_997");
   });
+
+  it("excludes the call being debriefed when asked, so it never counts as a past call", () => {
+    const base = {
+      scenario_id: "pos_laju_fpx",
+      date: "2026-10-24T10:00:00.000Z",
+      scenario_title: "Pos Laju Parcel Tax & Fake Maybank2u FPX",
+      call_duration: "01:15",
+      key_milestone_times: {},
+      event_log: [],
+      harmful_advice: [],
+    };
+    savePastCall({ ...base, call_id: "call-1", score: 75, debrief: mockDebrief1, missed_milestones: ["call_nsrc_997"] });
+    savePastCall({ ...base, call_id: "call-2", score: 100, debrief: mockDebrief2, missed_milestones: [] });
+
+    expect(getPastSummaries("call-2").map((s) => s.call_id)).toEqual(["call-1"]);
+    expect(getPastSummaries().map((s) => s.call_id).sort()).toEqual(["call-1", "call-2"]);
+    expect(getPastSummaries("call-missing")).toHaveLength(2);
+  });
 });
