@@ -593,3 +593,60 @@ describe("Final-review fixes: no hint leaks, facts-only training tools (R1)", ()
     expect(container.textContent).not.toMatch(/CCID/);
   });
 });
+
+describe("Missing values: 0 is shown as 0, only null or empty shows Not in record (x03)", () => {
+  it("domain age of 0 days shows 0 Days Old, not Not in record", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "domain_lookup",
+      input: "brand-new.my",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { domain: "brand-new.my", age_days: 0, registrar: "NameCheap", registrant: "Privacy Protected" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="brand-new.my" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText("0 Days Old")).toBeDefined();
+    });
+    expect(screen.queryByText("Not in record")).toBeNull();
+  });
+
+  it("domain age null shows Not in record, not 0 Days Old", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "domain_lookup",
+      input: "unknown-age.my",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { domain: "unknown-age.my", age_days: null, registrar: "NameCheap" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="unknown-age.my" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText("Domain record")).toBeDefined();
+    });
+    expect(screen.getAllByText("Not in record").length).toBe(2);
+    expect(screen.queryByText(/days old/i)).toBeNull();
+  });
+
+  it("a reported account with 0 reports shows 0 Reports, not Not in record", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "semak_mule",
+      input: "5550002222",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { account: "5550002222", status: "reported", reports: 0, bank: "Maybank" },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="5550002222" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText("0 Reports")).toBeDefined();
+    });
+    expect(screen.queryByText("Not in record")).toBeNull();
+  });
+});
