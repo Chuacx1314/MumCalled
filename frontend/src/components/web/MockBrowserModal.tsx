@@ -66,9 +66,12 @@ const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, que
   </div>
 );
 
-/* Shows a backend field as returned, or "Not in record" when the backend did not send it */
-const recordValue = (value: unknown): string =>
-  value === undefined || value === null || value === "" ? "Not in record" : String(value);
+/* Shows a backend field as returned, or "Not in record" only when the backend sent nothing (null, undefined, "").
+   0 is a real value and shows as 0. Optional format adds a unit, e.g. 2 -> "2 Days Old". */
+const recordValue = (value: unknown, format?: (v: any) => string): string => {
+  if (value === undefined || value === null || value === "") return "Not in record";
+  return format ? format(value) : String(value);
+};
 
 /* File scanner headline built only from the detection count, e.g. "63/70 engines flagged this file" */
 const engineHeadline = (ratio: unknown): string | null => {
@@ -670,9 +673,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Number of Police Reports:</span>
                         <span className="text-slate-200 font-bold">
-                          {lookupResult.result?.reports != null
-                            ? `${lookupResult.result.reports} Reports`
-                            : "Not in record"}
+                          {recordValue(lookupResult.result?.reports, (n) => `${n} Reports`)}
                         </span>
                       </div>
                       <div>
@@ -828,9 +829,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Domain Age:</span>
                         <span className="text-slate-200 font-bold">
-                          {lookupResult.result?.age_days != null
-                            ? `${lookupResult.result.age_days} Days Old`
-                            : "Not in record"}
+                          {recordValue(lookupResult.result?.age_days, (n) => `${n} Days Old`)}
                         </span>
                       </div>
                       <div>
@@ -980,17 +979,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Antivirus Detection Ratio:</span>
                         <span className="text-red-400 font-bold text-sm font-mono">
-                          {lookupResult.result?.detection_ratio
-                            ? `${lookupResult.result.detection_ratio} Engines Detected a Threat`
-                            : "Not in record"}
+                          {recordValue(lookupResult.result?.detection_ratio, (r) => `${r} Engines Detected a Threat`)}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Real File Type:</span>
                         <span className="px-2 py-0.5 rounded bg-slate-700/60 text-slate-200 font-mono font-bold border border-slate-500/60 uppercase inline-block">
-                          {lookupResult.result?.real_type
-                            ? `.${lookupResult.result.real_type} (Executable Script)`
-                            : "Not in record"}
+                          {recordValue(lookupResult.result?.real_type, (t) => `.${t} (Executable Script)`)}
                         </span>
                       </div>
                       <div>
