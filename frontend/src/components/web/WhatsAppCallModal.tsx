@@ -96,7 +96,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   callMode = "normal",
   evidenceData,
   onEvidenceCollected,
-  onTriggerDialer997,
+  onTriggerDialer997: _onTriggerDialer997,
   onInspectFile,
   hasForwardedFile = false,
   onForwardFile,
@@ -952,91 +952,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     handleSendTurnRef.current = handleSendTurn;
   });
 
-  const handleTrigger997Flow = () => {
-    const ev = internalEvidence || {
-      mule_bank: "CIMB Bank",
-      mule_account: "7012984123",
-      loss_amount: escalatedLoss || initialLoss || "RM 4,850.00",
-      victim_bank: "Maybank",
-      isKillSwitchActive: true,
-    };
-    setInternalEvidence(ev);
-    if (onEvidenceCollected) onEvidenceCollected(ev);
-
-    audioManager.stopSpeaking();
-    audioManager.playDisconnectTone();
-    stopListening();
-
-    if (onTriggerDialer997) {
-      onTriggerDialer997();
-    }
-  };
-
-  // Quick advice response chips
-  const getQuickChips = () => {
-    if (callMode === "callback_mum") {
-      if (language === "english" || language === "manglish") {
-        return [
-          "Mum! Insp. Rozlan at NSRC 997 issued the emergency freeze order, the RM 3,800 is saved!",
-          "Mum don't worry, official Ref ID is NSRC-2026-997812, mule account is frozen! Keep Maybank locked!",
-          "I will accompany you to the police station now to lodge the formal report!"
-        ];
-      }
-      return [
-        "妈！997 Rozlan 警长已下达跨行止付令，三千八保住了！你的 Maybank 保持锁死！",
-        "妈你放心，官方参考号是 NSRC-2026-997812，钱骡户头全部锁死！等下我陪你去警局！",
-        "钱已经成功拦截了！你深呼吸别慌，等我回家带你去报案！"
-      ];
-    }
-
-    const isEscalatedOrPost = isCrisisEscalated || currentPhase === "post_incident";
-
-    if (language === "english" || language === "manglish") {
-      if (!isEscalatedOrPost) {
-        if (!hasForwardedFile) {
-          return [
-            "Mum! Forward that file to my WhatsApp right now, let me inspect it first!",
-            "Mum! Do NOT install or open that file! It is malicious malware!",
-            "It will secretly steal your SMS and banking TAC! Don't click it!",
-            "Who sent this to you? Did cousin Mei Ling call you directly?",
-          ];
-        }
-        return [
-          "Mum, wait! You forwarded the file to me, let me inspect it in the sandbox first!",
-          "Mum! Do NOT install or open that file! It is malicious malware!",
-          "It will secretly steal your SMS and banking TAC! Delete it right now!",
-          "Block that contact immediately, we verify only through official channels!",
-        ];
-      }
-      return [
-        "Mum! Read out recipient bank and account number from SMS, and activate Maybank Kill Switch now!",
-        "Mum! Don't panic, I am hanging up now to dial 997 NSRC to stop the RM 3,800!",
-        "Mum! Turn on Airplane Mode immediately to disconnect! Power off!",
-      ];
-    }
-    // Chinese
-    if (!isEscalatedOrPost) {
-      if (!hasForwardedFile) {
-        return [
-          "妈！立刻把那个文件转发到我的 WhatsApp，让我先检查！",
-          "妈！千万不要安装或打开那个文件！那是木马病毒！",
-          "它会偷读你的SMS和银行TAC！千万别点进去！",
-          "是谁发给你的？表姨有直接打电话跟你讲吗？",
-        ];
-      }
-      return [
-        "妈！千万不要安装或打开那个文件！那是木马病毒！",
-        "它会偷读你的SMS和银行TAC！立刻去把它删掉！",
-        "直接拉黑那个号码，有事我们通过官方渠道查证！",
-      ];
-    }
-    return [
-      "妈！快看SMS里的对方银行和账号！立刻按 Maybank Kill Switch！",
-      "妈你别怕，我先挂电话打 997 找国家反诈中心止付拦截！",
-      "妈！立刻开飞行模式断网！关机！",
-    ];
-  };
-
   const sanitizeBadgeText = (text: string | null | undefined, fallback: string) => {
     if (!text) return fallback;
     if (!isZh && /[\u4e00-\u9fa5]/.test(text)) {
@@ -1251,7 +1166,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   // 3. Authentic 1:1 Desktop WhatsApp Calling Window (Screenshot 2 Match)
   const badge = getEmotionalBadge();
-  const quickResponses = getQuickChips();
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none animate-in fade-in">
@@ -1315,27 +1229,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <span className="font-bold">
                 {language === "chinese"
                   ? `⚠️ 紧急险情: 遭遇盗刷转账! 涉案损失: ${escalatedLoss || "RM 3,800.00"}`
-                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || initialLoss || "RM 4,850.00"}`}
+                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || "RM 3,800.00"}`}
               </span>
             </div>
 
             <div className="flex items-center space-x-2">
-              {/* Only show 997 trigger when evidence has been collected! */}
-              {internalEvidence ? (
-                <button
-                  onClick={handleTrigger997Flow}
-                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md transition active:scale-95 animate-fade-in cursor-pointer"
-                  title="Hang Up and Dial 997 Hotline"
-                >
-                  <PhoneCall className="h-3.5 w-3.5 fill-current" />
-                  <span>Hang Up & Dial 997</span>
-                </button>
-              ) : (
-                <span className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-md">
-                  Ask Mum for SMS/transfer details
-                </span>
-              )}
-
               <div className="flex items-center space-x-1.5 font-mono text-[11px] bg-black/60 px-2.5 py-0.5 rounded-full border border-red-500/40 text-red-300">
                 <span className="text-gray-400 font-sans">Golden Window:</span>
                 <span className="font-bold text-amber-300 tracking-wider">{formatCountdown(nsrcCountdown)}</span>
@@ -1448,7 +1346,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 )}
               </div>
 
-              {/* Pre-incident: Forwarded File Analysis Prompt Banner - ONLY shown when Mum forwarded the file */}
+              {/* Pre-incident: Forwarded File Banner - ONLY shown when Mum forwarded the file */}
               {hasForwardedFile && !isCrisisActive && callMode !== "callback_mum" && (
                 <div className="mt-3.5 w-full max-w-sm rounded-2xl border border-emerald-500/40 bg-[#111b21]/95 p-3 shadow-xl backdrop-blur-md flex items-center justify-between gap-2.5 animate-in slide-in-from-bottom-2 fade-in duration-300 ring-1 ring-emerald-500/30">
                   <div className="flex items-center space-x-2.5">
@@ -1461,7 +1359,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                         <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/30">Just Received</span>
                       </div>
                       <div className="text-[10px] text-gray-300 mt-0.5 leading-snug">
-                        Mum: "I forwarded it to you!" Minimize call to inspect in Sandbox safely.
+                        Mum: "I forwarded it to you in chat!"
                       </div>
                     </div>
                   </div>
@@ -1474,9 +1372,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                       }
                     }}
                     className="shrink-0 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] px-3 py-1.5 text-xs font-bold text-black shadow-lg transition active:scale-95 cursor-pointer flex items-center space-x-1"
-                    title="Minimize call to inspect forwarded file in WhatsApp chat & sandbox"
+                    title="Minimize call to view chat"
                   >
-                    <span>Inspect</span>
+                    <span>View</span>
                     <ExternalLink className="h-3 w-3" />
                   </button>
                 </div>
@@ -1489,8 +1387,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   <span>
                     {callMode === "callback_mum"
                       ? (language === "chinese" ? "Mum 已彻底安心，请点击下方红色挂断按钮完成战术复盘" : "Mum is fully relieved. Tap red button to finish debrief.")
-                      : internalEvidence
-                      ? (language === "chinese" ? "已掌握案情要素！请点击上方【挂断电话并拨打 997】快速止付" : "Evidence gathered! Tap 'Hang Up & Dial 997' to stop payment.")
                       : (language === "chinese" ? "Mum 已准备就绪，请点击下方挂断按钮结束通话" : "Mum is ready. Tap red button to end call.")
                     }
                   </span>
@@ -1730,42 +1626,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     <div className="text-[11px] text-slate-300 font-mono">
                       <span>{internalEvidence.mule_bank} • {internalEvidence.mule_account}</span>
                     </div>
-                    {callMode !== "callback_mum" ? (
-                      <button
-                        onClick={handleTrigger997Flow}
-                        className="mt-1 w-full py-1.5 px-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow cursor-pointer"
-                      >
-                        <PhoneCall size={12} className="fill-current" />
-                        <span>{language === "chinese" ? "挂断电话并拨打 997" : "Hang Up & Dial 997"}</span>
-                      </button>
-                    ) : (
+                    {callMode === "callback_mum" && (
                       <div className="mt-1 w-full py-1 px-2 bg-emerald-500/20 text-emerald-300 font-bold rounded-lg text-[11px] text-center border border-emerald-500/30">
                         <span>{language === "chinese" ? "✓ 跨行止付令生效中 • 资金已成功截流" : "✓ Inter-bank Freeze Active • Funds Secured"}</span>
                       </div>
                     )}
                   </div>
                 )}
-
-                {/* Tactical Quick Chips */}
-                <div className="space-y-1.5">
-                  <span className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">
-                    {language === "chinese" ? "快捷战术防骗指令:" : "Tactical Response Directives:"}
-                  </span>
-                  <div className="flex flex-col space-y-1">
-                    {quickResponses.map((chip, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => {
-                          handleSendTurn(chip);
-                        }}
-                        disabled={isLoading || (suggestHangup && callMode === "callback_mum")}
-                        className="text-left text-[11px] rounded-lg border border-white/10 bg-[#111b21] p-2 text-gray-200 hover:border-[#25D366] hover:text-[#25D366] hover:bg-[#25D366]/5 transition cursor-pointer disabled:opacity-50"
-                      >
-                        {chip}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
                 {/* Live Speech Recognition Banner in Drawer */}
                 {isListening && (

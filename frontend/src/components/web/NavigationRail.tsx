@@ -4,7 +4,6 @@ import {
   WdsChatFilled,
   WdsStatus,
   WdsChannels,
-  WdsCommunities,
   WdsPersonFilled,
 } from "./WhatsAppIcons";
 
@@ -104,23 +103,6 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           </button>
         </div>
 
-        {/* Communities / Forensic Sandbox */}
-        <div className="relative w-full flex justify-center">
-          {activeTab === "sandbox" && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#25D366] rounded-r-md" />
-          )}
-          <button
-            onClick={() => onSelectTab("sandbox")}
-            className={`relative p-2.5 rounded-full transition cursor-pointer group ${
-              activeTab === "sandbox"
-                ? "bg-[#2a3942] text-red-400"
-                : "text-[#8696a0] hover:bg-white/5 hover:text-red-400"
-            }`}
-            title="Forensic Sandbox"
-          >
-            <WdsCommunities size={24} />
-          </button>
-        </div>
 
         {/* Channels / Tactical Debrief */}
         <div className="relative w-full flex justify-center">

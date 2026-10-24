@@ -2,7 +2,6 @@ import React from "react";
 import { Sidebar, type Conversation } from "./components/web/Sidebar";
 import { ChatArea } from "./components/web/ChatArea";
 import { WhatsAppCallModal } from "./components/web/WhatsAppCallModal";
-import { InvestigateModal } from "./components/web/InvestigateModal";
 import { DebriefModal } from "./components/web/DebriefModal";
 import { SettingsModal } from "./components/web/SettingsModal";
 import { MissionHubModal } from "./components/web/MissionHubModal";
@@ -31,7 +30,6 @@ export function App() {
   const [mobileView, setMobileView] = React.useState<"chats" | "chat">("chat");
   const [callStatus, setCallStatus] = React.useState<"ringing" | "active" | "minimized" | "hidden">("hidden");
   const [callDuration, setCallDuration] = React.useState("00:00");
-  const [isSandboxOpen, setIsSandboxOpen] = React.useState(false);
   const [isDebriefOpen, setIsDebriefOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [isMissionHubOpen, setIsMissionHubOpen] = React.useState(true);
@@ -315,23 +313,11 @@ export function App() {
     setCallStatus("active");
   };
 
-  const handleApplySandboxAdvice = (advice: string) => {
-    setInjectedAdvice(advice);
-    setIsSandboxOpen(false);
-    setActiveNavTab("chats");
-    if (callStatus === "hidden") {
-      setCallStatus("active");
-    } else if (callStatus === "minimized") {
-      setCallStatus("active");
-    }
-  };
-
   const handleTriggerTourStep = (stepIndex: number) => {
     switch (stepIndex) {
       case 0:
         // Step 0: Inspect WhatsApp Chat & Voice Note
         setIsMissionHubOpen(false);
-        setIsSandboxOpen(false);
         setIsDebriefOpen(false);
         setCallStatus("hidden");
         setActiveNavTab("chats");
@@ -339,22 +325,19 @@ export function App() {
       case 1:
         // Step 1: Panicked Incoming Call
         setIsMissionHubOpen(false);
-        setIsSandboxOpen(false);
         setIsDebriefOpen(false);
         setActiveNavTab("chats");
         setCallStatus("ringing");
         break;
       case 2:
-        // Step 2: Sandbox Forensics
+        // Step 2: Inspection
         setIsMissionHubOpen(false);
         setIsDebriefOpen(false);
         if (callStatus === "active") setCallStatus("minimized");
-        setIsSandboxOpen(true);
-        setActiveNavTab("sandbox");
+        setActiveNavTab("chats");
         break;
       case 3:
         // Step 3: Crisis Escalation Demo
-        setIsSandboxOpen(false);
         setIsMissionHubOpen(false);
         setIsDebriefOpen(false);
         setActiveNavTab("chats");
@@ -362,7 +345,6 @@ export function App() {
         break;
       case 4:
         // Step 4: Debrief & Defense Certificate
-        setIsSandboxOpen(false);
         setIsMissionHubOpen(false);
         setCallStatus("hidden");
         if (debriefHistory.length === 0) {
@@ -389,8 +371,6 @@ export function App() {
           setActiveNavTab(tab);
           if (tab === "scenarios") {
             setIsMissionHubOpen(true);
-          } else if (tab === "sandbox") {
-            setIsSandboxOpen(true);
           } else if (tab === "debrief") {
             if (messages.length > 0 && debriefHistory.length === 0) {
               setDebriefHistory(
@@ -486,10 +466,7 @@ export function App() {
                 setCallMode("normal");
               }
             }}
-            onOpenSandbox={() => {
-              setIsSandboxOpen(true);
-              setActiveNavTab("sandbox");
-            }}
+            onOpenSandbox={() => {}}
             isCallActive={callStatus === "active" || callStatus === "minimized"}
             isCallRinging={callStatus === "ringing"}
             isTyping={isMumTyping}
@@ -632,17 +609,7 @@ export function App() {
       />
 
       {/* Security Threat Sandbox Modal */}
-      <InvestigateModal
-        isOpen={isSandboxOpen}
-        onClose={() => {
-          setIsSandboxOpen(false);
-          setActiveNavTab("chats");
-        }}
-        scenarioId={activeScenarioId}
-        targetArtifact={activeScenario?.phishing_artifact?.target}
-        language={language}
-        onApplyAdviceToCall={handleApplySandboxAdvice}
-      />
+      {/* Removed for ticket 05 - replaced by mock browser training tools in ticket 08-09 */}
 
       {/* Post-Call Debrief Scorecard Modal */}
       <DebriefModal
@@ -696,9 +663,7 @@ export function App() {
         onOpenMissionHub={() => {
           setIsMissionHubOpen(true);
         }}
-        onOpenSandbox={() => {
-          setIsSandboxOpen(true);
-        }}
+        onOpenSandbox={() => {}}
         onOpenDebrief={() => {
           if (messages.length > 0 && debriefHistory.length === 0) {
             setDebriefHistory(
@@ -746,7 +711,6 @@ export function App() {
           setIsNSRCHotlineOpen(false);
           setShowCallbackMumBanner(false);
           setIsMissionHubOpen(false);
-          setIsSandboxOpen(false);
           setIsDebriefOpen(false);
           setIsSettingsOpen(false);
           setIsJudgeTourOpen(false);
