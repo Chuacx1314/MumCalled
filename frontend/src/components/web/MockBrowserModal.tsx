@@ -550,7 +550,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               {/* Results Section */}
               {hasQueried && lookupResult && (
                 <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
-                  {lookupResult.found && (lookupResult.result?.reports > 0 || lookupResult.result?.status === "reported") ? (
+                  {lookupResult.found ? (
                     /* One neutral box for a found account record: facts only, no verdict colour */
                     <div className={RESULT_CARD}>
                       <div className={RESULT_HEADER}>
@@ -764,13 +764,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <div>
                           <dt className={RESULT_TERM}>Antivirus Detection Ratio:</dt>
                           <dd className={`${RESULT_DETAIL} font-mono font-semibold`}>
-                            {recordValue(lookupResult.result?.detection_ratio, (r) => `${r} Engines Detected a Threat`)}
+                            {recordValue(lookupResult.result?.detection_ratio)}
                           </dd>
                         </div>
                         <div>
                           <dt className={RESULT_TERM}>Real File Type:</dt>
                           <dd className={`${RESULT_DETAIL} font-mono font-semibold uppercase`}>
-                            {recordValue(lookupResult.result?.real_type, (t) => `.${t} (Executable Script)`)}
+                            {recordValue(lookupResult.result?.real_type, (t) => `.${t}`)}
                           </dd>
                         </div>
                         <div>
@@ -779,7 +779,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         </div>
                         {lookupResult.result?.inner_file && (
                           <div className="col-span-2">
-                            <dt className={RESULT_TERM}>Hidden Content (Disguised File):</dt>
+                            <dt className={RESULT_TERM}>Hidden Content:</dt>
                             <dd className={`${RESULT_DETAIL} font-mono font-semibold`}>{lookupResult.result.inner_file}</dd>
                           </div>
                         )}
