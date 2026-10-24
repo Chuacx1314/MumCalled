@@ -50,7 +50,6 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   bankName = "Maybank",
   bankNumber = "03-5891 4744",
   callId,
-  evidenceData,
 }) => {
   const [stage, setStage] = useState<"dialing" | "menu" | "connected" | "freeze_success">("dialing");
   const [menuOptions, setMenuOptions] = useState<HotlineMenuOption[]>([]);
@@ -242,10 +241,6 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         user_message: msg,
         victim_name: "Mum",
         victim_bank: bankName,
-        loss_amount: evidenceData?.loss_amount,
-        mule_bank: evidenceData?.mule_bank,
-        mule_account: evidenceData?.mule_account || evidenceData?.account_number,
-        account_number: evidenceData?.account_number || evidenceData?.mule_account,
         conversation_history: apiHistory,
         language: "english",
       });
