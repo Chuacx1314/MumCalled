@@ -409,7 +409,42 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     expect(screen.queryByText(/phishing site detected/i)).toBeNull();
   });
 
-  it("file scanner form submit (the Enter-key path) starts a scan like the button", async () => {
+  it("spoofed domain without age_days shows Not in record and no Newly Registered badge", async () => {
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(async () => ({
+      tool: "domain_lookup",
+      input: "sparse-spoof.my",
+      scenario_id: "pos_laju_fpx",
+      found: true,
+      result: { domain: "sparse-spoof.my", is_spoofed: true },
+    }));
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="sparse-spoof.my" />);
+
+    fireEvent.submit(screen.getByRole("button", { name: /check domain/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/phishing site detected/i)).toBeDefined();
+    });
+    expect(screen.getAllByText("Not in record").length).toBe(3);
+    expect(screen.queryByText(/newly registered/i)).toBeNull();
+  });
+
+  it("keys typed in the browser do not reach window-level listeners (e.g. the 997 dialer keypad)", () => {
+    const windowListener = vi.fn();
+    window.addEventListener("keydown", windowListener);
+    try {
+      render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
+      const input = screen.getByPlaceholderText(/example: saman_pdrm/i);
+
+      fireEvent.keyDown(input, { key: "Enter" });
+      fireEvent.keyDown(input, { key: "1" });
+
+      expect(windowListener).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("keydown", windowListener);
+    }
+  });
+
+  it("file scanner form submit starts a scan like the button", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
     const input = screen.getByPlaceholderText(/example: saman_pdrm/i);
 

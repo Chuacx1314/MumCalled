@@ -300,7 +300,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   };
 
   return (
-    <div className={`flex flex-col h-full w-full bg-[#1e222d] text-gray-200 overflow-hidden font-sans select-text ${className}`}>
+    <div
+      className={`flex flex-col h-full w-full bg-[#1e222d] text-gray-200 overflow-hidden font-sans select-text ${className}`}
+      /* Keys typed in the browser must not reach window-level listeners (e.g. the 997 dialer keypad) */
+      onKeyDown={(e) => e.stopPropagation()}
+    >
       {/* Top Browser Chrome: Tabs & Window Controls */}
       <div className="flex items-center justify-between bg-[#13161c] px-3 pt-2 border-b border-black/40 shrink-0">
         <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar">
@@ -858,7 +862,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Domain Name:</span>
                         <span className="text-white font-mono font-bold text-sm">
-                          {lookupResult.result?.domain}
+                          {recordValue(lookupResult.result?.domain)}
                         </span>
                       </div>
                       <div>
@@ -870,7 +874,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                               ? `${lookupResult.result.age_days} Days Old`
                               : "Not in record"}
                           </span>
-                          <span className="text-[10px] px-1 py-0.5 bg-red-600/30 rounded border border-red-500/40 uppercase">Newly Registered</span>
+                          {lookupResult.result?.age_days != null && (
+                            <span className="text-[10px] px-1 py-0.5 bg-red-600/30 rounded border border-red-500/40 uppercase">Newly Registered</span>
+                          )}
                         </span>
                       </div>
                       <div>
