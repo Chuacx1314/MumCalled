@@ -154,9 +154,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
         role: "nsrc",
         user_message: msg,
         victim_name: "Mum",
-        loss_amount: evidenceData?.loss_amount,
-        mule_bank: evidenceData?.mule_bank,
-        mule_account: evidenceData?.mule_account,
+        // Transaction details are NOT sent: the officer only uses what the helper typed.
         victim_bank: evidenceData?.victim_bank || "Maybank",
         conversation_history: apiHistory,
         language: "english",
