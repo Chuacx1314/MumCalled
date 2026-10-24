@@ -312,3 +312,29 @@
   - `cd frontend && npm run build`: passes.
   - `cd backend && python -m pytest -q`: **195 passed**.
   - Not run against a real AI key; all tests use mocked lookups.
+
+### [2026-10-24 23:30] [Swarm round: nice-to-haves + restyle] [Scope: Full-stack]
+- **1. What was changed (改动内容)**:
+  - Live call privacy (x08): under the helper's latest message, a line "Sent to AI as: <masked text>" with a "masked by" tag, shown only when masking changed the text (`WhatsAppCallModal.tsx`, new `PrivacyPreviewLine.tsx`; backend `call_service.py`, `schemas/call.py`).
+  - Training browser restyle (y01a, y01b, `MockBrowserModal.tsx`): one slim tab row, bookmarks bar removed, one "Training copy. Not a real government website." ribbon, page area is plain light portal pages (per-tool accent, flat forms, 15px body), Semak captcha removed, results shown under the form and scrolled into view, no red/green in results. Recovery-ad trap content unchanged. Tabs have tab roles, focus rings, Escape closes the modal.
+  - Debrief (y02, `DebriefModal.tsx`, `App.tsx`): removed "NSRC 997 Standard" badge and "National Cyber Defense benchmarks" text; one hero heading; Duration hidden when 00:00; failed call (tier below A) has primary "Try this call again" (same scenario) and secondary "Choose another scenario"; repeated-mistake lines de-duplicated; citations collapsed under "Source". Dead Chinese branches removed (x04).
+  - Facts not verdicts (y03, R1b): Semak remark is "14 reports on file (training copy)"; skipped-check debrief lines state facts; Semak placeholders "Enter account number" / "Enter phone number" (no scenario account shown); search description neutral.
+  - Bank names (x05, x06): no invented "Maybank", "CIMB Bank", account or "RM 4,850" in hotline screens or prompt. Scenarios 01, 02, 05, 06, 07 carry `victim_bank: "Maybank"`. Unknown bank shows "Bank Fraud Desk" / "Your bank's fraud line" and no number.
+  - Past Calls (x09): saves hang-up duration, hides 00:00, shows "+N% vs previous" for the same scenario.
+  - Internals: one "Not in record" helper (x03); fake-LLM tests ignore `backend/.env` (x01); debrief stop-engaging patterns moved to `debrief_patterns.py` with no behaviour change (x02).
+- **2. Purpose & Why (改动用处)**:
+  - Pitch centrepiece: show the privacy router working during a live call. Design critique scored the training browser 19/40 (cluttered, generic); restyle makes the result the first thing seen. Remove official-sounding claims and any invented facts a judge could challenge.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/message` reply may include `privacy_preview: { masked_text, masked_by }` (null if masking fails).
+  - `GET /api/scenarios/{id}` may include `victim_bank`.
+  - `DebriefModal` takes a new `onRetry` prop.
+- **4. Impact on the other side (对另一端的影响)**:
+  - All API changes are additive and optional: `privacy_preview` (call turn), `victim_bank` (scenario detail), plus `masked_by` from R1. Old clients are unaffected.
+  - `victim_bank` request defaults in `schemas/hotline.py` and `schemas/chat.py` are now `None` (were "Maybank"). Callers that relied on the default now get the neutral "Bank" wording.
+  - Each call message now runs the masker a second time for the preview. With `DLP_GATEWAY_URL` set this adds one gateway round trip per reply.
+  - Clear browser localStorage before a demo: old runs count as repeated mistakes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest -q`: **293 passed**.
+  - `cd frontend && npx vitest run`: **159 passed**.
+  - `cd frontend && npm run build`: passes.
+  - Each build reviewed (PASS) before merge; x05, x06, y01b and R1 needed one rework round. Not run against a real AI key. Visual look not yet checked by a human in a browser.
