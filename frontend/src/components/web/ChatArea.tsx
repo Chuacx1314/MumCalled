@@ -69,11 +69,15 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   scamCardData,
 }) => {
   const [inputText, setInputText] = React.useState("");
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   const handleSend = () => {
     if (!inputText.trim()) return;
     onSendMessage(inputText);
     setInputText("");
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 50);
   };
 
   return (
@@ -317,10 +321,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         </button>
         <div className="flex-1">
           <input
+            ref={inputRef}
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSend()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                handleSend();
+              }
+            }}
             placeholder="Type a message to advise Mum..."
             className="w-full rounded-full bg-[#2a3942] px-4 py-2 text-[14px] text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#25D366]"
           />

@@ -62,7 +62,8 @@ class ScriptedFakeLLM:
                         ))
                     else:
                         calls.append(item)
-                converted.append(ToolCallList(calls))
+                text_attr = getattr(r, "text", None)
+                converted.append(ToolCallList(calls, text=text_attr))
             else:
                 converted.append(r)
         self.responses = converted

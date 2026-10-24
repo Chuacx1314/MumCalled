@@ -1,5 +1,12 @@
-from fastapi import APIRouter, HTTPException
-from app.schemas.call import StartCallRequest, StartCallResponse, CallState
+from typing import Optional
+from fastapi import APIRouter, HTTPException, Header
+from app.schemas.call import (
+    StartCallRequest,
+    StartCallResponse,
+    CallState,
+    CallTurnRequest,
+    CallTurnResponse
+)
 from app.services.call_service import call_service
 
 router = APIRouter(prefix="/api/calls", tags=["Calls"])
@@ -17,3 +24,29 @@ def get_call_state(call_id: str):
     if not state:
         raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found")
     return state
+
+@router.post("/{call_id}/message", response_model=CallTurnResponse)
+@router.post("/{call_id}/turn", response_model=CallTurnResponse)
+async def send_call_message(
+    call_id: str,
+    request: CallTurnRequest,
+    x_api_key: Optional[str] = Header(None, alias="X-Api-Key"),
+    x_gemini_key: Optional[str] = Header(None, alias="X-Gemini-Key"),
+    x_openai_key: Optional[str] = Header(None, alias="X-OpenAI-Key"),
+    x_model_provider: Optional[str] = Header(None, alias="X-Model-Provider"),
+    x_model_name: Optional[str] = Header(None, alias="X-Model-Name"),
+):
+    try:
+        return await call_service.process_turn(
+            call_id=call_id,
+            user_message=request.get_message(),
+            t_ms=request.t_ms or 0,
+            conversation_history=request.conversation_history,
+            header_api_key=x_gemini_key or x_openai_key or x_api_key,
+            header_provider=x_model_provider or ("gemini" if x_gemini_key else "openai" if x_openai_key else None),
+            header_model=x_model_name,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
