@@ -5,6 +5,7 @@ import {
   getPastSummaries,
   computeSkillTrends,
   computeCallScore,
+  computeScoreDeltas,
   clearPastCalls,
   type PastCallRecord,
 } from "./pastCallsService";
@@ -162,5 +163,76 @@ describe("pastCallsService", () => {
     expect(getPastSummaries("call-2").map((s) => s.call_id)).toEqual(["call-1"]);
     expect(getPastSummaries().map((s) => s.call_id).sort()).toEqual(["call-1", "call-2"]);
     expect(getPastSummaries("call-missing")).toHaveLength(2);
+  });
+
+  describe("computeScoreDeltas", () => {
+    const rec = (call_id: string, scenario_id: string, date: string, score: number): PastCallRecord => ({
+      call_id,
+      scenario_id,
+      date,
+      scenario_title: scenario_id,
+      call_duration: "01:00",
+      score,
+      key_milestone_times: {},
+      event_log: [],
+      debrief: mockDebrief1,
+      missed_milestones: [],
+      harmful_advice: [],
+    });
+
+    it("gives no entry for the first call of each scenario", () => {
+      const deltas = computeScoreDeltas([rec("a", "pos_laju_fpx", "2026-10-24T10:00:00.000Z", 75)]);
+      expect(deltas.has("a")).toBe(false);
+      expect(deltas.size).toBe(0);
+    });
+
+    it("compares each call with the previous one by date, not by array order", () => {
+      // Array is newest-first as getPastCalls returns it, but the input order must not matter.
+      const records = [
+        rec("third", "pos_laju_fpx", "2026-10-24T12:00:00.000Z", 100),
+        rec("first", "pos_laju_fpx", "2026-10-24T10:00:00.000Z", 50),
+        rec("second", "pos_laju_fpx", "2026-10-24T11:00:00.000Z", 75),
+      ];
+      const deltas = computeScoreDeltas(records);
+      expect(deltas.has("first")).toBe(false);
+      expect(deltas.get("second")).toBe(25);
+      expect(deltas.get("third")).toBe(25);
+    });
+
+    it("only compares calls of the SAME scenario", () => {
+      const records = [
+        rec("p1", "pos_laju_fpx", "2026-10-24T10:00:00.000Z", 50),
+        rec("z1", "pdrm_zip_vbs", "2026-10-24T11:00:00.000Z", 90),
+        rec("p2", "pos_laju_fpx", "2026-10-24T12:00:00.000Z", 60),
+      ];
+      const deltas = computeScoreDeltas(records);
+      expect(deltas.has("z1")).toBe(false);
+      expect(deltas.get("p2")).toBe(10);
+    });
+
+    it("reports negative and zero changes", () => {
+      const records = [
+        rec("a", "pos_laju_fpx", "2026-10-24T10:00:00.000Z", 80),
+        rec("b", "pos_laju_fpx", "2026-10-24T11:00:00.000Z", 60),
+        rec("c", "pos_laju_fpx", "2026-10-24T12:00:00.000Z", 60),
+      ];
+      const deltas = computeScoreDeltas(records);
+      expect(deltas.get("b")).toBe(-20);
+      expect(deltas.get("c")).toBe(0);
+    });
+
+    it("rounds to whole points, and never returns -0", () => {
+      const records = [
+        rec("a", "pos_laju_fpx", "2026-10-24T10:00:00.000Z", 50),
+        rec("b", "pos_laju_fpx", "2026-10-24T11:00:00.000Z", 52.5),
+        rec("c", "pos_laju_fpx", "2026-10-24T12:00:00.000Z", 52),
+        rec("d", "pos_laju_fpx", "2026-10-24T13:00:00.000Z", 51.5),
+      ];
+      const deltas = computeScoreDeltas(records);
+      expect(deltas.get("b")).toBe(3); // 2.5 rounds up
+      expect(deltas.get("c")).toBe(0); // -0.5 rounds to 0, not -0
+      expect(deltas.get("d")).toBe(0); // -0.5 rounds to 0, not -0
+      expect(Object.is(deltas.get("c"), -0)).toBe(false);
+    });
   });
 });
