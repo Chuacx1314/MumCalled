@@ -16,6 +16,7 @@ import type { PastCallRecord } from "./services/pastCallsService";
 import { DebugModal } from "./components/web/DebugModal";
 import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
 import { audioManager } from "./utils/audioEffects";
+import { fraudLineFor } from "./utils/bankFraudNumbers";
 import {
   fetchScenarios,
   fetchScenarioDetail,
@@ -55,7 +56,7 @@ export function App() {
   const [isBankHotlineOpen, setIsBankHotlineOpen] = React.useState(false);
   const [bankFreezeOrder, setBankFreezeOrder] = React.useState<HotlineTurnResponse | null>(null);
   const [isCallFrozen, setIsCallFrozen] = React.useState(false);
-  const [dialedBankNumber, setDialedBankNumber] = React.useState("03-5891 4744");
+  const [dialedBankNumber, setDialedBankNumber] = React.useState("");
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [isPastCallsOpen, setIsPastCallsOpen] = React.useState(false);
   const [viewingPastDebrief, setViewingPastDebrief] = React.useState<PastCallRecord | null>(null);
@@ -696,7 +697,7 @@ export function App() {
         onClose={handleClosePhoneDialer}
         onCallNSRC={handleCallNSRC}
         onCallBank={handleCallBank}
-        bankNumber={activeScenario?.victim_bank?.toLowerCase().includes("cimb") ? "0362047788" : "0358914744"}
+        bankNumber={fraudLineFor(activeScenario?.victim_bank)}
         isChinese={language === "chinese"}
       />
 
@@ -717,7 +718,7 @@ export function App() {
         onReturnToMum={handleReturnToMumFromBankHotline}
         onCompletedFreeze={handleCompletedBankFreeze}
         bankName={activeScenario?.victim_bank || undefined}
-        bankNumber={dialedBankNumber}
+        bankNumber={dialedBankNumber || undefined}
         callId={currentCallId}
         evidenceData={collectedEvidence || undefined}
         isChinese={language === "chinese"}

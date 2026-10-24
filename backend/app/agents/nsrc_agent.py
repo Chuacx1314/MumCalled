@@ -28,7 +28,7 @@ class NSRCAgent:
         mule_bank = request.mule_bank or "CIMB Bank"
         mule_account = request.mule_account or "7029-1082-8812"
         loss_amount = request.loss_amount or "RM 3,800.00"
-        victim_bank = request.victim_bank or "Maybank"
+        victim_bank = request.victim_bank or "Bank"
         victim_name = request.victim_name or "Mum"
 
         # Check if caller has provided the critical transaction details

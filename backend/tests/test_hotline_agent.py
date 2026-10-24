@@ -572,3 +572,7 @@ def test_bank_fallback_reply_has_no_unknown_when_victim_bank_null(client, fake_l
     assert "UNKNOWN Fraud Desk" not in data["reply"]
     assert "UNKNOWN" not in data["reply"]
     assert data["freeze_confirmed"] is False
+
+def test_hotline_request_has_no_default_victim_bank():
+    from app.schemas.hotline import HotlineTurnRequest
+    assert HotlineTurnRequest(user_message="Hello").victim_bank is None

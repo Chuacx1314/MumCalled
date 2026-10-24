@@ -48,7 +48,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   onCompletedFreeze,
   onReturnToMum,
   bankName,
-  bankNumber = "03-5891 4744",
+  bankNumber,
   callId,
 }) => {
   // Never invent a bank name: with no bankName the screens say "Bank" and the backend gets no victim_bank.
@@ -336,7 +336,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                 </span>
               </div>
               <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                <span>{bankNumber}</span>
+                <span>{bankNumber ?? "Your bank's fraud line"}</span>
               </span>
             </div>
           </div>
@@ -392,7 +392,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                 </div>
               </div>
 
-              <h3 className="text-2xl font-bold text-white tracking-wide">{bankNumber}</h3>
+              <h3 className="text-2xl font-bold text-white tracking-wide">{bankNumber ?? "Your bank's fraud line"}</h3>
               <p className="text-sm font-medium text-amber-400 mt-1">
                 {displayBank} 24/7 Fraud Response Centre
               </p>

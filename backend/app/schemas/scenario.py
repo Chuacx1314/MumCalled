@@ -78,6 +78,7 @@ class ScenarioDetail(ScenarioSummary):
     forensic_blueprint: Optional[ForensicBlueprint] = None
     is_benign: Optional[bool] = False
     benign_explanation_en: Optional[str] = None
+    victim_bank: Optional[str] = None  # The victim's own bank when the story names it; None means no bank is known.
 
     def model_post_init(self, __context: Any) -> None:
         if not self.hidden_facts and self.ground_truth_facts:

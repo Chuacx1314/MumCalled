@@ -257,3 +257,26 @@ describe("BankHotlineCallModal bank name (x05)", () => {
     expect(document.body.textContent).not.toMatch(/Maybank/);
   }, 10000);
 });
+
+describe("BankHotlineCallModal bank number (x05 rework)", () => {
+  it("shows no Maybank number and a neutral line when no bank number is given", async () => {
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+
+    expect(document.body.textContent).toContain("Your bank's fraud line");
+    expect(document.body.textContent).not.toContain("03-5891 4744");
+    expect(document.body.textContent).not.toContain("0358914744");
+  }, 10000);
+
+  it("shows the bank number it is given", async () => {
+    render(
+      <BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} bankNumber="03-6204 7788" />
+    );
+
+    await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+
+    expect(document.body.textContent).toContain("03-6204 7788");
+    expect(document.body.textContent).not.toContain("03-5891 4744");
+  }, 10000);
+});

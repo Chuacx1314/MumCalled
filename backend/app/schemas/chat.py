@@ -43,7 +43,7 @@ class NSRCTurnRequest(BaseModel):
     loss_amount: Optional[str] = "RM 3,800.00"
     mule_bank: Optional[str] = "CIMB Bank"
     mule_account: Optional[str] = "7029-1082-8812"
-    victim_bank: Optional[str] = "Maybank"
+    victim_bank: Optional[str] = None
     conversation_history: List[ChatMessage] = Field(default_factory=list)
     language: str = "english"
 

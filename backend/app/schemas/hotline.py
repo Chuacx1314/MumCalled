@@ -9,7 +9,7 @@ class HotlineTurnRequest(BaseModel):
     scenario_id: Optional[str] = None
     victim_name: Optional[str] = "Mum"
     victim_phone: Optional[str] = "+60 12-883 4912"
-    victim_bank: Optional[str] = "Maybank"
+    victim_bank: Optional[str] = None
     mule_bank: Optional[str] = None
     mule_account: Optional[str] = None
     account_number: Optional[str] = None
