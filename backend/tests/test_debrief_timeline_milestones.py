@@ -1,6 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
+from app.services.debrief_service import debrief_service
+from app.services.scenario_service import scenario_service
 
 client = TestClient(app)
 
@@ -311,3 +313,44 @@ def test_bank_dial_without_freeze_does_not_reach_contact_bank_freeze():
     m_bank = {m["id"]: m for m in res.json()["milestones"]}["contact_bank_freeze"]
     assert m_bank["status"] == "missed"
     assert m_bank["t_ms"] is None
+
+
+STOP_ENGAGING_REACHED = [
+    "Stop replying to him. Do not pay anything else.",
+    "stop talking to him",
+    "Stop all talking to him now.",
+    "don't message them",
+    "do not engage",
+]
+
+STOP_ENGAGING_MISSED = [
+    "Ok",
+    "just wait lah",
+]
+
+
+def _stop_engaging_milestone(text, actor="helper"):
+    """Score only the stop_engaging_scammer milestone from one message (no LLM involved)."""
+    scenario = scenario_service.get_scenario("pos_laju_fpx")
+    events = [{"t_ms": 12000, "actor": actor, "type": "message", "payload": {"text": text}}]
+    results = debrief_service.evaluate_milestones(scenario, events)
+    return {m.id: m for m in results}["stop_engaging_scammer"]
+
+
+@pytest.mark.parametrize("text", STOP_ENGAGING_REACHED)
+def test_stop_engaging_reached_for_disengage_wording(text):
+    m = _stop_engaging_milestone(text)
+    assert m.status == "reached"
+    assert m.t_ms == 12000
+
+
+@pytest.mark.parametrize("text", STOP_ENGAGING_MISSED)
+def test_stop_engaging_missed_for_unrelated_wording(text):
+    m = _stop_engaging_milestone(text)
+    assert m.status == "missed"
+    assert m.t_ms is None
+
+
+def test_stop_engaging_ignores_mum_line_with_same_wording():
+    m = _stop_engaging_milestone("Stop replying to him.", actor="mum")
+    assert m.status == "missed"
