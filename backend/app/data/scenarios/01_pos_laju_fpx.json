@@ -6,7 +6,7 @@
   "difficulty": "Normal",
   "initial_loss": "RM 4,850.00",
   "victim_name": "Mum",
-  "preview_message": "Pos Laju: Bungkusan anda (MY883921092) ditahan di cawangan...",
+  "preview_message": "Pos Laju: Your parcel (MY883921092) is held at the branch...",
   "phase": "post_incident",
   "victim_persona": "56-year-old Malaysian Chinese mother from Petaling Jaya. Speaks natural colloquial Manglish mixed with Cantonese/Malay expressions (Aiyo boy ah, alamak macam mana ni, mati lah daddy sure kill me, aunty Mei). Panicked and feeling guilty about losing money intended for household expenses. Does not understand FPX or phishing.",
   "incident_outline": "Mum received an SMS notification with a tracking link stating her parcel was held for RM3.50 unpaid customs clearance fee. She clicked the link, selected Maybank FPX, entered her online banking credentials, and keyed in an SMS TAC code. 3 minutes later, she received an actual Maybank SMS alert showing RM4,850 transferred to a stranger's mule account (Mohd Ridzuan bin Hassan, CIMB 7012984123).",
