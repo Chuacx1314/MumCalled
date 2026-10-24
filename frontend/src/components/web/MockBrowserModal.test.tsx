@@ -106,7 +106,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     expect(screen.getAllByText(/bank account number/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/phone number/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/select bank/i)).toBeDefined();
-    expect(screen.getByPlaceholderText(/example: 7012984123/i)).toBeDefined();
+    expect(screen.getByPlaceholderText("Enter account number")).toBeDefined();
     expect(screen.getByText(/security code/i)).toBeDefined();
     expect(screen.getAllByText(/^check$/i).length).toBeGreaterThan(0);
   });
@@ -517,7 +517,7 @@ describe("Semak Mule result uses only backend facts (F06-P4)", () => {
     vi.mocked(lookupTrainingTool).mockImplementationOnce(
       () => new Promise((resolve) => { resolveLookup = resolve; }) as any
     );
-    fireEvent.change(screen.getByPlaceholderText(/example: 7012984123/i), { target: { value: "9998887776" } });
+    fireEvent.change(screen.getByPlaceholderText("Enter account number"), { target: { value: "9998887776" } });
     fireEvent.submit(submitForm());
 
     expect(screen.getByText(/checking database/i)).toBeDefined();
@@ -545,6 +545,22 @@ describe("Final-review fixes: no hint leaks, facts-only training tools (R1)", ()
     expect(screen.queryByPlaceholderText(/saman_pdrm|\.zip/i)).toBeNull();
     expect(screen.getByText("File Scanner (Training Copy)")).toBeDefined();
     expect(screen.queryByText(/trojan detector/i)).toBeNull();
+  });
+
+  it("Semak Mule inputs use neutral placeholders, not the scenario account number", () => {
+    const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    const inputs = Array.from(container.querySelectorAll("input"));
+    expect(inputs.some((el) => (el.getAttribute("placeholder") ?? "").includes("7012984123"))).toBe(false);
+    expect(screen.getByPlaceholderText("Enter account number")).toBeDefined();
+    expect(screen.queryByPlaceholderText(/example:/i)).toBeNull();
+  });
+
+  it("search result description has no Official database text and uses the training-copy wording", () => {
+    const { container } = render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+
+    expect(container.textContent).not.toMatch(/official database/i);
+    expect(screen.getByText("Account and phone lookup (training copy)")).toBeDefined();
   });
 
   it("search box placeholder is plain Search with no recovery wording", () => {
