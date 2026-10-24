@@ -22,6 +22,8 @@ import {
   type ChatMessageItem,
 } from "../../services/api";
 
+const HOTLINE_BUSY_LINE = "Line busy, please try again.";
+
 interface BankHotlineCallModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -268,34 +270,12 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         setStage("freeze_success");
       }
     } catch (err) {
+      // Failed turn: no freeze is recorded. The line is neutral so the user retries for real.
       console.error("Bank call turn error:", err);
-      const isAccountProvided = msg.match(/\b\d{7,16}\b/);
-      const isAmountProvided = msg.toLowerCase().includes("rm") || msg.match(/\b\d{3,}\b/);
-
-      if (isAccountProvided && isAmountProvided) {
-        const fallbackReply = `${bankName} Fraud Desk confirmed! Emergency Kill Switch activated on account. All outgoing online banking and cards have been frozen immediately. Official Reference: MBB-FRD-992811. Return to Mum's call now and advise her to lodge a police report.`;
-        setFreezeResult({
-          reply: fallbackReply,
-          role: "bank",
-          freeze_confirmed: true,
-          reference_id: "MBB-FRD-992811",
-          officer_name: `${bankName} Fraud Desk`,
-          next_action_advice: "Account frozen. Advise Mum to lodge a police report at the nearest balai and call 997.",
-        });
-        setStage("freeze_success");
-        setMessages((prev) => [
-          ...prev,
-          { role: "officer", content: fallbackReply, timestamp: "Just now" },
-        ]);
-        audioManager.speak(fallbackReply);
-      } else {
-        const fallbackReply = `${bankName} 24/7 Fraud Desk. To initiate an emergency account freeze, we require your account number and the unauthorized transaction amount.`;
-        setMessages((prev) => [
-          ...prev,
-          { role: "officer", content: fallbackReply, timestamp: "Just now" },
-        ]);
-        audioManager.speak(fallbackReply);
-      }
+      setMessages((prev) => [
+        ...prev,
+        { role: "officer", content: HOTLINE_BUSY_LINE, timestamp: "Just now" },
+      ]);
     } finally {
       setIsLoading(false);
     }

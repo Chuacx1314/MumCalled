@@ -287,3 +287,4 @@
   - `cd frontend && npx vitest run`: **33 passed** (9 files).
   - `cd frontend && npm run build`: passes.
   - Not run against a real AI key; all LLM tests use the scripted fake.
+  - Review fix: hotline calls no longer fake a freeze on API error (neutral "Line busy" line, no freeze event). Removed `fetchInvestigation`, `evaluateSandboxVerdict`, `fetchDebriefGrade`, `InvestigateModal.tsx`, and the legacy grade fallback in `DebriefModal`.

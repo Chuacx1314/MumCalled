@@ -18,7 +18,6 @@ import {
   Send,
 } from "lucide-react";
 import {
-  fetchDebriefGrade,
   fetchDebriefEvaluation,
   askDebriefQuestion,
   type GradeResponse,
@@ -59,7 +58,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   preloadedDebrief,
 }) => {
   const isZh = false;
-  const [data, setData] = React.useState<GradeResponse | null>(null);
+  // Legacy grade scorecard: the /api/grade fallback was removed, so this stays null.
+  const [data] = React.useState<GradeResponse | null>(null);
   const [debriefEval, setDebriefEval] = React.useState<DebriefEvaluationResponse | null>(null);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -104,7 +104,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     const hasEvents = Boolean(eventLog && eventLog.length > 0);
 
     if (!hasHistory && !hasEvents && !callId) {
-      setData(null);
       setDebriefEval(null);
       setIsLoading(false);
       return;
@@ -140,20 +139,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
       });
     } catch (evalErr: any) {
       console.warn("Failed to fetch debrief evaluation:", evalErr);
-    }
-
-    // 2. Fetch grade scorecard if history exists (fallback only if no debrief eval)
-    if (hasHistory && !evalData) {
-      try {
-        const res = await fetchDebriefGrade(
-          scenarioId,
-          conversationHistory,
-          callDuration || "00:00"
-        );
-        setData(res);
-      } catch (err: any) {
-        console.warn("Legacy grade scorecard not available:", err);
-      }
     }
 
     setIsLoading(false);
