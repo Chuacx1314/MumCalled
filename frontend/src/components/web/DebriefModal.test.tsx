@@ -1,11 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { DebriefModal } from "./DebriefModal";
+import { savePastCall } from "../../services/pastCallsService";
 import type {
   CallEventItem,
   DebriefEvaluationResponse,
   DebriefMilestoneResult,
 } from "../../services/api";
+import { fetchDebriefEvaluation } from "../../services/api";
 
 vi.mock("../../services/api", async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -493,5 +495,118 @@ describe("Hero tier, duration and phase badge (F08-P2)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("hero-duration").textContent).toBe("01:30");
     });
+  });
+});
+
+describe("Repeated mistakes only reflect earlier calls (F08-P4)", () => {
+  const callEvents: CallEventItem[] = [
+    { t_ms: 0, actor: "system", type: "call_started", payload: {} },
+    { t_ms: 35000, actor: "helper", type: "dial", payload: { number: "997" } },
+  ];
+
+  const evalWith = (repeated: string[]): DebriefEvaluationResponse =>
+    ({
+      scenario_id: "pos_laju_fpx",
+      milestones: [
+        {
+          id: "call_nsrc_997",
+          goal: "Call 997 (NSRC)",
+          status: "missed",
+          t_ms: null,
+          time_formatted: null,
+          deadline_seconds: null,
+          source: "Govt portal",
+          details: "Did not call 997",
+        },
+      ],
+      timeline: [],
+      critique: [],
+      harmful_advice: [],
+      repeated_mistakes: repeated,
+      total_milestones: 1,
+      reached_count: 0,
+      late_count: 0,
+      missed_count: 1,
+    }) as DebriefEvaluationResponse;
+
+  const renderDebrief = (callId: string, callDuration = "01:30") => (
+    <DebriefModal
+      isOpen={true}
+      onClose={vi.fn()}
+      onRestart={vi.fn()}
+      callDuration={callDuration}
+      scenarioId="pos_laju_fpx"
+      conversationHistory={[]}
+      eventLog={callEvents}
+      callId={callId}
+    />
+  );
+
+  // Ids of the earlier calls sent to the backend on the Nth fetch.
+  const pastIdsSentOn = (fetchIndex: number): string[] =>
+    (vi.mocked(fetchDebriefEvaluation).mock.calls[fetchIndex][3] ?? []).map(
+      (s: { call_id: string }) => s.call_id
+    );
+
+  const seedEarlierCall = (callId: string) =>
+    savePastCall({
+      call_id: callId,
+      date: "2026-10-23T10:00:00.000Z",
+      scenario_id: "pos_laju_fpx",
+      scenario_title: "Pos Laju Parcel Tax & Fake Maybank2u FPX",
+      call_duration: "01:00",
+      score: 75,
+      key_milestone_times: {},
+      event_log: [],
+      debrief: evalWith([]),
+      missed_milestones: ["call_nsrc_997"],
+      harmful_advice: [],
+    });
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(fetchDebriefEvaluation).mockClear();
+  });
+
+  it("with zero earlier calls sends no past summaries and hides repeated mistakes, also on a re-run", async () => {
+    // The model reports a repeat even though there is no earlier call. The modal must hide it.
+    vi.mocked(fetchDebriefEvaluation).mockResolvedValueOnce(
+      evalWith(["Repeated mistake: Did not call NSRC 997, repeated from a previous call."])
+    );
+    const { rerender } = render(renderDebrief("call-A"));
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(screen.queryByText(/Mistakes Repeated from Previous Calls/i)).toBeNull();
+    expect(pastIdsSentOn(0)).toEqual([]);
+
+    // A re-run (new call duration) happens after call-A was saved. call-A must not count as past.
+    vi.mocked(fetchDebriefEvaluation).mockResolvedValueOnce(
+      evalWith(["Repeated mistake: Did not call NSRC 997, repeated from a previous call."])
+    );
+    rerender(renderDebrief("call-A", "01:31"));
+    await waitFor(() => {
+      expect(vi.mocked(fetchDebriefEvaluation)).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(pastIdsSentOn(1)).toEqual([]);
+    expect(screen.queryByText(/Mistakes Repeated from Previous Calls/i)).toBeNull();
+  });
+
+  it("with one earlier call sends only that call and shows repeated mistakes the model reports", async () => {
+    seedEarlierCall("call-0");
+    vi.mocked(fetchDebriefEvaluation).mockResolvedValueOnce(
+      evalWith(["Repeated mistake: Did not call NSRC 997 within the critical window, also missed in a previous call."])
+    );
+    render(renderDebrief("call-A"));
+    await waitFor(() => {
+      expect(screen.getByText(/Mistakes Repeated from Previous Calls/i)).toBeDefined();
+    });
+    expect(pastIdsSentOn(0)).toEqual(["call-0"]);
+    expect(vi.mocked(fetchDebriefEvaluation).mock.calls[0][3]).toEqual([
+      expect.objectContaining({ call_id: "call-0", missed_milestones: ["call_nsrc_997"] }),
+    ]);
   });
 });
