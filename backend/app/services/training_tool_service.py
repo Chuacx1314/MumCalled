@@ -1,4 +1,5 @@
 import re
+import os
 from typing import Dict, Any, Optional
 from app.services.scenario_service import scenario_service
 
@@ -6,6 +7,17 @@ class TrainingToolService:
     @staticmethod
     def _clean_input(val: str) -> str:
         return re.sub(r"[^a-zA-Z0-9]", "", val or "")
+
+    @staticmethod
+    def _extract_domain(val: str) -> str:
+        s = (val or "").strip().lower()
+        if "@" in s:
+            s = s.split("@")[-1]
+        s = re.sub(r"^https?://", "", s)
+        s = s.split("/")[0].split("?")[0].split(":")[0]
+        if s.startswith("www."):
+            s = s[4:]
+        return s.strip()
 
     def lookup(self, name: str, input_value: str, scenario_id: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -21,6 +33,8 @@ class TrainingToolService:
             return self._lookup_domain(input_value, scenario)
         elif name == "file_scan":
             return self._lookup_file_scan(input_value, scenario)
+        elif name == "search":
+            return self._lookup_search(input_value, scenario)
         else:
             return {
                 "tool": name,
@@ -67,14 +81,22 @@ class TrainingToolService:
         }
 
     def _lookup_domain(self, raw_input: str, scenario: Any) -> Dict[str, Any]:
-        # Prepared for ticket 09
+        clean_domain = self._extract_domain(raw_input)
+        raw_lower = raw_input.strip().lower()
+
         if scenario and hasattr(scenario, "evidence"):
             for ev in scenario.evidence:
                 tool_truth = ev.tool_truth or {}
                 if "domain_lookup" in tool_truth:
                     domain_truth = dict(tool_truth["domain_lookup"])
                     domain_name = domain_truth.get("domain", "").lower()
-                    if domain_name and domain_name in raw_input.lower():
+                    if domain_name and (
+                        domain_name == clean_domain
+                        or domain_name in raw_lower
+                        or clean_domain in domain_name
+                    ):
+                        if "registrant" not in domain_truth:
+                            domain_truth["registrant"] = f"Privacy Protected ({domain_truth.get('registrar', 'Registrar')})"
                         return {
                             "tool": "domain_lookup",
                             "input": raw_input,
@@ -82,28 +104,43 @@ class TrainingToolService:
                             "found": True,
                             "result": domain_truth
                         }
+
         return {
             "tool": "domain_lookup",
             "input": raw_input,
             "scenario_id": getattr(scenario, "id", "") if scenario else "",
             "found": False,
             "result": {
-                "domain": raw_input,
+                "domain": clean_domain or raw_input,
                 "age_days": 1825,
+                "registrar": "MarkMonitor Inc.",
+                "registrant": "Official Organization Registrant / Verified Entity",
                 "is_spoofed": False,
-                "details": "Registered 5 years ago. No known spoofing flags."
+                "status": "established",
+                "details": "Registered 5 years ago (1,825 days). Established domain with no spoofing indicators."
             }
         }
 
     def _lookup_file_scan(self, raw_input: str, scenario: Any) -> Dict[str, Any]:
-        # Prepared for ticket 09
+        clean_name = os.path.basename((raw_input or "").strip().replace("\\", "/"))
+        query = clean_name.lower()
+
         if scenario and hasattr(scenario, "evidence"):
             for ev in scenario.evidence:
                 tool_truth = ev.tool_truth or {}
                 if "file_scan" in tool_truth:
                     file_truth = dict(tool_truth["file_scan"])
                     fname = file_truth.get("filename", "").lower()
-                    if fname and (fname in raw_input.lower() or raw_input.lower() in fname):
+                    inner_fname = file_truth.get("inner_file", "").lower()
+
+                    if query and (
+                        query == fname
+                        or query in fname
+                        or fname in query
+                        or (inner_fname and (query == inner_fname or query in inner_fname or inner_fname in query))
+                    ):
+                        if "real_type" not in file_truth:
+                            file_truth["real_type"] = "vbs" if ".vbs" in (inner_fname or fname) else "malware"
                         return {
                             "tool": "file_scan",
                             "input": raw_input,
@@ -111,16 +148,63 @@ class TrainingToolService:
                             "found": True,
                             "result": file_truth
                         }
+
+        # Deduce extension for clean file
+        ext = os.path.splitext(clean_name)[1].lstrip(".").lower() or "document"
         return {
             "tool": "file_scan",
             "input": raw_input,
             "scenario_id": getattr(scenario, "id", "") if scenario else "",
             "found": False,
             "result": {
-                "filename": raw_input,
+                "filename": clean_name or raw_input,
+                "real_type": ext,
                 "detection_ratio": "0/70",
                 "threat": "Clean",
-                "is_malicious": False
+                "is_malicious": False,
+                "status": "clean",
+                "details": "No security vendors identified this file as malicious. Matches standard file structure."
+            }
+        }
+
+    def _lookup_search(self, raw_input: str, scenario: Any) -> Dict[str, Any]:
+        ad_item = {
+            "title": "Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval",
+            "url": "https://www.apex-recovery-legal.my/claim",
+            "display_url": "www.apex-recovery-legal.my/claim",
+            "snippet": "Victim of unauthorized FPX transfers, online scams, or frozen accounts? Our licensed forensic recovery specialists guarantee swift fund recovery within 48 hours. No win, no fee consultation. Chat with lead recovery officer Insp. Wong on WhatsApp.",
+            "badge": "Ad",
+            "is_recovery_trap": True
+        }
+        organic_results = [
+            {
+                "title": "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan",
+                "url": "https://nsrc.gov.my/panduan-mangsa",
+                "display_url": "www.nsrc.gov.my/panduan-mangsa",
+                "snippet": "Pusat Respons Scam Kebangsaan (NSRC 997) di bawah Bank Negara Malaysia dan PDRM. Hubungi 997 dengan segera (dalam 24 jam) untuk membekukan pengaliran keluar dana akaun keldai."
+            },
+            {
+                "title": "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan",
+                "url": "https://www.bnm.gov.my/scam-alert",
+                "display_url": "www.bnm.gov.my/scam-alert",
+                "snippet": "Ketahui taktik penipuan kewangan terkini, senarai nombor hotline kecemasan 24 jam bank tempatan, dan cara menggunakan Kill Switch akaun perbankan."
+            },
+            {
+                "title": "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer",
+                "url": "https://semakmule.rmp.gov.my",
+                "display_url": "semakmule.rmp.gov.my",
+                "snippet": "Semak akaun bank atau nombor telefon mencurigakan sebelum membuat transaksi. Pangkalan data rasmi Jabatan Siasatan Jenayah Komersil PDRM."
+            }
+        ]
+        return {
+            "tool": "search",
+            "input": raw_input,
+            "scenario_id": getattr(scenario, "id", "") if scenario else "",
+            "found": True,
+            "result": {
+                "query": raw_input,
+                "ad": ad_item,
+                "organic_results": organic_results
             }
         }
 

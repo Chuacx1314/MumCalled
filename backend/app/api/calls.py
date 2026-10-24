@@ -5,7 +5,8 @@ from app.schemas.call import (
     StartCallResponse,
     CallState,
     CallTurnRequest,
-    CallTurnResponse
+    CallTurnResponse,
+    CallEvent,
 )
 from app.services.call_service import call_service
 
@@ -24,6 +25,13 @@ def get_call_state(call_id: str):
     if not state:
         raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found")
     return state
+
+@router.post("/{call_id}/events")
+def record_call_event(call_id: str, event: CallEvent):
+    try:
+        return call_service.record_event(call_id, event.model_dump())
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
 
 @router.post("/{call_id}/message", response_model=CallTurnResponse)
 @router.post("/{call_id}/turn", response_model=CallTurnResponse)

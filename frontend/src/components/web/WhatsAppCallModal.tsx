@@ -1851,6 +1851,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             <div className="flex-1 min-w-[360px] md:min-w-[560px] border-l border-white/10 bg-[#182229] flex flex-col overflow-hidden animate-in slide-in-from-right-4 duration-200">
               <MockBrowserView
                 scenarioId={scenarioId}
+                callId={callId}
                 initialTool="semak_mule"
                 onClose={() => setIsBrowserOpen(false)}
               />
