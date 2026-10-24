@@ -22,6 +22,7 @@ import {
   type ScenarioDetail,
   type ChatMessageItem,
   type NSRCTurnResponse,
+  type HotlineTurnResponse,
   sendChatTurn,
   startCall,
 } from "./services/api";
@@ -46,7 +47,7 @@ export function App() {
   const [isPhoneDialerOpen, setIsPhoneDialerOpen] = React.useState(false);
   const [isNSRCHotlineOpen, setIsNSRCHotlineOpen] = React.useState(false);
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
-  const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | null>(null);
+  const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | HotlineTurnResponse | null>(null);
   const [collectedEvidence, setCollectedEvidence] = React.useState<{
     mule_bank: string;
     mule_account: string;
@@ -289,23 +290,37 @@ export function App() {
   };
 
   const handleTriggerDialer997 = () => {
-    setCallStatus("hidden");
     setIsPhoneDialerOpen(true);
+    if (callStatus === "active") {
+      setCallStatus("minimized");
+    }
+  };
+
+  const handleClosePhoneDialer = () => {
+    setIsPhoneDialerOpen(false);
+    if (callStatus === "minimized") {
+      setCallStatus("active");
+    }
   };
 
   const handleCallNSRC = () => {
     setIsPhoneDialerOpen(false);
     setIsNSRCHotlineOpen(true);
-    setCallStatus("hidden");
+    if (callStatus === "active") {
+      setCallStatus("minimized");
+    }
   };
 
-  const handleCompletedNSRCFreeze = (result: NSRCTurnResponse) => {
+  const handleReturnToMumFromHotline = () => {
+    setIsNSRCHotlineOpen(false);
+    setCallStatus("active");
+  };
+
+  const handleCompletedNSRCFreeze = (result: NSRCTurnResponse | HotlineTurnResponse) => {
     setNsrcFreezeOrder(result);
     setIsNSRCHotlineOpen(false);
     setCallMode("callback_mum");
-    setShowCallbackMumBanner(true);
-    setActiveNavTab("chats");
-    setCallStatus("hidden");
+    setCallStatus("active");
   };
 
   const handleInitiateCallbackMum = () => {
@@ -571,7 +586,7 @@ export function App() {
       {/* 997 Emergency Phone Dialer Modal */}
       <PhoneDialerModal
         isOpen={isPhoneDialerOpen}
-        onClose={() => setIsPhoneDialerOpen(false)}
+        onClose={handleClosePhoneDialer}
         onCallNSRC={handleCallNSRC}
         isChinese={language === "chinese"}
       />
@@ -579,7 +594,8 @@ export function App() {
       {/* NSRC 997 Rapid Stop-Payment Hotline Modal */}
       <NSRCHotlineCallModal
         isOpen={isNSRCHotlineOpen}
-        onClose={() => setIsNSRCHotlineOpen(false)}
+        onClose={handleReturnToMumFromHotline}
+        onReturnToMum={handleReturnToMumFromHotline}
         onCompletedFreeze={handleCompletedNSRCFreeze}
         evidenceData={collectedEvidence || undefined}
         isChinese={language === "chinese"}

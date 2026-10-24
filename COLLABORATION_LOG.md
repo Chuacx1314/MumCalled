@@ -168,3 +168,38 @@
   - `pytest backend/tests -v`: **68/68 passed** in 349s (including 10 comprehensive standard & non-standard condition tests in `test_standard_and_nonstandard_conditions.py`).
   - `npm --prefix frontend run build`: **0 errors**, built in 1.61s.
 
+
+---
+
+### [2026-10-24 17:45] [Full-Stack Implementer] [Scope: Ticket 06 - Always-Available Dialer and 997 Hotline Officer]
+- **1. What was changed (改动内容)**:
+  - **Hotline Agent & Backend API**:
+    - Implemented `HotlineAgent` in `backend/app/agents/hotline_agent.py` supporting `"nsrc"` (Insp. Rozlan) and `"bank"` roles.
+    - Added `backend/app/schemas/hotline.py` with `HotlineTurnRequest` and `HotlineTurnResponse`.
+    - Created `POST /api/hotline/turn` in `backend/app/api/hotline.py` with `require_ai_access` and registered it in `backend/app/main.py`.
+    - Preserved full backward-compatibility with `POST /api/nsrc/turn`.
+    - Enforced hard invariant: Officer refuses to act (`freeze_confirmed = False`, `reference_id = None`) until caller provides required details (mule bank, mule account, loss amount). Overrides any LLM hallucination claiming freeze without details.
+    - Enforced hard invariant: Officer NEVER claims money/funds are recovered or guaranteed safe, strictly sanitizing any LLM recovery promises into Malaysian official NSRC policy ("fund recovery is never guaranteed").
+  - **Frontend In-Call Dialer & 997 Integration**:
+    - Added always-available Dialer button in `WhatsAppCallModal.tsx` toolbar so dialer can be opened at any point during an active call.
+    - Updated `PhoneDialerModal.tsx` to handle dial routing:
+      - `997`: connects to NSRC Officer.
+      - Recognized bank hotlines (e.g. `0358914744` Maybank fraud hotline): routes to bank handler.
+      - Other numbers: gives disconnect tone and "The number you have dialed is not in service." message.
+      - Removed hint UI (e.g. "NSRC 997 Rapid Scam Hotline" banner, "NSRC detected" hints).
+    - Updated `NSRCHotlineCallModal.tsx` and `App.tsx` for seamless one-tap return to Mum:
+      - Mum's call is held in the background when dialer or 997 hotline is open.
+      - Added "Return to Mum" button in hotline modal header, action card, and hangup handler.
+      - Tapping "Return to Mum" immediately restores Mum's call to active state.
+  - **Testing**:
+    - Added `backend/tests/test_hotline_agent.py` with 4 Seam 1 API tests verifying refusal without details, confirmation with details, LLM override protection, and recovery promise elimination.
+- **2. Purpose & Why (改动用处)**:
+  - Satisfies Ticket 06 requirements: always-available dialer at any point in the call, 997 routing with not-in-service message for other numbers, officer refusing to act without required details, officer never claiming funds are recovered, and one-tap return to Mum.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/hotline/turn` with `{ "role": "nsrc", "user_message": "...", "conversation_history": [...] }`.
+  - Frontend: `sendHotlineTurn(payload)` in `frontend/src/services/api.ts`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero breaking changes. `sendNSRCTurn` and `/api/nsrc/turn` remain functional.
+- **5. Verification & Tests (测试状态)**:
+  - `pytest backend/tests -v`: **92/92 passed** in 1.66s.
+  - `npm --prefix frontend run build`: **0 errors**, built in 342ms.
