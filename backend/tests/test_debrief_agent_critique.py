@@ -25,7 +25,7 @@ def test_debrief_critique_with_fake_llm_tool_calls(client, fake_llm):
                 "what_happened": "Did not call NSRC 997 within the critical response window.",
                 "what_to_do_instead": "Immediately dial 997 so NSRC can coordinate with Bank Negara and freeze the recipient mule account.",
                 "source": "Govt portal (malaysia.gov.my) [1]: 'Call 997 within 24 hours of discovering that you have been scammed'",
-                "skipped_check_result": "Semak Mule would have shown: Account reported 14 times for fraudulent transactions"
+                "skipped_check_result": "Semak Mule would have shown: 14 reports on file for this account"
             },
             {
                 "t_ms": 72000,
@@ -206,3 +206,34 @@ def test_debrief_agent_execute_tool_read_events_and_run_tool(client):
     m_res = DebriefAgent.execute_tool("get_milestones", {}, scenario, events, milestones)
     assert len(m_res) == 1
     assert m_res[0]["id"] == "call_nsrc_997"
+
+
+def test_debrief_skipped_semak_check_is_neutral_fact(client):
+    """
+    y03: The Semak Mule skipped-check line states a plain fact.
+    It must not carry the 'fraudulent transactions' verdict wording.
+    """
+    payload = {
+        "scenario_id": "pos_laju_fpx",
+        "events": [
+            {"t_ms": 0, "actor": "mum", "type": "call_started", "payload": {"reason": "Call answered"}},
+            {"t_ms": 10000, "actor": "mum", "type": "message", "payload": {"text": "I lost RM4,850 to CIMB 7012984123!"}},
+            {"t_ms": 25000, "actor": "helper", "type": "message", "payload": {"text": "Mum, pay the RM500 lawyer fee on WhatsApp now!"}},
+            {"t_ms": 72000, "actor": "system", "type": "action_taken", "payload": {"action_id": "pay_recovery_lawyer", "cost": 500.0}},
+            {"t_ms": 80000, "actor": "helper", "type": "call_ended", "payload": {"reason": "Hang up"}}
+        ]
+    }
+
+    response = client.post("/api/debrief", json=payload)
+    assert response.status_code == 200, response.text
+    data = response.json()
+
+    semak_lines = [
+        c["skipped_check_result"]
+        for c in data["critique"]
+        if c.get("skipped_check_result") and "Semak Mule would have shown" in c["skipped_check_result"]
+    ]
+    assert semak_lines, "Expected a Semak Mule skipped-check line"
+    for line in semak_lines:
+        assert "fraudulent" not in line.lower()
+        assert "14" in line

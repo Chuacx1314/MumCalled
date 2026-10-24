@@ -239,7 +239,7 @@ class DebriefAgent:
                 reports = mule_info.get("reports", 0)
                 holder = mule_info.get("holder_name", "")
                 if not any(acc in q for q in queried_tools.get("semak_mule", [])):
-                    semak_skipped_result = f"Semak Mule would have shown: Account reported {reports} times for fraudulent transactions ({holder})"
+                    semak_skipped_result = f"Semak Mule would have shown: {reports} reports on file for this account ({holder})"
                 break
 
         # Check Domain lookup check skipped
@@ -262,7 +262,7 @@ class DebriefAgent:
                 file_info = truth["file_scan"]
                 v_type = file_info.get("verdict", "")
                 if not queried_tools.get("file_scan"):
-                    file_skipped_result = f"File Scanner would have shown: {v_type or 'Malicious disguised executable script'}"
+                    file_skipped_result = f"File Scanner would have shown: {v_type or 'the real file type'}"
                 break
 
         m_dict = {m.id: m for m in milestones}
@@ -327,7 +327,7 @@ class DebriefAgent:
                 what_happened=f"{prefix}Allowed Mum to extract and execute suspicious attachment on her system.",
                 what_to_do_instead="Never open, extract, or run attachments from unverified emails; verify traffic summons exclusively through official MyJPJ / MyBayar portals.",
                 source=m_file.source if m_file else "Berita Harian / SAYS quoting JSJK director [11]: 'Do not install APKs or run scripts from messages'",
-                skipped_check_result=file_skipped_result or "File Scanner would have shown: Malicious disguised script"
+                skipped_check_result=file_skipped_result or "File Scanner would have shown: the real file type"
             ))
 
         # Check stop engaging scammer
