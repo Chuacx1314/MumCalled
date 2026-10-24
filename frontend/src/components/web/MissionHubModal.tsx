@@ -5,11 +5,6 @@ import {
   Dice5,
   Sparkles,
   X,
-  FileCode,
-  FileArchive,
-  Mail,
-  PhoneCall,
-  CreditCard,
   Loader2,
   Check,
   Phone,
@@ -106,38 +101,13 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
     return sPhase === selectedPhase;
   });
 
-  const formatCategory = (category: string, title: string = "") => {
-    const combined = (category + " " + title).toLowerCase();
-    if (combined.includes("apk") || combined.includes("package") || category.includes("安卓") || category.includes("安装包")) {
-      return "Malicious Android Package (APK)";
-    }
-    if (combined.includes("zip") || combined.includes("vbs") || combined.includes("script") || category.includes("脚本") || category.includes("压缩")) {
-      return "Malicious Script Dropper";
-    }
-    if (combined.includes("email") || combined.includes("invoice") || category.includes("电邮") || category.includes("邮件")) {
-      return "Corporate Email Phishing";
-    }
-    if (combined.includes("macau") || combined.includes("pdrm") || combined.includes("police") || category.includes("冒充") || category.includes("警察")) {
-      return "Authority Impersonation Scam";
-    }
-    if (combined.includes("fpx") || combined.includes("banking") || combined.includes("parcel") || category.includes("包裹") || category.includes("钓鱼")) {
-      return "Banking Phishing Portal";
-    }
-    if (/[\u4e00-\u9fa5]/.test(category)) {
-      return "Social Engineering Threat";
-    }
-    return category.split("&")[0].trim();
-  };
-
-  const getVectorIcon = (category: string, title: string) => {
-    const text = (category + " " + title).toLowerCase();
-    if (text.includes("apk") || text.includes("package")) return <FileCode className="h-4 w-4" />;
-    if (text.includes("zip") || text.includes("vbs") || text.includes("script")) return <FileArchive className="h-4 w-4" />;
-    if (text.includes("email") || text.includes("e-invoice")) return <Mail className="h-4 w-4" />;
-    if (text.includes("call") || text.includes("macau") || text.includes("pdrm")) return <PhoneCall className="h-4 w-4" />;
-    return <CreditCard className="h-4 w-4" />;
-  };
-
+  // Spoiler-free card text: only the call number and the situation, never the scam type.
+  const phaseOf = (s: ScenarioSummary) =>
+    s.phase || (s.id.includes("04") || s.id.includes("05") || s.id.includes("06") ? "pre_incident" : "post_incident");
+  // Spec: 2 scenarios. "Already paid" (post-incident) is call 1; "not opened yet" (pre-incident) is call 2.
+  const callNumber = (s: ScenarioSummary) => (phaseOf(s) === "post_incident" ? 1 : 2);
+  const situationLabel = (s: ScenarioSummary) =>
+    phaseOf(s) === "post_incident" ? "Mum already paid" : "Mum has not opened it yet";
   const selectedScenarioObj = scenarios.find((s) => s.id === selectedId) || filteredScenarios[0] || scenarios[0];
 
   return (
@@ -278,15 +248,12 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                   }`}
                 >
                   <div>
-                    {/* Header Row: Category Icon + Inline Meta + Circular Checkbox */}
+                    {/* Header Row: Neutral Icon + Circular Checkbox (no scam type, no difficulty) */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2.5 min-w-0">
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111b21] border border-[#2a3942] text-[#8696a0] group-hover:text-[#25D366] transition shrink-0">
-                          {getVectorIcon(scen.category, scen.title)}
+                          <Phone className="h-4 w-4" />
                         </div>
-                        <span className="text-xs font-medium text-[#8696a0] truncate">
-                          {formatCategory(scen.category, scen.title)} · {scen.difficulty}
-                        </span>
                       </div>
 
                       {/* WhatsApp Circular Check Indicator */}
@@ -299,25 +266,15 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                       )}
                     </div>
 
-                    {/* Scenario Title: Standardized 2-line height */}
+                    {/* Neutral card title: call number only (spoiler-free) */}
                     <h3 className="text-sm font-semibold text-[#e9edef] group-hover:text-[#25D366] transition mt-3 min-h-[40px] line-clamp-2 leading-snug">
-                      {scen.title_en || scen.title}
+                      {`Call ${callNumber(scen)} of 2`}
                     </h3>
 
-                    {/* Scenario Synopsis: Standardized 2-line height */}
+                    {/* Situation label only: what has happened so far, not the scam type */}
                     <p className="mt-1 text-xs text-[#8696a0] line-clamp-2 leading-relaxed min-h-[34px]">
-                      {scen.subtitle_en || scen.subtitle}
+                      {situationLabel(scen)}
                     </p>
-
-                    {/* Post-Incident Loss Line */}
-                    {scen.phase === "post_incident" && (
-                      <div className="mt-2.5 pt-2 border-t border-[#26353d] flex items-center justify-between text-xs">
-                        <span className="text-[#8696a0] shrink-0 whitespace-nowrap">Reported Loss:</span>
-                        <span className="font-mono font-medium text-[#f15c6d] truncate ml-2 text-right">
-                          {scen.initial_loss}
-                        </span>
-                      </div>
-                    )}
                   </div>
 
                   {/* Card Bottom Meta: Mum snippet & citation */}
