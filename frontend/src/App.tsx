@@ -91,7 +91,7 @@ export function App() {
       difficulty: "Normal",
       initial_loss: "RM 4,850.00",
       victim_name: "Mum",
-      preview_message: "Pos Laju: Bungkusan anda (MY883921092) ditahan di cawangan...",
+      preview_message: "Pos Laju: Your parcel (MY883921092) is held at the branch...",
       phase: "post_incident",
     },
     {
@@ -102,7 +102,7 @@ export function App() {
       difficulty: "Hard",
       initial_loss: "RM 0.00 (Pre-Incident - Pending Extraction)",
       victim_name: "Mum",
-      preview_message: "PDRM Trafik: Notis Saman Tertunggak kenderaan WXX 8839...",
+      preview_message: "PDRM Traffic: Outstanding summons notice for vehicle WXX 8839...",
       phase: "pre_incident",
     },
   ]);
@@ -249,7 +249,7 @@ export function App() {
       lastMessage: lastMsg
         ? lastMsg.text
         : hasForwardedFile
-          ? activeScenario?.preview_message || "Undangan Perkahwinan: Sila pasang fail..."
+          ? activeScenario?.preview_message || "Wedding Invitation: Please install the file..."
           : "Ah boy, are you free? Call me, urgent!",
       time: lastMsg ? lastMsg.time : "12:40",
       unreadCount: messages.length === 0 ? 1 : 0,
