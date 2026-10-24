@@ -369,3 +369,129 @@ describe("Defense certificate only after every milestone is reached (F08-P1)", (
     expect(screen.getAllByText(/Goal number 4/).length).toBeGreaterThan(0);
   });
 });
+
+describe("Hero tier, duration and phase badge (F08-P2)", () => {
+  const makeDebrief = (
+    statuses: Array<DebriefMilestoneResult["status"]>,
+    timeline: DebriefEvaluationResponse["timeline"] = []
+  ): DebriefEvaluationResponse => ({
+    scenario_id: "pos_laju_fpx",
+    milestones: statuses.map((status, i) => ({
+      id: `milestone_${i}`,
+      goal: `Goal number ${i}`,
+      status,
+      t_ms: status === "missed" ? null : 1000 * (i + 1),
+      time_formatted: status === "missed" ? null : `00:0${i + 1}`,
+      deadline_seconds: null,
+      source: "Test source",
+      details: null,
+    })),
+    timeline,
+    critique: [],
+    harmful_advice: [],
+    total_milestones: statuses.length,
+    reached_count: statuses.filter((s) => s === "reached").length,
+    late_count: statuses.filter((s) => s === "late").length,
+    missed_count: statuses.filter((s) => s === "missed").length,
+  });
+
+  const renderWith = (debrief: DebriefEvaluationResponse, phase?: string) =>
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={debrief}
+        phase={phase}
+      />
+    );
+
+  const R = "reached" as const;
+  const M = "missed" as const;
+
+  it("shows tier C and no Effective Containment for 1 of 5 reached", async () => {
+    renderWith(makeDebrief([R, M, M, M, M]));
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-tier").textContent).toBe("C");
+    });
+    expect(screen.queryByText("Effective Containment")).toBeNull();
+    expect(screen.getByText("Containment Not Achieved")).toBeDefined();
+  });
+
+  it("shows tier B and no Effective Containment for 2 of 5 reached", async () => {
+    renderWith(makeDebrief([R, R, M, M, M]));
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-tier").textContent).toBe("B");
+    });
+    expect(screen.queryByText("Effective Containment")).toBeNull();
+  });
+
+  it("maps 3 of 5 to B, 4 of 5 to A and 5 of 5 to S", async () => {
+    const { unmount } = renderWith(makeDebrief([R, R, R, M, M]));
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-tier").textContent).toBe("B");
+    });
+    unmount();
+
+    const four = renderWith(makeDebrief([R, R, R, R, M]));
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-tier").textContent).toBe("A");
+    });
+    four.unmount();
+
+    renderWith(makeDebrief([R, R, R, R, R]));
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-tier").textContent).toBe("S");
+    });
+    expect(screen.getByText("Effective Containment")).toBeDefined();
+  });
+
+  it("hides the rubric heading when there are no rubric items", async () => {
+    renderWith(makeDebrief([R, R, R, R, R]), "pre_incident");
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(screen.queryByText(/Rubric/i)).toBeNull();
+  });
+
+  it("badge follows the scenario phase, not missing debrief data", async () => {
+    const { unmount } = renderWith(makeDebrief([R, R, R, R, R]), "pre_incident");
+    await waitFor(() => {
+      expect(screen.getByText("Pre-Incident Defense")).toBeDefined();
+    });
+    unmount();
+
+    renderWith(makeDebrief([R, R, R, R, R]), "post_incident");
+    await waitFor(() => {
+      expect(screen.getByText("NSRC 997 Standard")).toBeDefined();
+    });
+  });
+
+  it("hero duration uses the hang-up time from the timeline", async () => {
+    renderWith(
+      makeDebrief([R, M, M, M, M], [
+        {
+          t_ms: 127000,
+          time_formatted: "02:07",
+          actor: "helper",
+          type: "call_ended",
+          description: "Call ended (hangup) by helper",
+          payload: { reason: "hangup" },
+        },
+      ])
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-duration").textContent).toBe("02:07");
+    });
+  });
+
+  it("hero duration falls back to the call timer when there is no hang-up event", async () => {
+    renderWith(makeDebrief([R, M, M, M, M]));
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-duration").textContent).toBe("01:30");
+    });
+  });
+});
