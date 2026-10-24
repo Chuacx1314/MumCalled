@@ -205,15 +205,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const [emotionalState, setEmotionalState] = React.useState<string>("PANIC_MAX");
   const [emotionalLabel, setEmotionalLabel] = React.useState<string>(isZh ? "极度恐慌" : "Critical Panic");
   const [panicIndex, setPanicIndex] = React.useState<number>(currentPhase === "pre_incident" ? 90 : 100);
-  const [statusCapsule, setStatusCapsule] = React.useState<string>(
-    currentPhase === "pre_incident"
-      ? isZh
-        ? "未知威胁 • 犹豫是否安装"
-        : "Unknown Threat • Hesitating"
-      : isZh
-      ? "遭遇盗刷 • 紧急求助中"
-      : "Account Drained • Seeking Help"
-  );
   const [disclosedFacts, setDisclosedFacts] = React.useState<string[]>([]);
   const [turnCount, setTurnCount] = React.useState<number>(1);
   const [suggestHangup, setSuggestHangup] = React.useState<boolean>(false);
@@ -414,20 +405,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         setEmotionalState("ANXIOUS");
         setEmotionalLabel(language === "chinese" ? "焦急等待" : "Anxious Waiting");
         setPanicIndex(50);
-        setStatusCapsule(language === "chinese" ? "焦急等待 • 止付结果" : "Awaiting • 997 Result");
       } else {
         setEmotionalState("PANIC_MAX");
         setEmotionalLabel(language === "chinese" ? "极度恐慌" : "Critical Panic");
         setPanicIndex(currentPhase === "pre_incident" ? 90 : 100);
-        setStatusCapsule(
-          currentPhase === "pre_incident"
-            ? language === "chinese"
-              ? "未知威胁 • 犹豫是否安装"
-              : "Unknown Threat • Hesitating"
-            : language === "chinese"
-            ? "遭遇盗刷 • 紧急求助中"
-            : "Account Drained • Seeking Help"
-        );
       }
     }
   }, [scenarioId, language, currentOpener, status, currentPhase, callMode, stopListening]);
@@ -771,7 +752,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       let emotionalStateVal = "DISTRESSED";
       let emotionalLabelVal = language === "chinese" ? "焦急" : "Distressed";
       let panicIndexVal: number | null = 75;
-      let statusCapsuleVal = language === "chinese" ? "慌乱待援" : "Awaiting Guidance";
       let suggestHangupVal = false;
 
       if (callMode === "callback_mum") {
@@ -880,7 +860,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         emotionalStateVal = res.emotional_state;
         if (res.emotional_label) emotionalLabelVal = res.emotional_label;
         if (typeof res.panic_index === "number") panicIndexVal = res.panic_index;
-        if (res.status_capsule) statusCapsuleVal = res.status_capsule;
         suggestHangupVal = res.suggest_hangup;
 
         if (res.crisis_escalated) {
@@ -928,7 +907,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setEmotionalState(emotionalStateVal);
       if (emotionalLabelVal) setEmotionalLabel(emotionalLabelVal);
       if (typeof panicIndexVal === "number") setPanicIndex(panicIndexVal);
-      if (statusCapsuleVal) setStatusCapsule(statusCapsuleVal);
       setTurnCount((prev) => prev + 1);
 
       if (onTurnComplete) {
@@ -1340,12 +1318,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-all duration-300 shadow-xs ${badge.color}`}>
                 {badge.label} {panicIndex !== null && panicIndex !== undefined ? `• ${panicIndex}%` : ""}
               </span>
-              {statusCapsule && (
-                <span className="rounded-full bg-white/5 border border-white/10 px-2.5 py-0.5 text-[10px] text-emerald-300/90 transition-all duration-300 hidden sm:inline-flex items-center space-x-1.5 shadow-xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{sanitizeBadgeText(statusCapsule, isZh ? "进行中" : "Active")}</span>
-                </span>
-              )}
               <span className="text-[10px] font-mono text-[#25D366] font-semibold bg-[#25D366]/10 px-2 py-0.5 rounded-full border border-[#25D366]/20">
                 {formatTimer(seconds)}
               </span>
@@ -1406,11 +1378,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   <span className="inline-flex items-center space-x-1.5 text-xs text-emerald-300 font-medium bg-emerald-500/15 px-3 py-1 rounded-full border border-emerald-500/30 animate-pulse">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#25D366] animate-pulse" />
                     <span>Listening to your guidance...</span>
-                  </span>
-                ) : !isContinuousVoice ? (
-                  <span className="inline-flex items-center space-x-1.5 text-xs text-red-300 font-medium bg-red-500/15 px-3 py-1 rounded-full border border-red-500/30">
-                    <MicOff className="h-3 w-3 text-red-400" />
-                    <span>Microphone Muted</span>
                   </span>
                 ) : (
                   <span className="text-xs text-gray-400 font-medium">
