@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import scenarios, chat, investigate, grade, tts, nsrc, intel, calls
+from app.api import scenarios, chat, investigate, grade, tts, nsrc, intel, calls, hotline
 from app.config import settings, resolve_llm_credentials
 from app.services.security import require_ai_access
 
@@ -27,6 +27,7 @@ app.include_router(investigate.router)
 app.include_router(grade.router)
 app.include_router(tts.router)
 app.include_router(nsrc.router)
+app.include_router(hotline.router)
 app.include_router(intel.router)
 
 import time

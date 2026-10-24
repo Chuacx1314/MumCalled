@@ -466,6 +466,50 @@ export async function sendNSRCTurn(payload: NSRCTurnRequest): Promise<NSRCTurnRe
   return res.json();
 }
 
+export interface HotlineTurnRequest {
+  role?: string;
+  user_message: string;
+  call_id?: string;
+  scenario_id?: string;
+  victim_name?: string;
+  victim_phone?: string;
+  victim_bank?: string;
+  mule_bank?: string;
+  mule_account?: string;
+  loss_amount?: string;
+  conversation_history?: ChatMessageItem[];
+  language?: string;
+}
+
+export interface HotlineTurnResponse {
+  reply: string;
+  role: string;
+  freeze_confirmed: boolean;
+  reference_id?: string;
+  officer_name: string;
+  required_details_missing?: string[];
+  events?: Array<{ type: string; payload: any }>;
+  mule_bank?: string;
+  mule_account?: string;
+  loss_amount?: string;
+  next_action_advice?: string;
+}
+
+export async function sendHotlineTurn(payload: HotlineTurnRequest): Promise<HotlineTurnResponse> {
+  const res = await fetch(`${API_BASE}/api/hotline/turn`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Hotline turn failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
 export interface SemakMuleRequest {
   query_type: "bank_account" | "phone_number";
   value: string;
