@@ -21,6 +21,7 @@ import {
   maskPrivacyText,
   type BackendHealthResponse,
   type LLMTestResponse,
+  type PrivacyMaskResponse,
 } from "../../services/api";
 import { audioManager } from "../../utils/audioEffects";
 
@@ -48,9 +49,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [privacyInputText, setPrivacyInputText] = React.useState(
     "Hi Mum, my IC is 850102-14-5566 and phone is 012-3456789. Please pay the fine of RM 300 to Maybank account 114012345678 or email confirmation to officer@pdrm-saman.my"
   );
-  const [privacyMaskResult, setPrivacyMaskResult] = React.useState<string>(
-    "Hi Mum, my IC is [IC MASKED] and phone is [PHONE MASKED]. Please pay the fine of RM 300 to Maybank account [ACCOUNT MASKED] or email confirmation to [EMAIL MASKED]"
-  );
+  // Set only by a Simulate run; null means no run yet, so the After box stays hidden.
+  const [maskResponse, setMaskResponse] = React.useState<PrivacyMaskResponse | null>(null);
   const [isMasking, setIsMasking] = React.useState(false);
 
   React.useEffect(() => {
@@ -88,16 +88,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleLoadDemoSample = async () => {
+    setMaskResponse(null);
     try {
       const demo = await fetchPrivacyDemo();
       setPrivacyInputText(demo.original_text);
-      setPrivacyMaskResult(demo.masked_text);
     } catch {
       setPrivacyInputText(
         "Hi Mum, my IC is 850102-14-5566 and phone is 012-3456789. Please pay the fine of RM 300 to Maybank account 114012345678 or email confirmation to officer@pdrm-saman.my"
-      );
-      setPrivacyMaskResult(
-        "Hi Mum, my IC is [IC MASKED] and phone is [PHONE MASKED]. Please pay the fine of RM 300 to Maybank account [ACCOUNT MASKED] or email confirmation to [EMAIL MASKED]"
       );
     }
   };
@@ -107,13 +104,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setIsMasking(true);
     try {
       const res = await maskPrivacyText(privacyInputText);
-      setPrivacyMaskResult(res.masked_text);
+      setMaskResponse(res);
     } catch (e) {
       console.error("Masking failed", e);
+      setMaskResponse(null);
     } finally {
       setIsMasking(false);
     }
   };
+
+  // Count each entity type the backend reported (keys upper-cased for display).
+  const maskChips = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entity of maskResponse?.entities_detected ?? []) {
+      const key = entity.toUpperCase();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts.entries());
+  }, [maskResponse]);
 
   const handleSaveElevenLabs = () => {
     if (elevenLabsKey.trim()) {
@@ -361,18 +369,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
               </div>
 
-              {/* Masked Output */}
-              {privacyMaskResult && (
+              {/* Masked Output: only after a Simulate run */}
+              {maskResponse && (
                 <div className="space-y-1 pt-1 animate-in fade-in">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] text-emerald-400 font-mono font-semibold">
                       After (What the Cloud AI receives):
                     </span>
-                    <span className="text-[10px] text-gray-400 font-medium">Zero PII Leakage</span>
+                    <span className="text-[10px] text-gray-400 font-medium">
+                      {maskResponse.entities_detected.length} items masked
+                    </span>
                   </div>
                   <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-950/20 text-xs text-emerald-200 font-mono leading-relaxed break-words">
-                    {privacyMaskResult}
+                    {maskResponse.masked_text}
                   </div>
+                  {maskChips.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {maskChips.map(([type, count]) => (
+                        <span
+                          key={type}
+                          className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-300"
+                        >
+                          {type} {count}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-[10px] text-gray-400 font-mono pt-1">
+                    {maskResponse.gateway_url
+                      ? "Masked by: DLP gateway"
+                      : "Masked by: built-in regex (gateway not set)"}
+                  </p>
                 </div>
               )}
             </div>
