@@ -242,8 +242,8 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
             <span className="w-1.5 h-1.5 rounded-full bg-[#00a884] shrink-0" />
             <span className="truncate">
               {selectedPhase === "pre_incident"
-                ? "Pre-Incident: Mum receives a suspicious file or link. Guide her to verify safely before opening."
-                : "Post-Incident: Funds transferred or passwords leaked. Trigger Bank Kill Switch and call NSRC 997."}
+                ? "Mum has not paid yet"
+                : "Mum has already paid"}
             </span>
           </div>
 
