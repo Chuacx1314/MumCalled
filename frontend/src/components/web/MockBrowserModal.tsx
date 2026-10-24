@@ -756,7 +756,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span>Domain WHOIS & DNS Lookup Simulation</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  This is a safety training copy. No official or commercial logos are used. Check the domain age and the registrant to spot fake phishing sites.
+                  This is a training copy. No official or commercial logos are used.
                 </p>
               </div>
             </div>
@@ -788,7 +788,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       type="text"
                       value={domainQuery}
                       onChange={(e) => setDomainQuery(e.target.value)}
-                      placeholder="Example: poslaju-tracking-my.com or https://poslaju-tracking-my.com/pay..."
+                      placeholder="Enter a domain or full link"
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                     <Globe className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
@@ -845,15 +845,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
                           WARNING: PHISHING SITE DETECTED (SPOOFED DOMAIN)
                         </h2>
-                        <p className="text-xs text-red-200/90">
-                          This domain was registered recently and pretends to be an official portal to steal personal information!
-                        </p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-lg border border-red-900/40">
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Nama Domain:</span>
+                        <span className="text-slate-400 block text-[11px]">Domain Name:</span>
                         <span className="text-white font-mono font-bold text-sm">
                           {lookupResult.result?.domain}
                         </span>
@@ -878,22 +875,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           {lookupResult.result?.registrar || "NameCheap"}
                         </span>
                       </div>
-                      <div className="col-span-2">
-                        <span className="text-slate-400 block text-[11px]">Security Assessment:</span>
-                        <span className="text-red-300 font-medium">
-                          {lookupResult.result?.details || "Lookalike domain registered recently to impersonate trusted service."}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
-                      <div className="font-bold flex items-center space-x-1.5 text-red-300">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>Forensic Security Analysis:</span>
-                      </div>
-                      <p className="text-[11px] leading-relaxed">
-                        Official agency websites are usually registered for many years. A domain registered only a few days ago that disguises a trusted name is a clear sign of fraud (phishing). DO NOT click or enter any account number or password!
-                      </p>
+                      {lookupResult.result?.details && (
+                        <div className="col-span-2">
+                          <span className="text-slate-400 block text-[11px]">Details:</span>
+                          <span className="text-red-300 font-medium">
+                            {lookupResult.result.details}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : !lookupResult.found ? (
@@ -907,9 +896,6 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <h2 className="text-sm font-bold text-emerald-300">
                           DOMAIN VALID & ESTABLISHED (LEGITIMATE DOMAIN)
                         </h2>
-                        <p className="text-xs text-emerald-200/80">
-                          Domain records show a valid registration and no phishing indicators were detected.
-                        </p>
                       </div>
                     </div>
 
@@ -934,9 +920,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                      {lookupResult.result?.details || "Reminder: even if this domain is valid, always make sure you never give your TAC code or password to anyone."}
-                    </p>
+                    {lookupResult.result?.details && (
+                      <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
+                        {lookupResult.result.details}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -958,7 +946,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span>Forensic File Scanner Simulation (Training Copy)</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  This is a safety training copy. No commercial logos are used. Scan a file to reveal its real type and unmask dangerous files.
+                  This is a training copy. No commercial logos are used.
                 </p>
               </div>
             </div>
@@ -1058,9 +1046,6 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <h2 className="text-base font-bold text-red-300 uppercase tracking-wide">
                           WARNING: MALICIOUS CODE DETECTED (MALICIOUS SCRIPT)
                         </h2>
-                        <p className="text-xs text-red-200/90">
-                          This file contains a disguised malicious script that controls your device and steals accounts!
-                        </p>
                       </div>
                     </div>
 
@@ -1095,21 +1080,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           <span className="text-amber-300 font-mono font-bold">
                             {lookupResult.result.inner_file}
                           </span>
-                          <span className="text-[11px] text-amber-200/80 block mt-0.5">
-                            Double-extension trick: it pretends to be a PDF but is really a runnable VBScript!
-                          </span>
                         </div>
                       )}
-                    </div>
-
-                    <div className="bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-xs text-red-200 space-y-1">
-                      <div className="font-bold flex items-center space-x-1.5 text-red-300">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>Mandatory Safety Action:</span>
-                      </div>
-                      <p className="text-[11px] leading-relaxed">
-                        DO NOT EXTRACT or DOUBLE-CLICK this file! Running this script lets criminals access your online banking session. Permanently delete this file (Shift+Delete) and empty the Recycle Bin.
-                      </p>
                     </div>
                   </div>
                 ) : !lookupResult.found ? (
@@ -1123,9 +1095,6 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <h2 className="text-sm font-bold text-emerald-300">
                           FILE CLEAN (NO THREATS DETECTED)
                         </h2>
-                        <p className="text-xs text-emerald-200/80">
-                          The scan with 70 security engines found no malicious code patterns.
-                        </p>
                       </div>
                     </div>
 
@@ -1148,9 +1117,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                      {lookupResult.result?.details || "Reminder: even if this file is clean, always be careful before opening any email attachment from an unknown sender."}
-                    </p>
+                    {lookupResult.result?.details && (
+                      <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
+                        {lookupResult.result.details}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

@@ -7,7 +7,39 @@ vi.mock("../../services/api", async (importOriginal) => {
   const actual: any = await importOriginal();
   return {
     ...actual,
-    lookupTrainingTool: vi.fn(async ({ input, scenario_id }) => {
+    lookupTrainingTool: vi.fn(async ({ tool_name, input, scenario_id }) => {
+      if (tool_name === "domain_lookup") {
+        return {
+          tool: "domain_lookup",
+          input,
+          scenario_id,
+          found: true,
+          result: {
+            domain: "poslaju-tracking-my.com",
+            age_days: 2,
+            registrar: "NameCheap",
+            registrant: "Privacy Protection Service Inc. / Redacted for Privacy",
+            is_spoofed: true,
+            details: "Registered 2 days ago, impersonating pos.com.my",
+          },
+        };
+      }
+      if (tool_name === "file_scan") {
+        return {
+          tool: "file_scan",
+          input,
+          scenario_id,
+          found: true,
+          result: {
+            filename: "Saman_PDRM_WXX8839.zip",
+            is_malicious: true,
+            real_type: "vbs",
+            inner_file: "court_letter.pdf.vbs",
+            detection_ratio: "63/70",
+            threat: "Trojan Dropper",
+          },
+        };
+      }
       if (input.includes("7012984123") && scenario_id === "pos_laju_fpx") {
         return {
           tool: "semak_mule",
@@ -251,5 +283,50 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(screen.getByText(/Official NSRC 997 Portal/i)).toBeDefined();
       expect(screen.getByText(/About 148,000 results/i)).toBeDefined();
     });
+  });
+});
+
+describe("Domain and File Scanner tabs show facts only (F06-P1)", () => {
+  it("spoofed domain shows fact rows and no advice or verdict prose", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" defaultQuery="poslaju-tracking-my.com" />);
+
+    const checkBtn = screen.getByRole("button", { name: /check domain/i });
+    fireEvent.submit(checkBtn.closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/2 Days Old/i)).toBeDefined();
+      expect(screen.getByText(/Privacy Protection Service/i)).toBeDefined();
+      expect(screen.getByText(/Registered 2 days ago, impersonating pos.com.my/i)).toBeDefined();
+    });
+    expect(screen.queryByText(/forensic security analysis/i)).toBeNull();
+    expect(screen.queryByText(/do not click/i)).toBeNull();
+    expect(screen.queryByText(/clear sign/i)).toBeNull();
+    expect(screen.queryByText(/steal personal information/i)).toBeNull();
+    expect(screen.queryByText(/spot fake/i)).toBeNull();
+    expect(screen.queryByText(/security assessment/i)).toBeNull();
+  });
+
+  it("domain input has a neutral placeholder, not the scam domain", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="domain_lookup" />);
+
+    expect(screen.getByPlaceholderText("Enter a domain or full link")).toBeDefined();
+    expect(screen.queryByPlaceholderText(/poslaju-tracking-my\.com/i)).toBeNull();
+  });
+
+  it("file scanner shows the real file type and no advice or hint prose", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="Saman_PDRM_WXX8839.zip" />);
+
+    const scanBtn = screen.getByRole("button", { name: /scan file/i });
+    fireEvent.submit(scanBtn.closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Real File Type/i)).toBeDefined();
+      expect(screen.getByText(/court_letter\.pdf\.vbs/i)).toBeDefined();
+    });
+    expect(screen.queryByText(/mandatory safety action/i)).toBeNull();
+    expect(screen.queryByText(/do not extract/i)).toBeNull();
+    expect(screen.queryByText(/double-extension/i)).toBeNull();
+    expect(screen.queryByText(/reveal its real type/i)).toBeNull();
+    expect(screen.queryByText(/unmask/i)).toBeNull();
   });
 });

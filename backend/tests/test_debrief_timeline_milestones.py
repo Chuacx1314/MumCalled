@@ -329,6 +329,16 @@ STOP_ENGAGING_REACHED = [
     "Hang up right now",
     "jangan balas",
     "jangan layan",
+    "Block his number",
+    "Block their number",
+    "Block the account",
+    "Ignore his messages",
+    "Ignore her calls",
+    "Ignore it",
+    "Block it",
+    "Don't click anything or reply to them",
+    "Hang up the phone and don't call back",
+    "Delete the message and block that sender",
 ]
 
 STOP_ENGAGING_MISSED = [
