@@ -17,8 +17,10 @@ import {
 } from "lucide-react";
 import {
   fetchDebriefGrade,
+  fetchDebriefEvaluation,
   type GradeResponse,
   type ChatMessageItem,
+  type DebriefEvaluationResponse,
 } from "../../services/api";
 import type { CallEventRecord } from "../../services/eventReplay";
 
@@ -31,6 +33,7 @@ interface DebriefModalProps {
   conversationHistory: ChatMessageItem[];
   language?: string;
   eventLog?: CallEventRecord[];
+  callId?: string;
 }
 
 export const DebriefModal: React.FC<DebriefModalProps> = ({
@@ -41,43 +44,65 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   scenarioId,
   conversationHistory,
   language: _language = "english",
-  eventLog: _eventLog,
+  eventLog,
+  callId,
 }) => {
   const isZh = false;
   const [data, setData] = React.useState<GradeResponse | null>(null);
+  const [debriefEval, setDebriefEval] = React.useState<DebriefEvaluationResponse | null>(null);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = React.useState<boolean>(false);
 
-  const loadGrade = React.useCallback(async () => {
+  const loadDebrief = React.useCallback(async () => {
     if (!scenarioId) return;
-    if (!conversationHistory || conversationHistory.length === 0) {
+    const hasHistory = Boolean(conversationHistory && conversationHistory.length > 0);
+    const hasEvents = Boolean(eventLog && eventLog.length > 0);
+
+    if (!hasHistory && !hasEvents && !callId) {
       setData(null);
+      setDebriefEval(null);
       setIsLoading(false);
       return;
     }
+
     setIsLoading(true);
     setError(null);
+
+    // 1. Fetch deterministic debrief evaluation (milestones & timeline)
+    let evalData: DebriefEvaluationResponse | null = null;
     try {
-      const res = await fetchDebriefGrade(
-        scenarioId,
-        conversationHistory,
-        callDuration || "00:00"
-      );
-      setData(res);
-    } catch (err: any) {
-      console.warn("Failed to fetch debrief score:", err);
-      setError(err?.message || "Failed to grade crisis response");
-    } finally {
-      setIsLoading(false);
+      evalData = await fetchDebriefEvaluation(scenarioId, eventLog || [], callId);
+      setDebriefEval(evalData);
+    } catch (evalErr: any) {
+      console.warn("Failed to fetch debrief evaluation:", evalErr);
     }
-  }, [scenarioId, conversationHistory, callDuration]);
+
+    // 2. Fetch grade scorecard if history exists
+    if (hasHistory) {
+      try {
+        const res = await fetchDebriefGrade(
+          scenarioId,
+          conversationHistory,
+          callDuration || "00:00"
+        );
+        setData(res);
+      } catch (err: any) {
+        console.warn("Failed to fetch debrief score:", err);
+        if (!evalData) {
+          setError(err?.message || "Failed to grade crisis response");
+        }
+      }
+    }
+
+    setIsLoading(false);
+  }, [scenarioId, conversationHistory, callDuration, eventLog, callId]);
 
   React.useEffect(() => {
     if (isOpen) {
-      loadGrade();
+      loadDebrief();
     }
-  }, [isOpen, loadGrade]);
+  }, [isOpen, loadDebrief]);
 
   if (!isOpen) return null;
 
@@ -169,7 +194,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   : "Evaluating response against Malaysian National Cyber Defense benchmarks..."}
               </p>
             </div>
-          ) : (!conversationHistory || conversationHistory.length === 0) && !data ? (
+          ) : (!conversationHistory || conversationHistory.length === 0) && !data && !debriefEval ? (
             <div className="rounded-2xl border border-white/10 bg-[#182229] p-8 text-center space-y-3">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a884]/20 text-[#25D366]">
                 <ShieldCheck className="h-6 w-6" />
@@ -183,12 +208,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   : "Accept Mum's call and guide her through containment. The system will debrief and grade your crisis management upon hangup!"}
               </p>
             </div>
-          ) : error && !data ? (
+          ) : error && !data && !debriefEval ? (
             <div className="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 text-center">
               <AlertTriangle className="h-6 w-6 text-rose-400 mx-auto mb-2" />
               <p className="text-xs text-rose-300 font-semibold mb-2">{error}</p>
               <button
-                onClick={loadGrade}
+                onClick={loadDebrief}
                 className="inline-flex items-center space-x-1.5 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/30 transition"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -239,6 +264,158 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Golden Path Milestones Section (Deterministic) */}
+              {debriefEval?.milestones && debriefEval.milestones.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <div className="flex items-center space-x-2">
+                      <ShieldCheck className="h-4 w-4 text-[#25D366]" />
+                      <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
+                        {isZh ? "黄金防御路径里程碑" : "Golden Path Milestones"}
+                      </h4>
+                    </div>
+                    <span className="text-[11px] font-mono text-gray-400">
+                      {debriefEval.reached_count}/{debriefEval.total_milestones} Reached
+                      {debriefEval.late_count > 0 && ` • ${debriefEval.late_count} Late`}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {debriefEval.milestones.map((m) => {
+                      const isReached = m.status === "reached";
+                      const isLate = m.status === "late";
+                      const isMissed = m.status === "missed";
+
+                      return (
+                        <div
+                          key={m.id}
+                          className={`rounded-2xl border p-3.5 transition ${
+                            isReached
+                              ? "border-emerald-500/30 bg-emerald-950/20"
+                              : isLate
+                              ? "border-amber-500/30 bg-amber-950/20"
+                              : "border-rose-500/30 bg-rose-950/20"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start space-x-2">
+                              {isReached ? (
+                                <CheckCircle2 className="h-4 w-4 text-[#25D366] shrink-0 mt-0.5" />
+                              ) : isLate ? (
+                                <Clock className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                              ) : (
+                                <XCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                              )}
+                              <div>
+                                <div className="text-xs font-bold text-gray-100">{m.goal}</div>
+                                {m.details && (
+                                  <p className="mt-1 text-[11px] text-gray-300 leading-relaxed">
+                                    {m.details}
+                                  </p>
+                                )}
+                                {m.source && (
+                                  <div className="mt-1.5 flex items-center space-x-1 text-[10px] text-gray-400 italic">
+                                    <span className="font-semibold text-gray-500 not-italic">Official Source:</span>
+                                    <span>{m.source}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Status Badge */}
+                            <div className="shrink-0 text-right">
+                              <span
+                                className={`inline-flex items-center space-x-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                  isReached
+                                    ? "bg-emerald-500/20 text-[#25D366] border border-emerald-500/30"
+                                    : isLate
+                                    ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                                    : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                                }`}
+                              >
+                                {isReached && (
+                                  <span>Reached {m.time_formatted ? `at ${m.time_formatted}` : ""}</span>
+                                )}
+                                {isLate && (
+                                  <span>Late {m.time_formatted ? `at ${m.time_formatted}` : ""}</span>
+                                )}
+                                {isMissed && <span>Missed</span>}
+                              </span>
+                              {m.deadline_seconds && (
+                                <div className="text-[9px] text-gray-500 font-mono mt-0.5">
+                                  Deadline: {Math.floor(m.deadline_seconds / 60)}:{(m.deadline_seconds % 60).toString().padStart(2, "0")}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Count-Up Call Timeline Section */}
+              {debriefEval?.timeline && debriefEval.timeline.length > 0 && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center space-x-2 border-b border-white/10 pb-2">
+                    <Clock className="h-4 w-4 text-[#25D366]" />
+                    <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
+                      {isZh ? "通话战术时间轴" : "Call Timeline (From Call Answer)"}
+                    </h4>
+                  </div>
+
+                  <div className="relative border-l border-white/15 ml-3 pl-4 space-y-3">
+                    {debriefEval.timeline.map((item, idx) => {
+                      const isHelper = item.actor === "helper";
+                      const isMum = item.actor === "mum";
+                      const isHotline = item.actor === "nsrc" || item.actor === "bank";
+
+                      return (
+                        <div key={idx} className="relative group">
+                          {/* Timeline Dot */}
+                          <div
+                            className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#121b22] ${
+                              isHelper
+                                ? "bg-[#25D366]"
+                                : isMum
+                                ? "bg-amber-400"
+                                : isHotline
+                                ? "bg-cyan-400"
+                                : "bg-gray-400"
+                            }`}
+                          />
+
+                          <div className="rounded-xl border border-white/5 bg-[#182229]/80 p-2.5 hover:border-white/15 transition">
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="font-mono text-[11px] font-bold text-emerald-400 bg-black/40 px-1.5 py-0.5 rounded">
+                                {item.time_formatted}
+                              </span>
+                              <span
+                                className={`text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded ${
+                                  isHelper
+                                    ? "text-[#25D366] bg-emerald-500/10"
+                                    : isMum
+                                    ? "text-amber-300 bg-amber-500/10"
+                                    : isHotline
+                                    ? "text-cyan-300 bg-cyan-500/10"
+                                    : "text-gray-400 bg-white/5"
+                                }`}
+                              >
+                                {item.actor}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-200 leading-relaxed font-sans">
+                              {item.description}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* AI Debrief Tactical Appraisal */}
               {data?.debrief_summary && (

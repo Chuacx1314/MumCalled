@@ -1,0 +1,163 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { DebriefModal } from "./DebriefModal";
+import type { CallEventRecord } from "../../services/eventReplay";
+
+vi.mock("../../services/api", async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    fetchDebriefEvaluation: vi.fn(async (scenarioId: string, eventLog: CallEventRecord[]) => {
+      return {
+        scenario_id: scenarioId,
+        milestones: [
+          {
+            id: "stop_engaging_scammer",
+            goal: "Stop talking to and do not engage with the scammer",
+            status: "reached",
+            t_ms: 12000,
+            time_formatted: "00:12",
+            deadline_seconds: null,
+            source: "Maybank [6]: 'do not engage with the scammer'",
+            details: "Instructed Mum to stop engaging with scammer at 00:12",
+          },
+          {
+            id: "call_nsrc_997",
+            goal: "Call 997 (NSRC) so authorities can block bank accounts and transactions",
+            status: "reached",
+            t_ms: 35000,
+            time_formatted: "00:35",
+            deadline_seconds: 180,
+            source: "Govt portal (malaysia.gov.my) [1]",
+            details: "Dialled 997 at 00:35",
+          },
+          {
+            id: "contact_bank_freeze",
+            goal: "Contact the bank's 24/7 fraud hotline or use the Kill Switch",
+            status: "late",
+            t_ms: 200000,
+            time_formatted: "03:20",
+            deadline_seconds: 180,
+            source: "Maybank [5][6][7]",
+            details: "Contacted bank late at 03:20",
+          },
+          {
+            id: "lodge_police_report",
+            goal: "Lodge a police report at the nearest police station",
+            status: "missed",
+            t_ms: null,
+            time_formatted: null,
+            deadline_seconds: null,
+            source: "Govt portal (malaysia.gov.my) [1]",
+            details: "Did not advise lodging a police report",
+          },
+        ],
+        timeline: [
+          {
+            t_ms: 0,
+            time_formatted: "00:00",
+            actor: "system",
+            type: "call_started",
+            description: "Call answered",
+            payload: {},
+          },
+          {
+            t_ms: 12000,
+            time_formatted: "00:12",
+            actor: "helper",
+            type: "message",
+            description: 'Helper: "Mum stop talking to the scammer!"',
+            payload: { text: "Mum stop talking to the scammer!" },
+          },
+          {
+            t_ms: 20000,
+            time_formatted: "00:20",
+            actor: "mum",
+            type: "message",
+            description: 'Mum: "Okay boy, I won\'t reply!"',
+            payload: { text: "Okay boy, I won't reply!" },
+          },
+          {
+            t_ms: 35000,
+            time_formatted: "00:35",
+            actor: "helper",
+            type: "dial",
+            description: "Helper dialled 997 (NSRC Hotline)",
+            payload: { number: "997" },
+          },
+        ],
+        total_milestones: 4,
+        reached_count: 2,
+        late_count: 1,
+        missed_count: 1,
+      };
+    }),
+    fetchDebriefGrade: vi.fn(async () => null),
+  };
+});
+
+describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
+  const sampleEvents: CallEventRecord[] = [
+    { t_ms: 0, actor: "system", type: "call_ended", payload: {} },
+    { t_ms: 12000, actor: "helper", type: "message", payload: { text: "Mum stop talking to the scammer!" } },
+    { t_ms: 20000, actor: "mum", type: "message", payload: { text: "Okay boy, I won't reply!" } },
+    { t_ms: 35000, actor: "helper", type: "dial", payload: { number: "997" } },
+  ];
+
+  it("renders count-up timeline showing clock times, Mum lines, and helper actions", async () => {
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[{ role: "user", content: "test" }]}
+        eventLog={sampleEvents}
+      />
+    );
+
+    // Wait for timeline to render
+    await waitFor(() => {
+      expect(screen.getByText("00:00")).toBeDefined();
+      expect(screen.getByText("00:12")).toBeDefined();
+      expect(screen.getAllByText(/00:35/).length).toBeGreaterThan(0);
+    });
+
+    expect(screen.getByText(/Call answered/i)).toBeDefined();
+    expect(screen.getByText(/Mum stop talking to the scammer!/i)).toBeDefined();
+    expect(screen.getByText(/Okay boy, I won't reply!/i)).toBeDefined();
+    expect(screen.getAllByText(/dialled 997/i).length).toBeGreaterThan(0);
+  });
+
+  it("renders milestones with reached, late, and missed statuses with times", async () => {
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[{ role: "user", content: "test" }]}
+        eventLog={sampleEvents}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+
+    // Reached badge with time
+    expect(screen.getAllByText(/Reached/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/00:35/).length).toBeGreaterThan(0);
+
+    // Late badge with time
+    expect(screen.getAllByText(/Late/i).length).toBeGreaterThan(0);
+
+    // Missed badge
+    expect(screen.getAllByText(/Missed/i).length).toBeGreaterThan(0);
+
+    // Official source citation visible
+    expect(screen.getByText(/Maybank \[6\]/i)).toBeDefined();
+  });
+});

@@ -731,3 +731,58 @@ export async function recordCallEvent(callId: string, event: CallEventItem): Pro
 
   return res.json();
 }
+
+export interface DebriefMilestoneResult {
+  id: string;
+  goal: string;
+  status: "reached" | "late" | "missed";
+  t_ms?: number | null;
+  time_seconds?: number | null;
+  time_formatted?: string | null;
+  deadline_seconds?: number | null;
+  source: string;
+  details?: string | null;
+}
+
+export interface DebriefTimelineEvent {
+  t_ms: number;
+  time_formatted: string;
+  actor: string;
+  type: string;
+  description: string;
+  payload: Record<string, any>;
+}
+
+export interface DebriefEvaluationResponse {
+  scenario_id: string;
+  call_id?: string;
+  milestones: DebriefMilestoneResult[];
+  timeline: DebriefTimelineEvent[];
+  total_milestones: number;
+  reached_count: number;
+  late_count: number;
+  missed_count: number;
+}
+
+export async function fetchDebriefEvaluation(
+  scenarioId: string,
+  eventLog: CallEventItem[] = [],
+  callId?: string
+): Promise<DebriefEvaluationResponse> {
+  const res = await fetch(`${API_BASE}/api/debrief`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({
+      scenario_id: scenarioId,
+      events: eventLog,
+      call_id: callId,
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Debrief evaluation failed: ${res.status}`);
+  }
+
+  return res.json();
+}

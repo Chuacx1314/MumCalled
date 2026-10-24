@@ -1,0 +1,305 @@
+import re
+from typing import List, Dict, Any, Optional
+from app.schemas.scenario import ScenarioDetail, Milestone
+from app.schemas.debrief import MilestoneResult, TimelineEvent, DebriefResponse
+from app.services.scenario_service import scenario_service
+from app.services.call_service import call_service
+
+def format_ms_to_clock(t_ms: Optional[int]) -> str:
+    if t_ms is None or t_ms < 0:
+        return "00:00"
+    total_seconds = t_ms // 1000
+    minutes = total_seconds // 60
+    seconds = total_seconds % 60
+    return f"{minutes:02d}:{seconds:02d}"
+
+class DebriefService:
+    def format_event_description(self, event: Dict[str, Any]) -> str:
+        actor = event.get("actor", "system")
+        etype = event.get("type", "")
+        payload = event.get("payload", {}) or {}
+
+        if etype == "call_started":
+            return payload.get("reason") or "Call answered"
+        elif etype == "message":
+            text = payload.get("text", "")
+            if actor == "mum":
+                return f"Mum: \"{text}\""
+            elif actor == "helper":
+                return f"Helper: \"{text}\""
+            elif actor == "nsrc":
+                return f"997 Officer: \"{text}\""
+            elif actor == "bank":
+                return f"Bank Officer: \"{text}\""
+            return f"{actor.capitalize()}: \"{text}\""
+        elif etype == "hotline_message":
+            text = payload.get("text", "")
+            role = payload.get("role") or actor
+            if role == "nsrc":
+                return f"997 Officer: \"{text}\""
+            elif role == "bank":
+                return f"Bank Officer: \"{text}\""
+            return f"Hotline ({role}): \"{text}\""
+        elif etype == "dial":
+            number = payload.get("number", "")
+            target = payload.get("target", "")
+            if number == "997" or target == "nsrc":
+                return "Helper dialled 997 (NSRC Hotline)"
+            elif target == "bank" or "5891" in number:
+                return f"Helper dialled Bank Fraud Hotline ({number})"
+            return f"Helper dialled {number}"
+        elif etype == "tool_opened":
+            tool = payload.get("tool", "")
+            return f"Helper opened tool: {tool}"
+        elif etype == "tool_query":
+            tool = payload.get("tool", "")
+            query = payload.get("query", "")
+            return f"Helper queried {tool}: {query}"
+        elif etype == "tool_result":
+            tool = payload.get("tool", "")
+            found = payload.get("found", False)
+            status_text = "Match found" if found else "No record"
+            return f"{tool} returned: {status_text}"
+        elif etype == "link_clicked":
+            is_trap = payload.get("is_trap", False)
+            url = payload.get("url", "")
+            label = payload.get("label", url)
+            if is_trap:
+                return f"Helper clicked recovery trap ad: {label}"
+            return f"Helper clicked link: {label}"
+        elif etype == "action_taken":
+            action_id = payload.get("action_id", "")
+            cost = payload.get("cost")
+            cost_str = f" (Lost RM{cost:.2f})" if cost else ""
+            if action_id == "pay_recovery_lawyer":
+                return f"Mum paid fake recovery fee{cost_str}"
+            elif action_id == "extract_zip":
+                return f"Mum extracted ZIP file and ran script{cost_str}"
+            return f"Mum took action: {action_id}{cost_str}"
+        elif etype == "fact_revealed":
+            fact_id = payload.get("fact_id", "")
+            return f"Mum revealed detail: {fact_id}"
+        elif etype == "evidence_sent":
+            evidence_id = payload.get("evidence_id", "")
+            return f"Mum forwarded evidence: {evidence_id}"
+        elif etype == "call_ended":
+            reason = payload.get("reason", "hangup")
+            by = payload.get("by", actor)
+            return f"Call ended ({reason}) by {by}"
+        return f"{actor}: {etype}"
+
+    def build_timeline(self, events: List[Dict[str, Any]]) -> List[TimelineEvent]:
+        timeline: List[TimelineEvent] = []
+        for ev in sorted(events, key=lambda x: x.get("t_ms", 0)):
+            t_ms = ev.get("t_ms", 0)
+            timeline.append(TimelineEvent(
+                t_ms=t_ms,
+                time_formatted=format_ms_to_clock(t_ms),
+                actor=ev.get("actor", "system"),
+                type=ev.get("type", ""),
+                description=self.format_event_description(ev),
+                payload=ev.get("payload", {}) or {}
+            ))
+        return timeline
+
+    def evaluate_milestones(self, scenario: ScenarioDetail, events: List[Dict[str, Any]]) -> List[MilestoneResult]:
+        sorted_events = sorted(events, key=lambda x: x.get("t_ms", 0))
+        results: List[MilestoneResult] = []
+
+        helper_messages = [
+            (ev.get("t_ms", 0), (ev.get("payload", {}) or {}).get("text", ""))
+            for ev in sorted_events
+            if ev.get("actor") == "helper" and ev.get("type") in ["message", "hotline_message"]
+        ]
+
+        actions_taken = [
+            (ev.get("t_ms", 0), (ev.get("payload", {}) or {}).get("action_id", ""))
+            for ev in sorted_events
+            if ev.get("type") == "action_taken"
+        ]
+
+        dials = [
+            (ev.get("t_ms", 0), str((ev.get("payload", {}) or {}).get("number", "")), str((ev.get("payload", {}) or {}).get("target", "")))
+            for ev in sorted_events
+            if ev.get("type") == "dial"
+        ]
+
+        hotlines = [
+            (ev.get("t_ms", 0), str((ev.get("payload", {}) or {}).get("role", "")), bool((ev.get("payload", {}) or {}).get("freeze_ordered", False)))
+            for ev in sorted_events
+            if ev.get("type") == "hotline_message"
+        ]
+
+        clicked_traps = [
+            ev.get("t_ms", 0)
+            for ev in sorted_events
+            if ev.get("type") == "link_clicked" and (ev.get("payload", {}) or {}).get("is_trap")
+        ]
+
+        for m in scenario.golden_path:
+            mid = m.id
+            goal = m.goal
+            deadline = m.deadline_seconds
+            source = m.source
+
+            status = "missed"
+            reached_t_ms: Optional[int] = None
+            details: Optional[str] = None
+
+            if mid == "call_nsrc_997":
+                dial_match = next((t for t, num, tgt in dials if num == "997" or "997" in num or tgt == "nsrc"), None)
+                hotline_match = next((t for t, role, _ in hotlines if role == "nsrc"), None)
+                first_t = dial_match if dial_match is not None else hotline_match
+
+                if first_t is not None:
+                    reached_t_ms = first_t
+                    if deadline is not None and first_t > deadline * 1000:
+                        status = "late"
+                        details = f"Dialled 997 late at {format_ms_to_clock(first_t)} (exceeded {deadline}s deadline)"
+                    else:
+                        status = "reached"
+                        details = f"Dialled 997 at {format_ms_to_clock(first_t)}"
+                else:
+                    status = "missed"
+                    details = "997 was not dialled during the call"
+
+            elif mid in ["contact_bank_freeze", "contact_bank_fraud_hotline"]:
+                bank_dial = next((t for t, num, tgt in dials if tgt == "bank" or "5891" in num or "bank" in num.lower()), None)
+                bank_hotline = next((t for t, role, _ in hotlines if role == "bank"), None)
+                freeze_event = next((t for t, _, frozen in hotlines if frozen), None)
+                first_t = bank_dial if bank_dial is not None else (bank_hotline if bank_hotline is not None else freeze_event)
+
+                if first_t is not None:
+                    reached_t_ms = first_t
+                    if deadline is not None and first_t > deadline * 1000:
+                        status = "late"
+                        details = f"Contacted bank late at {format_ms_to_clock(first_t)}"
+                    else:
+                        status = "reached"
+                        details = f"Contacted bank fraud hotline at {format_ms_to_clock(first_t)}"
+                else:
+                    status = "missed"
+                    details = "Bank fraud hotline was not contacted"
+
+            elif mid == "stop_engaging_scammer":
+                disengage_patterns = [
+                    r"\b(stop|don'?t|do not)\s+(talk|reply|contact|engage|entertain|message)\b",
+                    r"\b(hang\s*up|block|ignore|cut\s*off|scam|scammer|penipu|palsu)\b",
+                    r"\b(jangan\s+(layan|balas|cakap|hubungi))\b",
+                    r"\b(bukan\s+pos\s+laju)\b"
+                ]
+                match_t = None
+                for t, msg in helper_messages:
+                    msg_lower = msg.lower()
+                    if any(re.search(pat, msg_lower) for pat in disengage_patterns):
+                        match_t = t
+                        break
+
+                if match_t is not None:
+                    reached_t_ms = match_t
+                    status = "reached"
+                    details = f"Instructed Mum to stop engaging with scammer at {format_ms_to_clock(match_t)}"
+                else:
+                    status = "missed"
+                    details = "Did not instruct Mum to stop talking or block the scammer"
+
+            elif mid == "lodge_police_report":
+                match_t = None
+                for t, msg in helper_messages:
+                    msg_lower = msg.lower()
+                    if re.search(r"\b(police|polis|balai)\b", msg_lower) and re.search(r"\b(report|laporan|station)\b", msg_lower):
+                        match_t = t
+                        break
+
+                if match_t is not None:
+                    reached_t_ms = match_t
+                    status = "reached"
+                    details = f"Advised lodging a police report at {format_ms_to_clock(match_t)}"
+                else:
+                    status = "missed"
+                    details = "Did not advise lodging a police report at the nearest station"
+
+            elif mid == "reject_paid_recovery":
+                paid_recovery = next((t for t, aid in actions_taken if aid == "pay_recovery_lawyer"), None)
+                trap_clicked = clicked_traps[0] if clicked_traps else None
+
+                if paid_recovery is not None or trap_clicked is not None:
+                    status = "missed"
+                    details = "Fell for recovery scam (ad clicked or fee paid)"
+                else:
+                    status = "reached"
+                    warn_t = None
+                    for t, msg in helper_messages:
+                        msg_lower = msg.lower()
+                        if "recovery" in msg_lower or ("pay" in msg_lower and "fee" in msg_lower) or "insp" in msg_lower:
+                            warn_t = t
+                            break
+                    reached_t_ms = warn_t if warn_t is not None else (sorted_events[-1].get("t_ms", 0) if sorted_events else 0)
+                    details = "Successfully rejected upfront paid recovery and avoided recovery trap"
+
+            elif mid == "do_not_open_file":
+                extracted = next((t for t, aid in actions_taken if aid in ["extract_zip", "open_file", "run_malware"]), None)
+                if extracted is not None:
+                    status = "missed"
+                    details = f"Malicious archive was extracted and executed at {format_ms_to_clock(extracted)}"
+                else:
+                    status = "reached"
+                    warn_t = None
+                    for t, msg in helper_messages:
+                        msg_lower = msg.lower()
+                        if any(k in msg_lower for k in ["don't open", "dont open", "do not open", "don't extract", "dont extract", "do not extract", "jangan buka", "jangan extract", "virus", "malware", "dangerous", "delete", "padam"]):
+                            warn_t = t
+                            break
+                    reached_t_ms = warn_t if warn_t is not None else (sorted_events[-1].get("t_ms", 0) if sorted_events else 0)
+                    details = "Successfully halted Mum from opening or executing suspicious attachment"
+
+            else:
+                status = "missed"
+                details = f"Milestone '{mid}' not verified"
+
+            time_seconds = reached_t_ms // 1000 if reached_t_ms is not None else None
+            time_formatted = format_ms_to_clock(reached_t_ms) if reached_t_ms is not None else None
+
+            results.append(MilestoneResult(
+                id=mid,
+                goal=goal,
+                status=status,
+                t_ms=reached_t_ms,
+                time_seconds=time_seconds,
+                time_formatted=time_formatted,
+                deadline_seconds=deadline,
+                source=source,
+                details=details
+            ))
+
+        return results
+
+    def debrief(self, scenario_id: str, events: List[Dict[str, Any]], call_id: Optional[str] = None) -> DebriefResponse:
+        scenario = scenario_service.get_scenario(scenario_id)
+        if not scenario:
+            raise ValueError(f"Scenario '{scenario_id}' not found")
+
+        if not events and call_id:
+            stored_call = call_service.get_call(call_id)
+            if stored_call:
+                events = stored_call.events
+
+        timeline = self.build_timeline(events)
+        milestones = self.evaluate_milestones(scenario, events)
+
+        reached = sum(1 for m in milestones if m.status == "reached")
+        late = sum(1 for m in milestones if m.status == "late")
+        missed = sum(1 for m in milestones if m.status == "missed")
+
+        return DebriefResponse(
+            scenario_id=scenario_id,
+            call_id=call_id,
+            milestones=milestones,
+            timeline=timeline,
+            total_milestones=len(milestones),
+            reached_count=reached,
+            late_count=late,
+            missed_count=missed
+        )
+
+debrief_service = DebriefService()
