@@ -275,7 +275,13 @@ class DebriefService:
 
         return results
 
-    async def debrief(self, scenario_id: str, events: List[Dict[str, Any]], call_id: Optional[str] = None) -> DebriefResponse:
+    async def debrief(
+        self,
+        scenario_id: str,
+        events: List[Dict[str, Any]],
+        call_id: Optional[str] = None,
+        past_summaries: Optional[List[Any]] = None
+    ) -> DebriefResponse:
         scenario = scenario_service.get_scenario(scenario_id)
         if not scenario:
             raise ValueError(f"Scenario '{scenario_id}' not found")
@@ -292,11 +298,12 @@ class DebriefService:
         late = sum(1 for m in milestones if m.status == "late")
         missed = sum(1 for m in milestones if m.status == "missed")
 
-        critique, harmful_advice = await debrief_agent.evaluate_critique(
+        critique, harmful_advice, repeated_mistakes = await debrief_agent.evaluate_critique(
             scenario=scenario,
             events=events,
             milestones=milestones,
-            call_id=call_id
+            call_id=call_id,
+            past_summaries=past_summaries
         )
 
         return DebriefResponse(
@@ -306,6 +313,7 @@ class DebriefService:
             timeline=timeline,
             critique=critique,
             harmful_advice=harmful_advice,
+            repeated_mistakes=repeated_mistakes,
             total_milestones=len(milestones),
             reached_count=reached,
             late_count=late,

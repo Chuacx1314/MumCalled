@@ -1,5 +1,5 @@
 import React from "react";
-import { Settings, Globe } from "lucide-react";
+import { Settings, Globe, History } from "lucide-react";
 import {
   WdsChatFilled,
   WdsStatus,
@@ -7,7 +7,7 @@ import {
   WdsPersonFilled,
 } from "./WhatsAppIcons";
 
-export type NavTabType = "chats" | "scenarios" | "browser" | "sandbox" | "debrief";
+export type NavTabType = "chats" | "scenarios" | "browser" | "sandbox" | "debrief" | "past_calls";
 
 interface NavigationRailProps {
   activeTab: NavTabType;
@@ -121,6 +121,24 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           </button>
         </div>
 
+
+        {/* Past Calls & Skill Mastery */}
+        <div className="relative w-full flex justify-center">
+          {activeTab === "past_calls" && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-400 rounded-r-md" />
+          )}
+          <button
+            onClick={() => onSelectTab("past_calls")}
+            className={`relative p-2.5 rounded-full transition cursor-pointer group ${
+              activeTab === "past_calls"
+                ? "bg-[#2a3942] text-emerald-400"
+                : "text-[#8696a0] hover:bg-white/5 hover:text-emerald-400"
+            }`}
+            title="Past Calls & Skill Mastery"
+          >
+            <History className="h-6 w-6 stroke-[1.8]" />
+          </button>
+        </div>
 
         {/* Channels / Tactical Debrief */}
         <div className="relative w-full flex justify-center">

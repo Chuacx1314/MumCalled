@@ -36,12 +36,22 @@ class CritiqueItem(BaseModel):
     source: str
     skipped_check_result: Optional[str] = None
 
+class PastCallSummary(BaseModel):
+    call_id: Optional[str] = None
+    scenario_id: Optional[str] = None
+    date: Optional[str] = None
+    score: Optional[int] = None
+    missed_milestones: List[str] = Field(default_factory=list)
+    harmful_advice: List[str] = Field(default_factory=list)
+    key_milestone_times: Dict[str, Any] = Field(default_factory=dict)
+
 class DebriefRequest(BaseModel):
     scenario_id: str
     call_id: Optional[str] = None
     events: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
     event_log: Optional[List[Dict[str, Any]]] = None
     call_duration: Optional[str] = None
+    past_summaries: Optional[List[PastCallSummary]] = Field(default_factory=list)
 
     def get_events(self) -> List[Dict[str, Any]]:
         return self.events or self.event_log or []
@@ -53,6 +63,7 @@ class DebriefResponse(BaseModel):
     timeline: List[TimelineEvent] = Field(default_factory=list)
     critique: List[CritiqueItem] = Field(default_factory=list)
     harmful_advice: List[str] = Field(default_factory=list)
+    repeated_mistakes: List[str] = Field(default_factory=list)
     total_milestones: int = 0
     reached_count: int = 0
     late_count: int = 0

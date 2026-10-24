@@ -26,6 +26,12 @@ import {
   type DebriefEvaluationResponse,
 } from "../../services/api";
 import type { CallEventRecord } from "../../services/eventReplay";
+import {
+  savePastCall,
+  computeCallScore,
+  extractKeyMilestoneTime,
+  getPastSummaries,
+} from "../../services/pastCallsService";
 
 interface DebriefModalProps {
   isOpen: boolean;
@@ -37,6 +43,7 @@ interface DebriefModalProps {
   language?: string;
   eventLog?: CallEventRecord[];
   callId?: string;
+  preloadedDebrief?: DebriefEvaluationResponse | null;
 }
 
 export const DebriefModal: React.FC<DebriefModalProps> = ({
@@ -49,6 +56,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   language: _language = "english",
   eventLog,
   callId,
+  preloadedDebrief,
 }) => {
   const isZh = false;
   const [data, setData] = React.useState<GradeResponse | null>(null);
@@ -85,6 +93,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   };
 
   const loadDebrief = React.useCallback(async () => {
+    if (preloadedDebrief) {
+      setDebriefEval(preloadedDebrief);
+      setIsLoading(false);
+      return;
+    }
+
     if (!scenarioId) return;
     const hasHistory = Boolean(conversationHistory && conversationHistory.length > 0);
     const hasEvents = Boolean(eventLog && eventLog.length > 0);
@@ -102,8 +116,28 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     // 1. Fetch deterministic debrief evaluation (milestones & timeline)
     let evalData: DebriefEvaluationResponse | null = null;
     try {
-      evalData = await fetchDebriefEvaluation(scenarioId, eventLog || [], callId);
+      const pastSummaries = getPastSummaries();
+      evalData = await fetchDebriefEvaluation(scenarioId, eventLog || [], callId, pastSummaries);
       setDebriefEval(evalData);
+
+      // Save finished call to browser storage
+      savePastCall({
+        call_id: callId || `call-${Date.now()}`,
+        date: new Date().toISOString(),
+        scenario_id: scenarioId,
+        scenario_title:
+          scenarioId === "pos_laju_fpx"
+            ? "Pos Laju Parcel Tax & Fake Maybank2u FPX"
+            : "PDRM Traffic Summons ZIP with Hidden VBS Script",
+        call_duration: callDuration || "00:00",
+        score: computeCallScore(evalData),
+        key_milestone_times: {},
+        time_to_key_step: extractKeyMilestoneTime(evalData),
+        event_log: eventLog || [],
+        debrief: evalData,
+        missed_milestones: evalData.milestones.filter((m) => m.status === "missed").map((m) => m.id),
+        harmful_advice: evalData.harmful_advice || [],
+      });
     } catch (evalErr: any) {
       console.warn("Failed to fetch debrief evaluation:", evalErr);
     }
@@ -123,7 +157,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     }
 
     setIsLoading(false);
-  }, [scenarioId, conversationHistory, callDuration, eventLog, callId]);
+  }, [scenarioId, conversationHistory, callDuration, eventLog, callId, preloadedDebrief]);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -303,6 +337,25 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   </div>
                   <ul className="space-y-1 pl-6 list-disc text-xs text-rose-200">
                     {debriefEval.harmful_advice.map((item, idx) => (
+                      <li key={idx} className="leading-relaxed">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Repeated Mistakes Alert Banner */}
+              {debriefEval?.repeated_mistakes && debriefEval.repeated_mistakes.length > 0 && (
+                <div className="rounded-2xl border border-amber-500/50 bg-amber-950/30 p-3.5 space-y-2">
+                  <div className="flex items-center space-x-2 text-amber-400">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <h4 className="text-xs font-bold uppercase tracking-wide">
+                      Mistakes Repeated from Previous Calls
+                    </h4>
+                  </div>
+                  <ul className="space-y-1 pl-6 list-disc text-xs text-amber-200">
+                    {debriefEval.repeated_mistakes.map((item, idx) => (
                       <li key={idx} className="leading-relaxed">
                         {item}
                       </li>

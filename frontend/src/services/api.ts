@@ -769,6 +769,7 @@ export interface DebriefEvaluationResponse {
   timeline: DebriefTimelineEvent[];
   critique?: DebriefCritiqueItem[];
   harmful_advice?: string[];
+  repeated_mistakes?: string[];
   total_milestones: number;
   reached_count: number;
   late_count: number;
@@ -778,7 +779,8 @@ export interface DebriefEvaluationResponse {
 export async function fetchDebriefEvaluation(
   scenarioId: string,
   eventLog: CallEventItem[] = [],
-  callId?: string
+  callId?: string,
+  pastSummaries?: any[]
 ): Promise<DebriefEvaluationResponse> {
   const res = await fetch(`${API_BASE}/api/debrief`, {
     method: "POST",
@@ -787,6 +789,7 @@ export async function fetchDebriefEvaluation(
       scenario_id: scenarioId,
       events: eventLog,
       call_id: callId,
+      past_summaries: pastSummaries || [],
     }),
   });
 

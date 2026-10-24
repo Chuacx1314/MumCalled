@@ -11,6 +11,8 @@ import { PhoneDialerModal } from "./components/web/PhoneDialerModal";
 import { NSRCHotlineCallModal } from "./components/web/NSRCHotlineCallModal";
 import { BankHotlineCallModal } from "./components/web/BankHotlineCallModal";
 import { MockBrowserModal } from "./components/web/MockBrowserModal";
+import { PastCallsModal } from "./components/web/PastCallsModal";
+import type { PastCallRecord } from "./services/pastCallsService";
 import { DebugModal } from "./components/web/DebugModal";
 import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
 import { audioManager } from "./utils/audioEffects";
@@ -55,6 +57,8 @@ export function App() {
   const [isCallFrozen, setIsCallFrozen] = React.useState(false);
   const [dialedBankNumber, setDialedBankNumber] = React.useState("03-5891 4744");
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
+  const [isPastCallsOpen, setIsPastCallsOpen] = React.useState(false);
+  const [viewingPastDebrief, setViewingPastDebrief] = React.useState<PastCallRecord | null>(null);
   const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | HotlineTurnResponse | null>(null);
   const [collectedEvidence, setCollectedEvidence] = React.useState<{
     mule_bank: string;
@@ -446,6 +450,8 @@ export function App() {
             setIsMissionHubOpen(true);
           } else if (tab === "browser") {
             setIsBrowserOpen(true);
+          } else if (tab === "past_calls") {
+            setIsPastCallsOpen(true);
           } else if (tab === "debrief") {
             if (messages.length > 0 && debriefHistory.length === 0) {
               setDebriefHistory(
@@ -748,22 +754,42 @@ export function App() {
         callId={currentCallId}
       />
 
+      {/* Past Calls & Skill Mastery Modal */}
+      <PastCallsModal
+        isOpen={isPastCallsOpen}
+        onClose={() => {
+          setIsPastCallsOpen(false);
+          setActiveNavTab("chats");
+        }}
+        onOpenDebrief={(record) => {
+          setViewingPastDebrief(record);
+          setIsPastCallsOpen(false);
+          setIsDebriefOpen(true);
+        }}
+        onStartNewCall={() => {
+          setIsPastCallsOpen(false);
+          setIsMissionHubOpen(true);
+        }}
+      />
+
       {/* Post-Call Debrief Scorecard Modal */}
       <DebriefModal
         isOpen={isDebriefOpen}
         onClose={() => {
           setIsDebriefOpen(false);
+          setViewingPastDebrief(null);
           setActiveNavTab("chats");
           setCallMode("normal");
           setShowCallbackMumBanner(false);
         }}
         onRestart={handleRestartScenario}
-        callDuration={callDuration}
-        scenarioId={activeScenarioId}
+        callDuration={viewingPastDebrief?.call_duration || callDuration}
+        scenarioId={viewingPastDebrief?.scenario_id || activeScenarioId}
         conversationHistory={debriefHistory}
         language={language}
-        eventLog={lastCallEventLog}
-        callId={currentCallId}
+        eventLog={viewingPastDebrief?.event_log || lastCallEventLog}
+        callId={viewingPastDebrief?.call_id || currentCallId}
+        preloadedDebrief={viewingPastDebrief?.debrief || null}
       />
 
       {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}

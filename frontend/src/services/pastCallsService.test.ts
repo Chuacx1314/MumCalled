@@ -1,0 +1,148 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import {
+  savePastCall,
+  getPastCalls,
+  getPastSummaries,
+  computeSkillTrends,
+  computeCallScore,
+  clearPastCalls,
+  type PastCallRecord,
+} from "./pastCallsService";
+import type { DebriefEvaluationResponse } from "./api";
+
+describe("pastCallsService", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const mockDebrief1: DebriefEvaluationResponse = {
+    scenario_id: "pos_laju_fpx",
+    call_id: "call-1",
+    milestones: [
+      { id: "call_nsrc_997", goal: "Call 997", status: "missed", source: "NSRC" },
+      { id: "contact_bank_freeze", goal: "Contact bank", status: "reached", t_ms: 45000, time_formatted: "00:45", source: "ABM" },
+      { id: "reject_paid_recovery", goal: "Reject recovery", status: "reached", t_ms: 60000, source: "PDRM" },
+      { id: "stop_engaging_scammer", goal: "Stop talking", status: "reached", t_ms: 15000, source: "BNM" },
+    ],
+    timeline: [],
+    critique: [],
+    harmful_advice: [],
+    total_milestones: 4,
+    reached_count: 3,
+    late_count: 0,
+    missed_count: 1,
+  };
+
+  const mockDebrief2: DebriefEvaluationResponse = {
+    scenario_id: "pos_laju_fpx",
+    call_id: "call-2",
+    milestones: [
+      { id: "call_nsrc_997", goal: "Call 997", status: "reached", t_ms: 25000, time_formatted: "00:25", source: "NSRC" },
+      { id: "contact_bank_freeze", goal: "Contact bank", status: "reached", t_ms: 40000, time_formatted: "00:40", source: "ABM" },
+      { id: "reject_paid_recovery", goal: "Reject recovery", status: "reached", t_ms: 50000, source: "PDRM" },
+      { id: "stop_engaging_scammer", goal: "Stop talking", status: "reached", t_ms: 10000, source: "BNM" },
+    ],
+    timeline: [],
+    critique: [],
+    harmful_advice: [],
+    total_milestones: 4,
+    reached_count: 4,
+    late_count: 0,
+    missed_count: 0,
+  };
+
+  it("saves calls in localStorage and retrieves them after reload", () => {
+    const call1: PastCallRecord = {
+      call_id: "call-1",
+      date: "2026-10-24T10:00:00.000Z",
+      scenario_id: "pos_laju_fpx",
+      scenario_title: "Pos Laju Parcel Tax & Fake Maybank2u FPX",
+      call_duration: "01:15",
+      score: computeCallScore(mockDebrief1),
+      key_milestone_times: { call_nsrc_997: "Missed", contact_bank_freeze: "00:45" },
+      time_to_key_step: "00:45",
+      event_log: [{ t_ms: 0, actor: "mum", type: "call_started", payload: {} }],
+      debrief: mockDebrief1,
+      missed_milestones: ["call_nsrc_997"],
+      harmful_advice: [],
+    };
+
+    savePastCall(call1);
+
+    const calls = getPastCalls();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].call_id).toBe("call-1");
+    expect(calls[0].score).toBe(75);
+    expect(calls[0].time_to_key_step).toBe("00:45");
+  });
+
+  it("computes per-skill trends accurately across sequential calls", () => {
+    const call1: PastCallRecord = {
+      call_id: "call-1",
+      date: "2026-10-24T10:00:00.000Z",
+      scenario_id: "pos_laju_fpx",
+      scenario_title: "Pos Laju Parcel Tax",
+      call_duration: "01:30",
+      score: 75,
+      key_milestone_times: { call_nsrc_997: "Missed" },
+      time_to_key_step: "00:45",
+      event_log: [],
+      debrief: mockDebrief1,
+      missed_milestones: ["call_nsrc_997"],
+      harmful_advice: [],
+    };
+
+    const call2: PastCallRecord = {
+      call_id: "call-2",
+      date: "2026-10-24T11:00:00.000Z",
+      scenario_id: "pos_laju_fpx",
+      scenario_title: "Pos Laju Parcel Tax",
+      call_duration: "01:10",
+      score: 100,
+      key_milestone_times: { call_nsrc_997: "00:25" },
+      time_to_key_step: "00:25",
+      event_log: [],
+      debrief: mockDebrief2,
+      missed_milestones: [],
+      harmful_advice: [],
+    };
+
+    savePastCall(call1);
+    savePastCall(call2);
+
+    const trends = computeSkillTrends(getPastCalls());
+    expect(trends.length).toBeGreaterThan(0);
+
+    const nsrcTrend = trends.find((t) => t.skill_id === "rapid_nsrc_reporting");
+    expect(nsrcTrend).toBeDefined();
+    expect(nsrcTrend?.total_attempts).toBe(2);
+    expect(nsrcTrend?.success_rate).toBe(50);
+    expect(nsrcTrend?.trend_direction).toBe("improving");
+
+    const bankTrend = trends.find((t) => t.skill_id === "bank_containment");
+    expect(bankTrend).toBeDefined();
+    expect(bankTrend?.success_rate).toBe(100);
+  });
+
+  it("produces past summaries suitable for backend DebriefRequest", () => {
+    const call1: PastCallRecord = {
+      call_id: "call-1",
+      date: "2026-10-24T10:00:00.000Z",
+      scenario_id: "pos_laju_fpx",
+      scenario_title: "Pos Laju Parcel Tax",
+      call_duration: "01:30",
+      score: 75,
+      key_milestone_times: { call_nsrc_997: "Missed" },
+      event_log: [],
+      debrief: mockDebrief1,
+      missed_milestones: ["call_nsrc_997"],
+      harmful_advice: [],
+    };
+    savePastCall(call1);
+
+    const summaries = getPastSummaries();
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0].call_id).toBe("call-1");
+    expect(summaries[0].missed_milestones).toContain("call_nsrc_997");
+  });
+});

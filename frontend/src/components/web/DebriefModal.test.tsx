@@ -205,6 +205,49 @@ describe("Debrief Timeline & Milestone Results (Ticket 13)", () => {
     expect(screen.getByText(/Advised paying unverified recovery fee/i)).toBeDefined();
   });
 
+  it("opens old debrief directly using preloadedDebrief without refetching", async () => {
+    const preloaded = {
+      scenario_id: "pdrm_saman_vbs_zip",
+      call_id: "old-call-99",
+      milestones: [
+        {
+          id: "do_not_open_file",
+          goal: "Do not open or extract suspicious files",
+          status: "reached",
+          t_ms: 18000,
+          time_formatted: "00:18",
+          source: "JSJK [11]",
+        },
+      ],
+      timeline: [],
+      critique: [],
+      harmful_advice: [],
+      repeated_mistakes: ["Repeated mistake: Did not call NSRC 997, repeated from earlier call"],
+      total_milestones: 1,
+      reached_count: 1,
+      late_count: 0,
+      missed_count: 0,
+    };
+
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="00:45"
+        scenarioId="pdrm_saman_vbs_zip"
+        conversationHistory={[]}
+        preloadedDebrief={preloaded}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Do not open or extract suspicious files/i)).toBeDefined();
+      expect(screen.getByText(/Mistakes Repeated from Previous Calls/i)).toBeDefined();
+      expect(screen.getByText(/Repeated mistake: Did not call NSRC 997/i)).toBeDefined();
+    });
+  });
+
   it("renders debrief question box and displays answer from Debrief agent referring to this call", async () => {
     const { askDebriefQuestion } = await import("../../services/api");
     const { fireEvent } = await import("@testing-library/react");
