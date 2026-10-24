@@ -4,7 +4,6 @@ import {
   PhoneOff,
   Send,
   PhoneCall,
-  Sparkles,
   ShieldCheck,
   Copy,
   Check,
@@ -134,8 +133,8 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
   };
 
   // Send turn to Officer Agent
-  const handleSendMessage = async (textToSend?: string) => {
-    const msg = (textToSend || inputText).trim();
+  const handleSendMessage = async () => {
+    const msg = inputText.trim();
     if (!msg || isLoading) return;
 
     audioManager.stopSpeaking();
@@ -334,53 +333,6 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                 Golden Window Active
               </span>
             </div>
-
-            {/* Quick Action Chips (Step-by-Step Guidance) */}
-            {stage === "connected" && (
-              <div className="mb-2 space-y-1.5">
-                {/* Step 1 Quick Chip: Report emergency to Officer */}
-                {messages.length <= 1 && (
-                  <button
-                    onClick={() =>
-                      handleSendMessage(
-                        "Officer! My mother was scammed into transferring money to a fraudster account just now!"
-                      )
-                    }
-                    disabled={isLoading}
-                    className="w-full py-2 px-3 rounded-xl bg-blue-600/20 border border-blue-500/40 text-blue-200 text-xs flex items-center justify-between hover:bg-blue-600/30 transition active:scale-95 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-1.5 font-medium truncate">
-                      <Sparkles size={13} className="text-blue-400 shrink-0" />
-                      <span>Report: "My mother was scammed into transferring money!"</span>
-                    </span>
-                    <span className="text-[10px] font-bold bg-blue-500 text-white px-2 py-0.5 rounded-full shrink-0">
-                      Send
-                    </span>
-                  </button>
-                )}
-
-                {/* Step 2 Quick Chip: Submit Transfer Evidence */}
-                {messages.length > 1 && evidenceData && (
-                  <button
-                    onClick={() =>
-                      handleSendMessage(
-                        `Officer! Here are the transfer details: Recipient ${evidenceData.mule_bank || "CIMB Bank"} account ${evidenceData.mule_account || "7012984123"}, amount transferred ${evidenceData.loss_amount || "RM 4,850.00"}. Please issue the PayNet stop-payment freeze immediately!`
-                      )
-                    }
-                    disabled={isLoading}
-                    className="w-full py-2 px-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex items-center justify-between gap-2 hover:bg-amber-500/25 transition active:scale-95 cursor-pointer overflow-hidden"
-                  >
-                    <span className="flex items-center gap-1.5 font-medium min-w-0 flex-1 text-left truncate">
-                      <Sparkles size={13} className="text-amber-400 shrink-0" />
-                      <span className="truncate">Submit Evidence: {evidenceData.mule_bank} • {evidenceData.mule_account} • {evidenceData.loss_amount}</span>
-                    </span>
-                    <span className="text-[10px] font-bold bg-amber-500 text-slate-950 px-2.5 py-0.5 rounded-full shrink-0">
-                      Submit
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
 
             {/* Conversation Messages */}
             <div

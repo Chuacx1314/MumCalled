@@ -288,3 +288,4 @@
   - `cd frontend && npm run build`: passes.
   - Not run against a real AI key; all LLM tests use the scripted fake.
   - Review fix: hotline calls no longer fake a freeze on API error (neutral "Line busy" line, no freeze event). Removed `fetchInvestigation`, `evaluateSandboxVerdict`, `fetchDebriefGrade`, `InvestigateModal.tsx`, and the legacy grade fallback in `DebriefModal`.
+  - Review fix: removed every quick-reply / prefilled-answer chip from `NSRCHotlineCallModal` and `BankHotlineCallModal` (helper types their own replies; freeze must be earned). Added regression tests; backend 140 passed, vitest 36 passed (11 files), build passes.

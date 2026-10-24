@@ -4,7 +4,6 @@ import {
   PhoneOff,
   Send,
   PhoneCall,
-  Sparkles,
   ShieldCheck,
   Copy,
   Check,
@@ -221,8 +220,8 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   };
 
   // Send turn to Bank Fraud Desk Specialist
-  const handleSendMessage = async (textToSend?: string) => {
-    const msg = (textToSend || inputText).trim();
+  const handleSendMessage = async () => {
+    const msg = inputText.trim();
     if (!msg || isLoading) return;
 
     audioManager.stopSpeaking();
@@ -494,53 +493,6 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                 <span>Kill Switch Control</span>
               </span>
             </div>
-
-            {/* Quick Action Chips */}
-            {stage === "connected" && (
-              <div className="mb-2 space-y-1.5">
-                {messages.length <= 1 && (
-                  <button
-                    onClick={() =>
-                      handleSendMessage(
-                        `Emergency! My mother's account was compromised in a scam just now! Please freeze her account immediately!`
-                      )
-                    }
-                    disabled={isLoading}
-                    className="w-full py-2 px-3 rounded-xl bg-amber-600/20 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between hover:bg-amber-600/30 transition active:scale-95 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-1.5 font-medium truncate">
-                      <Sparkles size={13} className="text-amber-400 shrink-0" />
-                      <span>Report: "My mother's account was compromised, please freeze it!"</span>
-                    </span>
-                    <span className="text-[10px] font-bold bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full shrink-0">
-                      Send
-                    </span>
-                  </button>
-                )}
-
-                {messages.length > 1 && evidenceData && (
-                  <button
-                    onClick={() =>
-                      handleSendMessage(
-                        `Officer, please freeze account ${evidenceData.mule_account || evidenceData.account_number || "7012984123"} immediately! An unauthorized transfer of ${evidenceData.loss_amount || "RM 4,850.00"} occurred!`
-                      )
-                    }
-                    disabled={isLoading}
-                    className="w-full py-2 px-3 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-200 text-xs flex items-center justify-between gap-2 hover:bg-emerald-600/30 transition active:scale-95 cursor-pointer overflow-hidden"
-                  >
-                    <span className="flex items-center gap-1.5 font-medium min-w-0 flex-1 text-left truncate">
-                      <Sparkles size={13} className="text-emerald-400 shrink-0" />
-                      <span className="truncate">
-                        Submit: Account {evidenceData.mule_account || evidenceData.account_number} • Amount {evidenceData.loss_amount}
-                      </span>
-                    </span>
-                    <span className="text-[10px] font-bold bg-emerald-500 text-slate-950 px-2.5 py-0.5 rounded-full shrink-0">
-                      Submit Details
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
 
             {/* Conversation Messages with Person */}
             <div
