@@ -435,7 +435,7 @@ export function App() {
         setCallStatus("hidden");
         if (debriefHistory.length === 0) {
           setDebriefHistory([
-            { role: "assistant", content: "Undangan Perkahwinan: Sila pasang fail APK...", timestamp: "12:42" },
+            { role: "assistant", content: "Wedding invitation: Please install the APK file...", timestamp: "12:42" },
             { role: "user", content: "Mum! Don't install or open that file! It's a trojan virus!", timestamp: "12:43" },
             { role: "assistant", content: "Okay! I'll call 997 on Dad's old phone right now and ask them to freeze it! Bye for now!", timestamp: "12:44" },
           ]);
@@ -501,11 +501,6 @@ export function App() {
                     {nsrcFreezeOrder?.reference_id || "NSRC-2026-997812"}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 mt-1">
-                  {language === "chinese"
-                    ? "警长指令：请立即打回给 Mum 报喜，并确认其 Maybank Kill Switch 已锁死！"
-                    : "Insp. Rozlan: Call Mum back immediately to deliver the good news and confirm Maybank lock!"}
-                </p>
               </div>
             </div>
 
@@ -535,11 +530,6 @@ export function App() {
                     {bankFreezeOrder.reference_id || "MBB-FRD-992811"}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 mt-1">
-                  {language === "chinese"
-                    ? "银行指令：账户已紧急锁死，请立即通知 Mum 并在24小时内报警！"
-                    : "Bank Officer: Account locked. Return to Mum's call immediately and advise her to lodge a police report."}
-                </p>
               </div>
             </div>
 
