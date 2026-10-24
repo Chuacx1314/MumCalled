@@ -1,15 +1,91 @@
-import { describe, it, expect, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { SettingsModal } from "./SettingsModal";
+import { maskPrivacyText, fetchPrivacyDemo, type PrivacyMaskResponse } from "../../services/api";
 
 vi.mock("../../services/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../services/api")>();
-  return { ...actual, checkBackendHealth: vi.fn().mockResolvedValue(null) };
+  return {
+    ...actual,
+    checkBackendHealth: vi.fn().mockResolvedValue(null),
+    maskPrivacyText: vi.fn(),
+    fetchPrivacyDemo: vi.fn(),
+  };
 });
+
+const MASKED_TEXT =
+  "Hi Mum, my IC is [IC MASKED] and phone is [PHONE MASKED]. Please pay the fine of RM 300 to Maybank account [ACCOUNT MASKED] or email confirmation to [EMAIL MASKED]";
+
+const gatewayResponse: PrivacyMaskResponse = {
+  original_text: "raw",
+  masked_text: MASKED_TEXT,
+  gateway_url: "http://dlp.local/mask",
+  gateway_active: true,
+  entities_detected: ["ic", "phone", "account", "email"],
+};
+
+const regexResponse: PrivacyMaskResponse = {
+  original_text: "raw",
+  masked_text: "Hi Mum, my IC is [IC MASKED].",
+  gateway_url: null,
+  gateway_active: false,
+  entities_detected: ["ic"],
+};
 
 describe("SettingsModal English-only labels (F10-P1)", () => {
   it("renders no CJK characters in the default English flow", () => {
     const { container } = render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     expect(container.textContent).not.toMatch(/[一-鿿]/);
+  });
+});
+
+describe("SettingsModal masking demo results (F10-P2)", () => {
+  beforeEach(() => {
+    vi.mocked(maskPrivacyText).mockReset();
+    vi.mocked(fetchPrivacyDemo).mockReset();
+  });
+
+  it("shows no After box, badge or claim before any Simulate run", () => {
+    const { container } = render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    expect(screen.queryByText(/After \(What the Cloud AI receives\)/)).toBeNull();
+    expect(screen.queryByText(/items masked/)).toBeNull();
+    expect(screen.queryByText("Zero PII Leakage")).toBeNull();
+    expect(screen.queryByText(/Masked by:/)).toBeNull();
+    expect(container.textContent).not.toContain("[IC MASKED]");
+  });
+
+  it("keeps the After box hidden after loading the sample, before Simulate", async () => {
+    vi.mocked(fetchPrivacyDemo).mockResolvedValue({ ...gatewayResponse, original_text: "sample raw" });
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText("Load Malaysian Scam Evidence Sample"));
+    await screen.findByDisplayValue("sample raw");
+    expect(screen.queryByText(/After \(What the Cloud AI receives\)/)).toBeNull();
+    expect(screen.queryByText(/items masked/)).toBeNull();
+  });
+
+  it("after a Simulate run with a gateway set, shows the count, chips and gateway label", async () => {
+    vi.mocked(maskPrivacyText).mockResolvedValue(gatewayResponse);
+    const { container } = render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText("Simulate DLP Masking"));
+
+    expect(await screen.findByText("4 items masked")).toBeTruthy();
+    expect(screen.getByText("Masked by: DLP gateway")).toBeTruthy();
+    expect(screen.getByText("IC 1")).toBeTruthy();
+    expect(screen.getByText("PHONE 1")).toBeTruthy();
+    expect(screen.getByText("ACCOUNT 1")).toBeTruthy();
+    expect(screen.getByText("EMAIL 1")).toBeTruthy();
+    expect(container.textContent).toContain(MASKED_TEXT);
+    expect(screen.queryByText("Zero PII Leakage")).toBeNull();
+  });
+
+  it("after a Simulate run with no gateway, shows the built-in regex label", async () => {
+    vi.mocked(maskPrivacyText).mockResolvedValue(regexResponse);
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText("Simulate DLP Masking"));
+
+    expect(await screen.findByText("1 items masked")).toBeTruthy();
+    expect(screen.getByText("Masked by: built-in regex (gateway not set)")).toBeTruthy();
+    expect(screen.getByText("IC 1")).toBeTruthy();
+    expect(screen.queryByText("PHONE 1")).toBeNull();
   });
 });
