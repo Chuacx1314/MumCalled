@@ -370,8 +370,7 @@ export const DebugModal: React.FC<DebugModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-[#222d34] bg-[#1d272d] flex items-center justify-between text-xs text-[#8696a0]">
-          <span>💡 Tip: Click any modal to immediately launch and test its behavior.</span>
+        <div className="px-6 py-3 border-t border-[#222d34] bg-[#1d272d] flex items-center justify-end text-xs text-[#8696a0]">
           <button
             onClick={onClose}
             className="px-4 py-1.5 rounded-lg bg-[#202c33] hover:bg-[#2a3942] text-white font-medium transition cursor-pointer"
