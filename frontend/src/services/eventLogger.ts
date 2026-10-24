@@ -189,7 +189,13 @@ export function recordEvent(
   const actor = event.actor || "helper";
   const type = event.type as CallEventType;
   const payload = event.payload || {};
-  return globalEventLogger.record(actor, type, payload, event.t_ms);
+  const rec = globalEventLogger.record(actor, type, payload, event.t_ms);
+  if (callId) {
+    recordCallEvent(callId, rec).catch((err) => {
+      console.warn("Error dispatching event to backend:", err);
+    });
+  }
+  return rec;
 }
 
 export function getEventLog(): CallEventItem[] {

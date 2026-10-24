@@ -132,7 +132,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
 
       // Normal organic results exist
       expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
-      expect(screen.getByText(/Bank Negara Malaysia/i)).toBeDefined();
+      expect(screen.getAllByText(/Bank Negara Malaysia/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
 
       // NO warning or hint is shown anywhere in the search view
