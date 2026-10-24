@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MissionHubModal } from "./MissionHubModal";
 import type { ScenarioSummary } from "../../services/api";
 
@@ -33,6 +33,21 @@ const renderHub = (phase: "pre" | "post") =>
     />
   );
 
+const renderModal = () =>
+  render(
+    <MissionHubModal
+      isOpen={true}
+      onClose={vi.fn()}
+      scenarios={[]}
+      activeScenarioId="pos_laju_fpx"
+      onConfirmLaunch={vi.fn()}
+      onStartRandom={vi.fn()}
+      onGenerateScenario={vi.fn()}
+      isGenerating={false}
+      cooldownLeft={0}
+    />
+  );
+
 describe("MissionHubModal picker cards (F01-P2)", () => {
   it("shows neutral call title and situation label on the post-incident card", () => {
     const { container } = renderHub("post");
@@ -53,5 +68,35 @@ describe("MissionHubModal picker cards (F01-P2)", () => {
     const text = container.textContent ?? "";
     expect(text).not.toMatch(/Malicious|Phishing|Dropper|Hard|Normal|Reported Loss|RM 4,500/);
     expect(text).toContain('Mum: "Hello, did you see this?"');
+  });
+
+  it("never shows the news source citation on cards", () => {
+    const { container } = renderHub("post");
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/Verified Case Archive|CCID/);
+  });
+
+  it("footer shows the neutral call label, not the scenario title, after clicking a card", () => {
+    const { container } = renderHub("post");
+    fireEvent.click(screen.getByText("Call 1 of 2"));
+    expect(screen.getByText("Call 1 of 2 - Mum already paid")).toBeTruthy();
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("Pos Laju FPX Portal");
+    expect(text).not.toContain("PDRM Summons ZIP");
+  });
+});
+
+describe("MissionHubModal phase description (F01-P1)", () => {
+  it("shows a neutral fact, not advice, in the Pre-Incident phase", () => {
+    const { container } = renderModal();
+    expect(container.textContent).toContain("Mum has not paid yet");
+    expect(container.textContent).not.toMatch(/guide her|verify|kill switch|997/i);
+  });
+
+  it("shows a neutral fact, not advice, after switching to Post-Incident", () => {
+    const { container } = renderModal();
+    fireEvent.click(screen.getByText("Post-Incident"));
+    expect(container.textContent).toContain("Mum has already paid");
+    expect(container.textContent).not.toMatch(/kill switch|nsrc|997/i);
   });
 });

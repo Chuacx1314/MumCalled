@@ -214,13 +214,22 @@ export function App() {
     }
   };
 
-  // Sync turn dialogue into main chat thread
-  const handleTurnComplete = (userText: string, mumReply: string) => {
+  // Typed helper message during a call: show it in main chat once, when sent
+  const handleCallUserMessage = (text: string) => {
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
     setMessages((prev) => [
       ...prev,
-      { id: Date.now().toString() + "_u", sender: "user", text: userText, time: timeStr },
+      { id: Date.now().toString() + "_u", sender: "user", text, time: timeStr },
+    ]);
+  };
+
+  // Sync Mum's turn reply into main chat thread (the helper's message was added on send)
+  const handleTurnComplete = (_userText: string, mumReply: string) => {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    setMessages((prev) => [
+      ...prev,
       { id: Date.now().toString() + "_m", sender: "mum", text: mumReply, time: timeStr },
     ]);
   };
@@ -657,7 +666,7 @@ export function App() {
         }}
         onMinimize={() => setCallStatus("minimized")}
         onExpand={() => setCallStatus("active")}
-        onAdviceSent={handleSendMessage}
+        onAdviceSent={handleCallUserMessage}
         callDuration={callDuration}
         onDurationChange={(d) => setCallDuration(d)}
         scenarioId={activeScenarioId}

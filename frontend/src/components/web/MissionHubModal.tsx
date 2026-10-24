@@ -79,12 +79,12 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
         }
         if (res.is_existing) {
           setCrawlNotice({
-            text: `Threat already in library. Auto-selected [${res.title_en || res.title}].`,
+            text: "Threat already in library. Scenario selected.",
             isDuplicate: true,
           });
         } else {
           setCrawlNotice({
-            text: `Live threat crawled & scenario authored! Selected [${res.title_en || res.title}].`,
+            text: "Live threat crawled & scenario authored! Scenario selected.",
             isDuplicate: false,
           });
         }
@@ -212,8 +212,8 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
             <span className="w-1.5 h-1.5 rounded-full bg-[#00a884] shrink-0" />
             <span className="truncate">
               {selectedPhase === "pre_incident"
-                ? "Pre-Incident: Mum receives a suspicious file or link. Guide her to verify safely before opening."
-                : "Post-Incident: Funds transferred or passwords leaked. Trigger Bank Kill Switch and call NSRC 997."}
+                ? "Mum has not paid yet"
+                : "Mum has already paid"}
             </span>
           </div>
 
@@ -277,16 +277,10 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                     </p>
                   </div>
 
-                  {/* Card Bottom Meta: Mum snippet & citation */}
+                  {/* Card Bottom Meta: Mum snippet only (no news source, it hints at the scam type) */}
                   <div className="mt-3 pt-2.5 border-t border-[#26353d] flex items-center justify-between text-xs text-[#8696a0]">
                     <span className="truncate max-w-[200px]">
                       {scen.victim_name}: "{scen.preview_message}"
-                    </span>
-
-                    <span className="text-[11px] text-[#8696a0] truncate ml-2">
-                      {scen.news_source_citation
-                        ? scen.news_source_citation.replace("Verified Case Archive: ", "")
-                        : "CCID Advisory"}
                     </span>
                   </div>
                 </div>
@@ -308,7 +302,9 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
             <span className="h-2 w-2 rounded-full bg-[#25D366] shrink-0" />
             <span className="text-[#8696a0]">Selected:</span>
             <strong className="text-[#e9edef] font-medium truncate max-w-[320px] sm:max-w-[420px]">
-              {selectedScenarioObj?.title_en || selectedScenarioObj?.title || "Scenario Ready"}
+              {selectedScenarioObj
+                ? `Call ${callNumber(selectedScenarioObj)} of 2 - ${situationLabel(selectedScenarioObj)}`
+                : "Scenario Ready"}
             </strong>
           </div>
 
