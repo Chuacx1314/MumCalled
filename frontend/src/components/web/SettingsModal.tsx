@@ -30,6 +30,25 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
+// The backend reports each PII type once, so the count is a number of types.
+const maskTypeCountLabel = (n: number): string =>
+  n === 1 ? "1 type masked" : `${n} types masked`;
+
+const maskedByLabel = (r: PrivacyMaskResponse): string => {
+  if (r.masked_by === "gateway") {
+    return "Masked by: DLP gateway";
+  }
+  if (r.masked_by === "regex") {
+    return r.gateway_url
+      ? "Masked by: built-in regex (gateway unavailable)"
+      : "Masked by: built-in regex (gateway not set)";
+  }
+  // Older backend without masked_by: keep the original gateway_url logic.
+  return r.gateway_url
+    ? "Masked by: DLP gateway"
+    : "Masked by: built-in regex (gateway not set)";
+};
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
@@ -377,7 +396,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       After (What the Cloud AI receives):
                     </span>
                     <span className="text-[10px] text-gray-400 font-medium">
-                      {maskResponse.entities_detected.length} items masked
+                      {maskTypeCountLabel(maskResponse.entities_detected.length)}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-950/20 text-xs text-emerald-200 font-mono leading-relaxed break-words">
@@ -396,9 +415,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   )}
                   <p className="text-[10px] text-gray-400 font-mono pt-1">
-                    {maskResponse.gateway_url
-                      ? "Masked by: DLP gateway"
-                      : "Masked by: built-in regex (gateway not set)"}
+                    {maskedByLabel(maskResponse)}
                   </p>
                 </div>
               )}

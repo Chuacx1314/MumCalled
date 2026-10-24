@@ -32,6 +32,11 @@ const regexResponse: PrivacyMaskResponse = {
   entities_detected: ["ic"],
 };
 
+// Fixtures with the additive masked_by field (F10-P4).
+const gatewayByGateway: PrivacyMaskResponse = { ...gatewayResponse, masked_by: "gateway" };
+const regexWithGatewayUrl: PrivacyMaskResponse = { ...gatewayResponse, masked_by: "regex" };
+const regexNoGateway: PrivacyMaskResponse = { ...regexResponse, masked_by: "regex" };
+
 describe("SettingsModal English-only labels (F10-P1)", () => {
   it("renders no CJK characters in the default English flow", () => {
     const { container } = render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
@@ -48,7 +53,7 @@ describe("SettingsModal masking demo results (F10-P2)", () => {
   it("shows no After box, badge or claim before any Simulate run", () => {
     const { container } = render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     expect(screen.queryByText(/After \(What the Cloud AI receives\)/)).toBeNull();
-    expect(screen.queryByText(/items masked/)).toBeNull();
+    expect(screen.queryByText(/types? masked/)).toBeNull();
     expect(screen.queryByText("Zero PII Leakage")).toBeNull();
     expect(screen.queryByText(/Masked by:/)).toBeNull();
     expect(container.textContent).not.toContain("[IC MASKED]");
@@ -60,7 +65,7 @@ describe("SettingsModal masking demo results (F10-P2)", () => {
     fireEvent.click(screen.getByText("Load Malaysian Scam Evidence Sample"));
     await screen.findByDisplayValue("sample raw");
     expect(screen.queryByText(/After \(What the Cloud AI receives\)/)).toBeNull();
-    expect(screen.queryByText(/items masked/)).toBeNull();
+    expect(screen.queryByText(/types? masked/)).toBeNull();
   });
 
   it("after a Simulate run with a gateway set, shows the count, chips and gateway label", async () => {
@@ -68,7 +73,7 @@ describe("SettingsModal masking demo results (F10-P2)", () => {
     const { container } = render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     fireEvent.click(screen.getByText("Simulate DLP Masking"));
 
-    expect(await screen.findByText("4 items masked")).toBeTruthy();
+    expect(await screen.findByText("4 types masked")).toBeTruthy();
     expect(screen.getByText("Masked by: DLP gateway")).toBeTruthy();
     expect(screen.getByText("IC 1")).toBeTruthy();
     expect(screen.getByText("PHONE 1")).toBeTruthy();
@@ -83,9 +88,43 @@ describe("SettingsModal masking demo results (F10-P2)", () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     fireEvent.click(screen.getByText("Simulate DLP Masking"));
 
-    expect(await screen.findByText("1 items masked")).toBeTruthy();
+    expect(await screen.findByText("1 type masked")).toBeTruthy();
     expect(screen.getByText("Masked by: built-in regex (gateway not set)")).toBeTruthy();
     expect(screen.getByText("IC 1")).toBeTruthy();
     expect(screen.queryByText("PHONE 1")).toBeNull();
+  });
+});
+
+describe("SettingsModal masked_by labels (F10-P4)", () => {
+  beforeEach(() => {
+    vi.mocked(maskPrivacyText).mockReset();
+    vi.mocked(fetchPrivacyDemo).mockReset();
+  });
+
+  it("says DLP gateway only when masked_by is gateway", async () => {
+    vi.mocked(maskPrivacyText).mockResolvedValue(gatewayByGateway);
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText("Simulate DLP Masking"));
+
+    expect(await screen.findByText("Masked by: DLP gateway")).toBeTruthy();
+    expect(screen.queryByText(/gateway unavailable/)).toBeNull();
+  });
+
+  it("says gateway unavailable when the gateway is set but masked_by is regex", async () => {
+    vi.mocked(maskPrivacyText).mockResolvedValue(regexWithGatewayUrl);
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText("Simulate DLP Masking"));
+
+    expect(await screen.findByText("Masked by: built-in regex (gateway unavailable)")).toBeTruthy();
+    expect(screen.queryByText("Masked by: DLP gateway")).toBeNull();
+  });
+
+  it("says gateway not set when no gateway is configured and masked_by is regex", async () => {
+    vi.mocked(maskPrivacyText).mockResolvedValue(regexNoGateway);
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText("Simulate DLP Masking"));
+
+    expect(await screen.findByText("Masked by: built-in regex (gateway not set)")).toBeTruthy();
+    expect(screen.queryByText(/gateway unavailable/)).toBeNull();
   });
 });
