@@ -856,4 +856,26 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     fireEvent.click(back);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("renders no Chinese characters in the debrief or the training certificate (x04)", async () => {
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        onRetry={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={makeDebrief([R, R, R, R, R])}
+      />
+    );
+
+    await screen.findByRole("button", { name: "Choose another scenario" });
+    expect(document.body.textContent).not.toMatch(/[\u4e00-\u9fff]/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Defense Certificate" }));
+    expect(screen.getByTestId("certificate")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/[\u4e00-\u9fff]/);
+  });
 });
