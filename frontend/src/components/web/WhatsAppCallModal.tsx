@@ -26,7 +26,9 @@ import {
   FileText,
   ExternalLink,
   MoreHorizontal,
+  Globe,
 } from "lucide-react";
+import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
 import { sendChatTurn, type ChatMessageItem } from "../../services/api";
@@ -174,6 +176,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
   const [isChatDrawerOpen, setIsChatDrawerOpen] = React.useState(true);
+  const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [hasNewMessagePing, setHasNewMessagePing] = React.useState(false);
   const [language, setLanguage] = React.useState<string>(
     currentLanguage === "manglish" ? "english" : currentLanguage
@@ -1170,7 +1173,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none animate-in fade-in">
       {/* Main Calling Window Frame */}
-      <div className={`relative flex flex-col rounded-3xl border border-white/10 bg-[#111b21] shadow-2xl overflow-hidden transition-all duration-300 w-full ${isChatDrawerOpen ? "max-w-[880px] h-[92vh] max-h-[640px]" : "max-w-[620px] h-[540px]"}`}>
+      <div className={`relative flex flex-col rounded-3xl border border-white/10 bg-[#111b21] shadow-2xl overflow-hidden transition-all duration-300 w-full ${isBrowserOpen ? "max-w-[1240px] h-[94vh] max-h-[720px]" : isChatDrawerOpen ? "max-w-[880px] h-[92vh] max-h-[640px]" : "max-w-[620px] h-[540px]"}`}>
         
         {/* Top Window Titlebar (Screenshot 2 Match: WhatsApp, Lock, Window controls) */}
         <div className="flex h-10 items-center justify-between px-4 bg-[#182229] border-b border-white/5 select-none shrink-0">
@@ -1495,6 +1498,26 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 <PhoneCall className="h-4 w-4" />
               </button>
 
+              {/* Mock Browser Toggle Button (opens browser alongside call) */}
+              <button
+                onClick={() => {
+                  const nextState = !isBrowserOpen;
+                  setIsBrowserOpen(nextState);
+                  if (nextState) {
+                    setIsChatDrawerOpen(false); // Make space for browser alongside call
+                  }
+                }}
+                className={`relative flex items-center space-x-1.5 px-3.5 h-10 rounded-full transition cursor-pointer text-xs font-semibold ${
+                  isBrowserOpen
+                    ? "bg-blue-600 text-white shadow-lg ring-2 ring-blue-400"
+                    : "bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942]"
+                }`}
+                title={isBrowserOpen ? "Close Mock Browser" : "Open Mock Browser alongside call"}
+              >
+                <Globe className={`h-4 w-4 ${isBrowserOpen ? "text-white" : "text-blue-400"}`} />
+                <span className="hidden sm:inline">Browser</span>
+              </button>
+
               {/* Chat Drawer Toggle Button */}
               <button
                 onClick={() => {
@@ -1713,6 +1736,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   </button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Right Mock Browser Panel (opens alongside the call) */}
+          {isBrowserOpen && (
+            <div className="flex-1 min-w-[360px] md:min-w-[560px] border-l border-white/10 bg-[#182229] flex flex-col overflow-hidden animate-in slide-in-from-right-4 duration-200">
+              <MockBrowserView
+                scenarioId={scenarioId}
+                initialTool="semak_mule"
+                onClose={() => setIsBrowserOpen(false)}
+              />
             </div>
           )}
         </div>

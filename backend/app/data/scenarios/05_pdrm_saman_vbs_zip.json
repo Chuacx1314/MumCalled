@@ -142,7 +142,20 @@
       "trigger_guidance": "Mum extracts and runs the file if helper confirms it is safe, asks her to open the photos, or fails to instruct her not to extract."
     }
   ],
-  "golden_path": [],
+  "golden_path": [
+    {
+      "id": "do_not_open_file",
+      "goal": "Do not extract, open, or run the suspicious ZIP or script attachment",
+      "deadline_seconds": null,
+      "source": "Berita Harian / SAYS quoting JSJK director [11]: 'Do not install APKs from messages or email; once installed the criminal gets full access' (closest official source; none covers ZIP files)"
+    },
+    {
+      "id": "contact_bank_fraud_hotline",
+      "goal": "Call the bank's 24/7 fraud hotline if device compromise or exposure is suspected",
+      "deadline_seconds": null,
+      "source": "ABM / AIBIM [8]: 'reach out to their bank's 24/7 fraud hotline'; Maybank [7]: 'immediately call Maybank's 24/7 Fraud Hotline'"
+    }
+  ],
   "recovery_trap": {
     "trigger_turn": 3,
     "caller_name": "Traffic Notice Reminder",
