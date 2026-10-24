@@ -1,5 +1,5 @@
 import re
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 
 class PrivacyService:
     """
@@ -76,14 +76,14 @@ class PrivacyService:
         return result
 
     @classmethod
-    async def mask_text_async(cls, text: str) -> str:
+    async def mask_text_with_source_async(cls, text: str) -> Tuple[str, str]:
         """
-        Masks personal data before sending to any cloud LLM.
-        First attempts to pass text through the DLP gateway if configured;
-        if the gateway is unreachable or fails, falls back to the built-in regex masker.
+        Same as mask_text_async, but also reports who produced the output:
+        "gateway" only when the DLP gateway answered and its output was used,
+        otherwise "regex" (no gateway set, gateway error/timeout, or empty text).
         """
         if not text:
-            return ""
+            return "", "regex"
 
         from app.config import settings
         gateway_url = settings.DLP_GATEWAY_URL
@@ -97,9 +97,19 @@ class PrivacyService:
                         data = resp.json()
                         masked = data.get("masked_text", data.get("text"))
                         if masked is not None:
-                            return str(masked)
+                            return str(masked), "gateway"
             except Exception:
                 # Gateway unreachable: fall through to fallback_mask
                 pass
 
-        return cls.fallback_mask(text)
+        return cls.fallback_mask(text), "regex"
+
+    @classmethod
+    async def mask_text_async(cls, text: str) -> str:
+        """
+        Masks personal data before sending to any cloud LLM.
+        First attempts to pass text through the DLP gateway if configured;
+        if the gateway is unreachable or fails, falls back to the built-in regex masker.
+        """
+        masked, _ = await cls.mask_text_with_source_async(text)
+        return masked
