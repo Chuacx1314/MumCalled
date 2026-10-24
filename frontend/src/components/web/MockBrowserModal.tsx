@@ -71,7 +71,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   className = "",
 }) => {
   const [activeTab, setActiveTab] = useState<BrowserToolType>(initialTool);
-  const [urlInput, setUrlInput] = useState<string>("https://semakmule.rmp.gov.my/training");
+  const [urlInput, setUrlInput] = useState<string>("https://semakmule.training-browser.my/training");
 
   // Search Page & Recovery Trap State
   const [searchQuery, setSearchQuery] = useState<string>("recover scammed money fast malaysia");
@@ -111,11 +111,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     globalEventLogger.recordToolOpened(tool);
     setIsViewingAdPage(false);
     if (tool === "semak_mule") {
-      setUrlInput("https://semakmule.rmp.gov.my/training");
+      setUrlInput("https://semakmule.training-browser.my/training");
     } else if (tool === "domain_lookup") {
-      setUrlInput("https://whois.domain-lookup.my/training");
+      setUrlInput("https://whois.training-browser.my/training");
     } else if (tool === "file_scan") {
-      setUrlInput("https://filescan.virustotal-replica.my/training");
+      setUrlInput("https://filescan.training-browser.my/training");
     } else {
       setUrlInput(`https://search.training-browser.my/?q=${encodeURIComponent(activeSearchTerm)}`);
     }
@@ -428,7 +428,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           }`}
         >
           <FileCode className="h-3 w-3 text-purple-400" />
-          <span>File Scanner (VirusTotal)</span>
+          <span>File Scanner (training)</span>
         </button>
         <button
           onClick={() => handleSelectTab("search")}
@@ -437,7 +437,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           }`}
         >
           <Search className="h-3 w-3 text-amber-400" />
-          <span>Google Search</span>
+          <span>Search (training)</span>
         </button>
       </div>
 
@@ -933,7 +933,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           </div>
         )}
 
-        {/* Tab 3: File Scanner (VirusTotal replica) Training Copy */}
+        {/* Tab 3: File Scanner Training Copy */}
         {activeTab === "file_scan" && (
           <div className="max-w-2xl mx-auto space-y-4">
             {/* Top Mandatory Training Copy Warning Notice (NO LOGOS) */}
@@ -944,7 +944,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
                     Training copy
                   </span>
-                  <span>Simulasi Pengimbas Fail Forensik (VirusTotal Replica)</span>
+                  <span>Simulasi Pengimbas Fail Forensik (Training Copy)</span>
                 </div>
                 <p className="text-amber-200/80 text-[11px] leading-relaxed">
                   Ini adalah salinan latihan keselamatan. Tiada logo komersial digunakan. Imbas fail untuk mendedahkan jenis fail sebenar (real type) dan menyahsamarkan fail berbahaya.
@@ -1412,11 +1412,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 {/* 2. Normal / Organic Results */}
                 <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
                   <div className="text-xs text-emerald-400/90 font-mono">
-                    https://nsrc.gov.my/panduan-mangsa
+                    https://nsrc.training-browser.my/panduan-mangsa
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://nsrc.gov.my/panduan-mangsa", "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan")}
+                    onClick={() => handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
@@ -1430,11 +1430,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
                 <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
                   <div className="text-xs text-emerald-400/90 font-mono">
-                    https://www.bnm.gov.my/scam-alert
+                    https://bnm.training-browser.my/scam-alert
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://www.bnm.gov.my/scam-alert", "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan")}
+                    onClick={() => handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
@@ -1448,11 +1448,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
                 <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
                   <div className="text-xs text-emerald-400/90 font-mono">
-                    https://semakmule.rmp.gov.my
+                    https://semakmule.training-browser.my
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOrganicClick("https://semakmule.rmp.gov.my", "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer")}
+                    onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer")}
                     className="text-left group cursor-pointer block"
                   >
                     <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
