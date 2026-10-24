@@ -1,12 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Globe,
-  Lock,
   ArrowLeft,
-  ArrowRight,
   RotateCw,
-  Home,
-  Bookmark,
   Shield,
   Search,
   FileCode,
@@ -49,19 +45,61 @@ const searchUrl = (term: string) =>
 // Words that make the search page show the recovery ad (case-insensitive).
 const RECOVERY_QUERY_PATTERN = /recover|get money back|refund|scam|pulih|lost money/i;
 
-/* Neutral amber card for unknown inputs: never a green "safe" verdict */
+/* Page-area tokens (light "website" look). Set as CSS vars on the page area; each tool sets its own --accent. */
+const PAGE_VARS = {
+  "--page-bg": "#ffffff",
+  "--page-section": "#f5f6f8",
+  "--page-border": "#d6dae1",
+  "--page-ink": "#1b2230",
+  "--page-muted": "#4a5466",
+} as React.CSSProperties;
+
+const TOOL_ACCENT: Record<BrowserToolType, string> = {
+  semak_mule: "#1f3a68",
+  domain_lookup: "#0f5f5f",
+  file_scan: "#4a3d8a",
+  search: "#1a4fd6",
+};
+
+const TOOL_TABS: { tool: BrowserToolType; label: string }[] = [
+  { tool: "semak_mule", label: "Semak Mule" },
+  { tool: "domain_lookup", label: "Domain WHOIS" },
+  { tool: "file_scan", label: "File Scanner" },
+  { tool: "search", label: "Search" },
+];
+
+/* Visible focus rings (2px, offset 2px). Page uses the tool accent; the dark chrome uses a light blue. */
+const FOCUS_PAGE =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent)]";
+const FOCUS_CHROME =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
+
+const PANEL = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-4 space-y-3.5";
+const FIELD_LABEL = "block text-sm font-semibold text-[var(--page-ink)] mb-1";
+const FIELD_INPUT = `w-full rounded border border-[var(--page-border)] bg-white px-3 py-2 text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`;
+const BTN_PRIMARY = `rounded bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 ${FOCUS_PAGE}`;
+const BTN_SECONDARY = `rounded border border-[var(--page-border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`;
+const RESULT_CARD = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-4 space-y-3";
+const RESULT_HEADER = "flex items-center gap-3 border-b border-[var(--page-border)] pb-2.5";
+const RESULT_TITLE = "text-[20px] font-semibold text-[var(--page-ink)]";
+const RESULT_GRID = "grid grid-cols-2 gap-3 rounded border border-[var(--page-border)] bg-white p-3 text-sm";
+const RESULT_LABEL = "block text-xs text-[var(--page-muted)]";
+const RESULT_NOTE = "rounded border border-[var(--page-border)] bg-white p-2.5 text-sm text-[var(--page-ink)]";
+const ERROR_BOX = "flex items-center gap-2 rounded border border-red-700/40 bg-red-50 p-2.5 text-sm text-red-900";
+
+/* Neutral card for unknown inputs: amber, never a green "safe" verdict */
 const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, query }) => (
-  <div className="rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 space-y-3 shadow-lg" data-testid="no-record-card">
-    <div className="flex items-center space-x-3 border-b border-amber-800/40 pb-2.5">
-      <AlertTriangle className="h-6 w-6 text-amber-400 shrink-0" />
+  <div className="rounded border border-[#c9a227] bg-[#fff7e0] p-4 space-y-3" data-testid="no-record-card">
+    <div className="flex items-center gap-3 border-b border-[#e6d28a] pb-2.5">
+      <AlertTriangle className="h-6 w-6 text-[#5c4400] shrink-0" aria-hidden="true" />
       <div>
-        <h2 className="text-sm font-bold text-amber-300">No record in this training copy.</h2>
-        <p className="text-xs text-amber-200/80">{detail}</p>
+        <h2 className="text-[20px] font-semibold text-[#1b2230]">No record in this training copy.</h2>
+        <p className="text-sm text-[#5c4400]">{detail}</p>
       </div>
     </div>
-    <div className="text-xs bg-black/20 p-3 rounded-lg border border-amber-900/30">
-      <span className="text-slate-400 block text-[11px]">Input:</span>
-      <span className="text-white font-mono break-all">{query}</span>
+    <div className="rounded border border-[var(--page-border)] bg-white p-3 text-sm">
+      <span className="block text-xs text-[var(--page-muted)]">Input:</span>
+      <span className="font-mono text-[var(--page-ink)] break-all">{query}</span>
     </div>
   </div>
 );
@@ -310,231 +348,131 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   return (
     <div
       className={`flex flex-col h-full w-full bg-[#1e222d] text-gray-200 overflow-hidden font-sans select-text ${className}`}
-      /* Keys typed in the browser must not reach window-level listeners (e.g. the 997 dialer keypad) */
-      onKeyDown={(e) => e.stopPropagation()}
+      /* Keys typed in the browser must not reach window-level listeners (e.g. the 997 dialer keypad).
+         Escape is let through so the modal can close. */
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") e.stopPropagation();
+      }}
     >
-      {/* Top Browser Chrome: Tabs & Window Controls */}
-      <div className="flex items-center justify-between bg-[#13161c] px-3 pt-2 border-b border-black/40 shrink-0">
-        <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar">
-          {/* Tab 1: Semak Mule */}
-          <button
-            onClick={() => handleSelectTab("semak_mule")}
-            className={`flex items-center space-x-2 px-3 py-1.5 rounded-t-lg text-xs font-medium transition cursor-pointer ${
-              activeTab === "semak_mule"
-                ? "bg-[#1e222d] text-white border-t-2 border-[#3b82f6]"
-                : "bg-transparent text-gray-400 hover:bg-white/5 hover:text-gray-200"
-            }`}
-          >
-            <Shield className="h-3.5 w-3.5 text-blue-400 shrink-0" />
-            <span className="truncate max-w-[140px]">Semak Mule</span>
-            <span className="text-[10px] px-1 py-0.2 bg-amber-500/20 text-amber-300 rounded font-mono">Training</span>
-          </button>
+      {/* Chrome: one slim row of tabs and the address field (app's dark frame) */}
+      <div className="flex items-center gap-2 bg-[#13161c] px-2 py-1.5 border-b border-black/40 shrink-0">
+        <div role="tablist" aria-label="Training tools" className="flex items-center gap-0.5 shrink-0 overflow-x-auto no-scrollbar">
+          {TOOL_TABS.map(({ tool, label }) => {
+            const active = activeTab === tool;
+            return (
+              <button
+                key={tool}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectTab(tool)}
+                style={{ borderBottomColor: active ? TOOL_ACCENT[tool] : "transparent" }}
+                className={`shrink-0 whitespace-nowrap rounded-t border-b-2 px-3 py-1.5 text-xs font-medium cursor-pointer transition ${FOCUS_CHROME} ${
+                  active ? "bg-white text-[#1b2230]" : "text-gray-300 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Tab 2: Domain Lookup */}
+        {isViewingAdPage && (
           <button
-            onClick={() => handleSelectTab("domain_lookup")}
-            className={`flex items-center space-x-2 px-3 py-1.5 rounded-t-lg text-xs font-medium transition cursor-pointer ${
-              activeTab === "domain_lookup"
-                ? "bg-[#1e222d] text-white border-t-2 border-[#3b82f6]"
-                : "bg-transparent text-gray-400 hover:bg-white/5 hover:text-gray-200"
-            }`}
+            type="button"
+            onClick={handleBack}
+            aria-label="Back"
+            title="Back"
+            className={`shrink-0 p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition cursor-pointer ${FOCUS_CHROME}`}
           >
-            <Globe className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate max-w-[130px]">Domain WHOIS</span>
-            <span className="text-[10px] px-1 py-0.2 bg-amber-500/20 text-amber-300 rounded font-mono">Training</span>
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            if (activeTab === "semak_mule" && queryValue) {
+              handleSemakSearch();
+            } else if (activeTab === "domain_lookup" && domainQuery) {
+              handleDomainSearch();
+            } else if (activeTab === "file_scan" && fileQuery) {
+              handleFileSearch();
+            }
+          }}
+          aria-label="Reload"
+          title="Reload"
+          className={`shrink-0 p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition cursor-pointer ${FOCUS_CHROME}`}
+        >
+          <RotateCw className={`h-3.5 w-3.5 ${isLoading ? "motion-safe:animate-spin text-blue-400" : ""}`} aria-hidden="true" />
+        </button>
 
-          {/* Tab 3: File Scanner */}
-          <button
-            onClick={() => handleSelectTab("file_scan")}
-            className={`flex items-center space-x-2 px-3 py-1.5 rounded-t-lg text-xs font-medium transition cursor-pointer ${
-              activeTab === "file_scan"
-                ? "bg-[#1e222d] text-white border-t-2 border-[#3b82f6]"
-                : "bg-transparent text-gray-400 hover:bg-white/5 hover:text-gray-200"
-            }`}
-          >
-            <FileCode className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-            <span className="truncate max-w-[120px]">File Scanner</span>
-            <span className="text-[10px] px-1 py-0.2 bg-amber-500/20 text-amber-300 rounded font-mono">Training</span>
-          </button>
-
-          {/* Tab 4: Web Search */}
-          <button
-            onClick={() => handleSelectTab("search")}
-            className={`flex items-center space-x-2 px-3 py-1.5 rounded-t-lg text-xs font-medium transition cursor-pointer ${
-              activeTab === "search"
-                ? "bg-[#1e222d] text-white border-t-2 border-[#3b82f6]"
-                : "bg-transparent text-gray-400 hover:bg-white/5 hover:text-gray-200"
-            }`}
-          >
-            <Search className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-            <span className="truncate max-w-[110px]">Search</span>
-          </button>
+        <div className="flex flex-1 min-w-0 items-center rounded border border-white/10 bg-[#0d1015] px-3 py-1 text-xs font-mono text-gray-300">
+          <Globe className="h-3 w-3 mr-2 shrink-0 text-gray-400" aria-hidden="true" />
+          <span className="truncate">{urlInput}</span>
         </div>
 
         {onClose && (
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer ml-2"
+            aria-label="Close browser"
             title="Close Browser"
+            className={`shrink-0 p-1 rounded text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer ${FOCUS_CHROME}`}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {/* Navigation & Address Bar */}
-      <div className="flex items-center space-x-2 bg-[#1e222d] px-3 py-2 border-b border-white/5 shrink-0">
-        <div className="flex items-center space-x-1 text-gray-400">
-          <button
-            onClick={handleBack}
-            className="p-1 rounded hover:bg-white/5 hover:text-white transition cursor-pointer"
-            title="Back"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-          </button>
-          <button className="p-1 rounded hover:bg-white/5 hover:text-white transition" title="Forward">
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => {
-              if (activeTab === "semak_mule" && queryValue) {
-                handleSemakSearch();
-              } else if (activeTab === "domain_lookup" && domainQuery) {
-                handleDomainSearch();
-              } else if (activeTab === "file_scan" && fileQuery) {
-                handleFileSearch();
-              }
-            }}
-            className="p-1 rounded hover:bg-white/5 hover:text-white transition"
-            title="Reload"
-          >
-            <RotateCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin text-blue-400" : ""}`} />
-          </button>
-          <button
-            onClick={() => handleSelectTab("semak_mule")}
-            className="p-1 rounded hover:bg-white/5 hover:text-white transition"
-            title="Home"
-          >
-            <Home className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* URL Input Bar */}
-        <div className="flex-1 flex items-center bg-[#13161c] px-3 py-1 rounded-md border border-white/10 text-xs font-mono text-gray-300">
-          <Lock className="h-3 w-3 text-emerald-400 mr-2 shrink-0" />
-          <span className="truncate">{urlInput}</span>
-        </div>
+      {/* One training ribbon, directly under the chrome, on every tool */}
+      <div role="note" className="shrink-0 border-b border-[#d6dae1] bg-[#fff7e0] px-3 py-1 text-xs font-semibold text-[#5c4400]">
+        Training copy. Not a real government website.
       </div>
 
-      {/* Bookmarks Bar */}
-      <div className="flex items-center space-x-2 bg-[#171b24] px-3 py-1 border-b border-white/5 text-[11px] text-gray-300 overflow-x-auto no-scrollbar shrink-0">
-        <span className="text-gray-500 flex items-center mr-1">
-          <Bookmark className="h-3 w-3 mr-1" /> Bookmarks:
-        </span>
-        <button
-          onClick={() => handleSelectTab("semak_mule")}
-          className={`flex items-center space-x-1 px-2 py-0.5 rounded hover:bg-white/10 transition cursor-pointer ${
-            activeTab === "semak_mule" ? "bg-white/10 text-blue-300 font-semibold" : ""
-          }`}
-        >
-          <Shield className="h-3 w-3 text-blue-400" />
-          <span>Semak Mule (training copy)</span>
-        </button>
-        <button
-          onClick={() => handleSelectTab("domain_lookup")}
-          className={`flex items-center space-x-1 px-2 py-0.5 rounded hover:bg-white/10 transition cursor-pointer ${
-            activeTab === "domain_lookup" ? "bg-white/10 text-emerald-300 font-semibold" : ""
-          }`}
-        >
-          <Globe className="h-3 w-3 text-emerald-400" />
-          <span>Domain Lookup (WHOIS)</span>
-        </button>
-        <button
-          onClick={() => handleSelectTab("file_scan")}
-          className={`flex items-center space-x-1 px-2 py-0.5 rounded hover:bg-white/10 transition cursor-pointer ${
-            activeTab === "file_scan" ? "bg-white/10 text-purple-300 font-semibold" : ""
-          }`}
-        >
-          <FileCode className="h-3 w-3 text-purple-400" />
-          <span>File Scanner (training)</span>
-        </button>
-        <button
-          onClick={() => handleSelectTab("search")}
-          className={`flex items-center space-x-1 px-2 py-0.5 rounded hover:bg-white/10 transition cursor-pointer ${
-            activeTab === "search" ? "bg-white/10 text-amber-300 font-semibold" : ""
-          }`}
-        >
-          <Search className="h-3 w-3 text-amber-400" />
-          <span>Search (training)</span>
-        </button>
-      </div>
-
-      {/* Webpage Content Body */}
-      <div className="flex-1 overflow-y-auto bg-[#0f172a] text-slate-100 p-3 sm:p-5">
+      {/* Web page area: always a plain light website */}
+      <div
+        className="flex-1 overflow-y-auto bg-[var(--page-bg)] p-3 text-[15px] leading-normal text-[var(--page-ink)] sm:p-5"
+        style={{ ...PAGE_VARS, "--accent": TOOL_ACCENT[activeTab] } as React.CSSProperties}
+      >
         {activeTab === "semak_mule" && (
           <div className="max-w-2xl mx-auto space-y-4">
-            {/* Top Mandatory Training Copy Warning Notice (NO LOGOS) */}
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-start space-x-3 text-amber-200">
-              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold flex items-center space-x-2">
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
-                    Training copy
-                  </span>
-                  <span>SemakMule Portal Simulation</span>
-                </div>
-                <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  This is a safety training copy. No official government logos are used. Check the account or phone number the caller gave you.
+            <section className={PANEL}>
+              <header className="border-b border-[var(--page-border)] pb-3">
+                <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[var(--accent)]">
+                  <Shield className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>SEMAKMULE</span>
+                </h1>
+                <p className="text-sm text-[var(--page-muted)]">
+                  Mule Account & Scammer Phone Number Database (Training Copy)
                 </p>
-              </div>
-            </div>
+              </header>
 
-            {/* Portal Header Card */}
-            <div className="rounded-xl bg-[#1e293b] border border-slate-700/60 p-4 shadow-lg">
-              <div className="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
-                <div>
-                  <h1 className="text-lg font-bold text-white tracking-wide flex items-center space-x-2">
-                    <Shield className="h-5 w-5 text-blue-400" />
-                    <span>SEMAKMULE</span>
-                  </h1>
-                  <p className="text-xs text-slate-400">
-                    Mule Account & Scammer Phone Number Database (Training Copy)
-                  </p>
-                </div>
-                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
-                  Online • Database Active
-                </span>
-              </div>
-
-              {/* Category Radio Pills */}
-              <div className="mb-4">
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Search Category:
-                </label>
+              {/* Category choice */}
+              <div>
+                <label className={FIELD_LABEL}>Search Category:</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setCategory("bank_account")}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center justify-center space-x-2 ${
+                    className={`py-2 px-3 rounded border text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 ${FOCUS_PAGE} ${
                       category === "bank_account"
-                        ? "bg-blue-600 border-blue-500 text-white shadow"
-                        : "bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200"
+                        ? "bg-[var(--accent)] border-[var(--accent)] text-white"
+                        : "bg-white border-[var(--page-border)] text-[var(--page-ink)]"
                     }`}
                   >
-                    <Building2 className="h-4 w-4" />
+                    <Building2 className="h-4 w-4" aria-hidden="true" />
                     <span>Bank Account Number</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setCategory("phone_number")}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center justify-center space-x-2 ${
+                    className={`py-2 px-3 rounded border text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 ${FOCUS_PAGE} ${
                       category === "phone_number"
-                        ? "bg-blue-600 border-blue-500 text-white shadow"
-                        : "bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200"
+                        ? "bg-[var(--accent)] border-[var(--accent)] text-white"
+                        : "bg-white border-[var(--page-border)] text-[var(--page-ink)]"
                     }`}
                   >
-                    <User className="h-4 w-4" />
+                    <User className="h-4 w-4" aria-hidden="true" />
                     <span>Phone Number</span>
                   </button>
                 </div>
@@ -544,13 +482,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               <form onSubmit={handleSemakSearch} className="space-y-3.5">
                 {category === "bank_account" && (
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Select Bank:
-                    </label>
+                    <label className={FIELD_LABEL}>Select Bank:</label>
                     <select
                       value={selectedBank}
                       onChange={(e) => setSelectedBank(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                      className={`w-full rounded border border-[var(--page-border)] bg-white px-3 py-2 text-sm text-[var(--page-ink)] ${FOCUS_PAGE}`}
                     >
                       <option value="CIMB Bank">CIMB Bank</option>
                       <option value="Maybank">Malayan Banking Berhad (Maybank)</option>
@@ -565,146 +501,122 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    {category === "bank_account"
-                      ? "Bank Account Number:"
-                      : "Scammer Phone Number:"}
+                  <label className={FIELD_LABEL}>
+                    {category === "bank_account" ? "Bank Account Number:" : "Scammer Phone Number:"}
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       value={queryValue}
                       onChange={(e) => setQueryValue(e.target.value)}
-                      placeholder={
-                        category === "bank_account"
-                          ? "Enter account number"
-                          : "Enter phone number"
-                      }
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                      placeholder={category === "bank_account" ? "Enter account number" : "Enter phone number"}
+                      className={`${FIELD_INPUT} pr-10 font-mono`}
                     />
-                    <Hash className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
+                    <Hash className="absolute right-3 top-3 h-4 w-4 text-[var(--page-muted)]" aria-hidden="true" />
                   </div>
                 </div>
 
-                {/* Government Captcha Flow */}
+                {/* Captcha */}
                 <div className="grid grid-cols-2 gap-3 items-end">
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Security Code (Captcha):
-                    </label>
-                    <div className="flex items-center space-x-2">
-                      <div className="bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 font-mono text-base font-bold tracking-widest text-amber-400 select-none">
+                    <label className={FIELD_LABEL}>Security Code (Captcha):</label>
+                    <div className="flex items-center gap-2">
+                      <div className="rounded border border-[var(--page-border)] bg-white px-3 py-2 font-mono text-base font-bold tracking-widest text-[var(--page-ink)] select-none">
                         {captchaCode}
                       </div>
                       <button
                         type="button"
                         onClick={handleRefreshCaptcha}
-                        className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700"
+                        className={`rounded border border-[var(--page-border)] bg-white p-2 text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`}
                         title="Refresh code"
+                        aria-label="Refresh code"
                       >
-                        <RotateCw className="h-4 w-4" />
+                        <RotateCw className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Enter the code above:
-                    </label>
+                    <label className={FIELD_LABEL}>Enter the code above:</label>
                     <input
                       type="text"
                       value={captchaInput}
                       onChange={(e) => setCaptchaInput(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-blue-500"
+                      className={`${FIELD_INPUT} font-mono`}
                     />
                   </div>
                 </div>
 
                 {errorMsg && (
-                  <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center space-x-2">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                  <div className={ERROR_BOX}>
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                     <span>{errorMsg}</span>
                   </div>
                 )}
 
-                {/* Form Buttons */}
-                <div className="flex items-center space-x-3 pt-2">
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="flex-1 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer flex items-center justify-center space-x-2 shadow-md"
-                  >
+                <div className="flex items-center gap-3 pt-2">
+                  <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1 flex items-center justify-center gap-2`}>
                     {isLoading ? (
                       <>
-                        <RotateCw className="h-4 w-4 animate-spin" />
+                        <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
                         <span>Checking Database...</span>
                       </>
                     ) : (
                       <>
-                        <FileSearch className="h-4 w-4" />
+                        <FileSearch className="h-4 w-4" aria-hidden="true" />
                         <span>CHECK</span>
                       </>
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
-                  >
+                  <button type="button" onClick={handleReset} className={BTN_SECONDARY}>
                     Reset
                   </button>
                 </div>
               </form>
-            </div>
+            </section>
 
             {/* Results Section */}
             {hasQueried && lookupResult && (
-              <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
                 {lookupResult.found && (lookupResult.result?.reports > 0 || lookupResult.result?.status === "reported") ? (
                   /* One neutral box for a found account record: facts only, no verdict colour */
-                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
-                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
-                      <Shield className="h-6 w-6 text-slate-400 shrink-0" />
-                      <div>
-                        <h2 className="text-sm font-bold text-slate-200">Account record</h2>
-                      </div>
+                  <div className={RESULT_CARD}>
+                    <div className={RESULT_HEADER}>
+                      <Shield className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                      <h2 className={RESULT_TITLE}>Account record</h2>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
+                    <div className={RESULT_GRID}>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Number of Police Reports:</span>
-                        <span className="text-slate-200 font-bold">
+                        <span className={RESULT_LABEL}>Number of Police Reports:</span>
+                        <span className="font-semibold text-[var(--page-ink)]">
                           {recordValue(lookupResult.result?.reports, (n) => `${n} Reports`)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Bank:</span>
-                        <span className="text-slate-200">
-                          {recordValue(lookupResult.result?.bank)}
-                        </span>
+                        <span className={RESULT_LABEL}>Bank:</span>
+                        <span className="text-[var(--page-ink)]">{recordValue(lookupResult.result?.bank)}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Account Number:</span>
-                        <span className="text-white font-mono">
+                        <span className={RESULT_LABEL}>Account Number:</span>
+                        <span className="font-mono text-[var(--page-ink)]">
                           {lookupResult.result?.account || queryValue}
                         </span>
                       </div>
                       {lookupResult.result?.holder_name && (
                         <div className="col-span-2">
-                          <span className="text-slate-400 block text-[11px]">Account Holder Name:</span>
-                          <span className="text-slate-200 font-semibold">
-                            {lookupResult.result.holder_name}
-                          </span>
+                          <span className={RESULT_LABEL}>Account Holder Name:</span>
+                          <span className="font-semibold text-[var(--page-ink)]">{lookupResult.result.holder_name}</span>
                         </div>
                       )}
                     </div>
 
                     {lookupResult.result?.warning && (
-                      <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-300 space-y-1">
-                        <div className="font-bold flex items-center space-x-1.5 text-slate-300">
-                          <AlertCircle className="h-4 w-4 shrink-0" />
+                      <div className={`${RESULT_NOTE} space-y-1`}>
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span>Remarks:</span>
                         </div>
-                        <p className="text-[11px] leading-relaxed">{lookupResult.result.warning}</p>
+                        <p className="leading-relaxed">{lookupResult.result.warning}</p>
                       </div>
                     )}
                   </div>
@@ -717,136 +629,98 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           </div>
         )}
 
-        {/* Tab 2: Domain Lookup (WHOIS) Training Copy */}
+        {/* Tab 2: Domain Lookup (WHOIS) */}
         {activeTab === "domain_lookup" && (
           <div className="max-w-2xl mx-auto space-y-4">
-            {/* Top Mandatory Training Copy Warning Notice (NO LOGOS) */}
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-start space-x-3 text-amber-200">
-              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold flex items-center space-x-2">
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
-                    Training copy
-                  </span>
-                  <span>Domain WHOIS & DNS Lookup Simulation</span>
-                </div>
-                <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  This is a training copy. No official or commercial logos are used.
+            <section className={PANEL}>
+              <header className="border-b border-[var(--page-border)] pb-3">
+                <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[var(--accent)]">
+                  <Globe className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>DOMAIN WHOIS LOOKUP</span>
+                </h1>
+                <p className="text-sm text-[var(--page-muted)]">
+                  Domain Registration & Website Age Database (Training Copy)
                 </p>
-              </div>
-            </div>
-
-            {/* Domain Search Card */}
-            <div className="rounded-xl bg-[#1e293b] border border-slate-700/60 p-4 shadow-lg">
-              <div className="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
-                <div>
-                  <h1 className="text-lg font-bold text-white tracking-wide flex items-center space-x-2">
-                    <Globe className="h-5 w-5 text-emerald-400" />
-                    <span>DOMAIN WHOIS LOOKUP</span>
-                  </h1>
-                  <p className="text-xs text-slate-400">
-                    Domain Registration & Website Age Database (Training Copy)
-                  </p>
-                </div>
-                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
-                  WHOIS Server Online
-                </span>
-              </div>
+              </header>
 
               <form onSubmit={handleDomainSearch} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Domain Name or Full Link URL:
-                  </label>
+                  <label className={FIELD_LABEL}>Domain Name or Full Link URL:</label>
                   <div className="relative">
                     <input
                       type="text"
                       value={domainQuery}
                       onChange={(e) => setDomainQuery(e.target.value)}
                       placeholder="Enter a domain or full link"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+                      className={`${FIELD_INPUT} pr-10 font-mono`}
                     />
-                    <Globe className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
+                    <Globe className="absolute right-3 top-3 h-4 w-4 text-[var(--page-muted)]" aria-hidden="true" />
                   </div>
                 </div>
 
                 {errorMsg && (
-                  <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center space-x-2">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                  <div className={ERROR_BOX}>
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                     <span>{errorMsg}</span>
                   </div>
                 )}
 
-                <div className="flex items-center space-x-3 pt-1">
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer flex items-center justify-center space-x-2 shadow-md"
-                  >
+                <div className="flex items-center gap-3 pt-1">
+                  <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1 flex items-center justify-center gap-2`}>
                     {isLoading ? (
                       <>
-                        <RotateCw className="h-4 w-4 animate-spin" />
+                        <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
                         <span>Searching Domain Records...</span>
                       </>
                     ) : (
                       <>
-                        <FileSearch className="h-4 w-4" />
+                        <FileSearch className="h-4 w-4" aria-hidden="true" />
                         <span>CHECK DOMAIN / LOOKUP WHOIS</span>
                       </>
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleDomainReset}
-                    className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
-                  >
+                  <button type="button" onClick={handleDomainReset} className={BTN_SECONDARY}>
                     Reset
                   </button>
                 </div>
               </form>
-            </div>
+            </section>
 
             {/* Domain Results Section */}
             {hasQueried && lookupResult && (
-              <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
                 {!lookupResult.found ? (
                   <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
                 ) : (
                   /* One neutral box for every found record: facts only, no verdict colour */
-                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
-                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
-                      <Globe className="h-6 w-6 text-slate-400 shrink-0" />
-                      <div>
-                        <h2 className="text-sm font-bold text-slate-200">Domain record</h2>
-                      </div>
+                  <div className={RESULT_CARD}>
+                    <div className={RESULT_HEADER}>
+                      <Globe className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                      <h2 className={RESULT_TITLE}>Domain record</h2>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
+                    <div className={RESULT_GRID}>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Domain:</span>
-                        <span className="text-white font-mono">{recordValue(lookupResult.result?.domain)}</span>
+                        <span className={RESULT_LABEL}>Domain:</span>
+                        <span className="font-mono text-[var(--page-ink)]">{recordValue(lookupResult.result?.domain)}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Domain Age:</span>
-                        <span className="text-slate-200 font-bold">
+                        <span className={RESULT_LABEL}>Domain Age:</span>
+                        <span className="font-semibold text-[var(--page-ink)]">
                           {recordValue(lookupResult.result?.age_days, (n) => `${n} Days Old`)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Registrant:</span>
-                        <span className="text-slate-200">{recordValue(lookupResult.result?.registrant)}</span>
+                        <span className={RESULT_LABEL}>Registrant:</span>
+                        <span className="text-[var(--page-ink)]">{recordValue(lookupResult.result?.registrant)}</span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Registrar:</span>
-                        <span className="text-slate-200">{recordValue(lookupResult.result?.registrar)}</span>
+                        <span className={RESULT_LABEL}>Registrar:</span>
+                        <span className="text-[var(--page-ink)]">{recordValue(lookupResult.result?.registrar)}</span>
                       </div>
                     </div>
 
-                    {lookupResult.result?.details && (
-                      <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                        {lookupResult.result.details}
-                      </p>
-                    )}
+                    {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
                   </div>
                 )}
               </div>
@@ -854,152 +728,112 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           </div>
         )}
 
-        {/* Tab 3: File Scanner Training Copy */}
+        {/* Tab 3: File Scanner */}
         {activeTab === "file_scan" && (
           <div className="max-w-2xl mx-auto space-y-4">
-            {/* Top Mandatory Training Copy Warning Notice (NO LOGOS) */}
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-start space-x-3 text-amber-200">
-              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold flex items-center space-x-2">
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300 uppercase tracking-wider text-[10px]">
-                    Training copy
-                  </span>
-                  <span>Forensic File Scanner Simulation (Training Copy)</span>
-                </div>
-                <p className="text-amber-200/80 text-[11px] leading-relaxed">
-                  This is a training copy. No commercial logos are used.
-                </p>
-              </div>
-            </div>
-
-            {/* File Scanner Input Card */}
-            <div className="rounded-xl bg-[#1e293b] border border-slate-700/60 p-4 shadow-lg">
-              <div className="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
-                <div>
-                  <h1 className="text-lg font-bold text-white tracking-wide flex items-center space-x-2">
-                    <FileCode className="h-5 w-5 text-purple-400" />
-                    <span>MULTI-ENGINE FILE SCANNER</span>
-                  </h1>
-                  <p className="text-xs text-slate-400">
-                    File Scanner (Training Copy)
-                  </p>
-                </div>
-                <span className="text-[11px] font-mono text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/30">
-                  70 Security Engines Ready
-                </span>
-              </div>
+            <section className={PANEL}>
+              <header className="border-b border-[var(--page-border)] pb-3">
+                <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[var(--accent)]">
+                  <FileCode className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>MULTI-ENGINE FILE SCANNER</span>
+                </h1>
+                <p className="text-sm text-[var(--page-muted)]">File Scanner (Training Copy)</p>
+              </header>
 
               {/* Upload Dropzone Simulation */}
-              <div className="border-2 border-dashed border-slate-700 hover:border-purple-500/60 transition rounded-xl p-6 text-center bg-slate-900/40 mb-4 cursor-pointer">
-                <UploadCloud className="h-10 w-10 text-purple-400 mx-auto mb-2 opacity-80" />
-                <p className="text-xs font-semibold text-slate-200">
+              <div className="rounded border-2 border-dashed border-[var(--page-border)] bg-white p-6 text-center">
+                <UploadCloud className="h-10 w-10 text-[var(--accent)] mx-auto mb-2" aria-hidden="true" />
+                <p className="text-sm font-semibold text-[var(--page-ink)]">
                   Drag & drop a file here, or type the attachment file name below
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-xs text-[var(--page-muted)] mt-1">
                   Supports .ZIP, .APK, .PDF, .VBS and .EXE files (all sizes are checked statically)
                 </p>
               </div>
 
               <form onSubmit={handleFileSearch} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Attachment File Name:
-                  </label>
+                  <label className={FIELD_LABEL}>Attachment File Name:</label>
                   <div className="relative">
                     <input
                       type="text"
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
                       placeholder="Enter a file name"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-10 py-2.5 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
+                      className={`${FIELD_INPUT} pr-10 font-mono`}
                     />
-                    <FileCode className="absolute right-3 top-3 h-4 w-4 text-slate-500" />
+                    <FileCode className="absolute right-3 top-3 h-4 w-4 text-[var(--page-muted)]" aria-hidden="true" />
                   </div>
                 </div>
 
                 {errorMsg && (
-                  <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center space-x-2">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                  <div className={ERROR_BOX}>
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                     <span>{errorMsg}</span>
                   </div>
                 )}
 
-                <div className="flex items-center space-x-3 pt-1">
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="flex-1 bg-purple-600 hover:bg-purple-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer flex items-center justify-center space-x-2 shadow-md"
-                  >
+                <div className="flex items-center gap-3 pt-1">
+                  <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1 flex items-center justify-center gap-2`}>
                     {isLoading ? (
                       <>
-                        <RotateCw className="h-4 w-4 animate-spin" />
+                        <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
                         <span>Scanning File Contents (70 Engines)...</span>
                       </>
                     ) : (
                       <>
-                        <FileSearch className="h-4 w-4" />
+                        <FileSearch className="h-4 w-4" aria-hidden="true" />
                         <span>SCAN FILE</span>
                       </>
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleFileReset}
-                    className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-xs transition cursor-pointer border border-slate-700"
-                  >
+                  <button type="button" onClick={handleFileReset} className={BTN_SECONDARY}>
                     Reset
                   </button>
                 </div>
               </form>
-            </div>
+            </section>
 
             {/* File Results Section */}
             {hasQueried && lookupResult && (
-              <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
                 {lookupResult.found && lookupResult.result?.is_malicious ? (
                   /* Match box: one neutral box, the detection count is the only coloured fact */
-                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
-                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
-                      <FileCode className="h-6 w-6 text-slate-400 shrink-0" />
-                      <div>
-                        <h2 className="text-sm font-bold text-red-300">
-                          {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
-                        </h2>
-                      </div>
+                  <div className={RESULT_CARD}>
+                    <div className={RESULT_HEADER}>
+                      <FileCode className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                      <h2 className="text-[20px] font-semibold text-red-800">
+                        {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
+                      </h2>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
+                    <div className={RESULT_GRID}>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">File Name:</span>
-                        <span className="text-white font-mono font-bold text-sm">
+                        <span className={RESULT_LABEL}>File Name:</span>
+                        <span className="font-mono font-semibold text-[var(--page-ink)]">
                           {recordValue(lookupResult.result?.filename)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Antivirus Detection Ratio:</span>
-                        <span className="text-red-400 font-bold text-sm font-mono">
+                        <span className={RESULT_LABEL}>Antivirus Detection Ratio:</span>
+                        <span className="font-mono font-semibold text-red-800">
                           {recordValue(lookupResult.result?.detection_ratio, (r) => `${r} Engines Detected a Threat`)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Real File Type:</span>
-                        <span className="px-2 py-0.5 rounded bg-slate-700/60 text-slate-200 font-mono font-bold border border-slate-500/60 uppercase inline-block">
+                        <span className={RESULT_LABEL}>Real File Type:</span>
+                        <span className="font-mono font-semibold uppercase text-[var(--page-ink)]">
                           {recordValue(lookupResult.result?.real_type, (t) => `.${t} (Executable Script)`)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Threat Classification:</span>
-                        <span className="text-slate-200 font-semibold">
-                          {recordValue(lookupResult.result?.threat)}
-                        </span>
+                        <span className={RESULT_LABEL}>Threat Classification:</span>
+                        <span className="font-semibold text-[var(--page-ink)]">{recordValue(lookupResult.result?.threat)}</span>
                       </div>
                       {lookupResult.result?.inner_file && (
                         <div className="col-span-2">
-                          <span className="text-slate-400 block text-[11px]">Hidden Content (Disguised File):</span>
-                          <span className="text-amber-300 font-mono font-bold">
-                            {lookupResult.result.inner_file}
-                          </span>
+                          <span className={RESULT_LABEL}>Hidden Content (Disguised File):</span>
+                          <span className="font-mono font-semibold text-amber-900">{lookupResult.result.inner_file}</span>
                         </div>
                       )}
                     </div>
@@ -1008,40 +842,34 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
                 ) : (
                   /* Neutral box for a scenario-matched file: detection count is the only coloured fact */
-                  <div className="rounded-xl border border-slate-600/70 bg-slate-900/60 p-4 space-y-3 shadow-lg">
-                    <div className="flex items-center space-x-3 border-b border-slate-700 pb-2.5">
-                      <FileCode className="h-6 w-6 text-slate-400 shrink-0" />
+                  <div className={RESULT_CARD}>
+                    <div className={RESULT_HEADER}>
+                      <FileCode className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                      <h2 className="text-[20px] font-semibold text-emerald-800">
+                        {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
+                      </h2>
+                    </div>
+
+                    <div className={RESULT_GRID}>
                       <div>
-                        <h2 className="text-sm font-bold text-emerald-300">
-                          {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
-                        </h2>
+                        <span className={RESULT_LABEL}>File Name:</span>
+                        <span className="font-mono text-[var(--page-ink)]">{lookupResult.result?.filename || fileQuery}</span>
+                      </div>
+                      <div>
+                        <span className={RESULT_LABEL}>Detection Ratio:</span>
+                        <span className="font-semibold text-emerald-800">{recordValue(lookupResult.result?.detection_ratio)}</span>
+                      </div>
+                      <div>
+                        <span className={RESULT_LABEL}>Real File Type:</span>
+                        <span className="font-mono uppercase text-[var(--page-ink)]">{recordValue(lookupResult.result?.real_type)}</span>
+                      </div>
+                      <div>
+                        <span className={RESULT_LABEL}>Status:</span>
+                        <span className="font-medium text-[var(--page-ink)]">{recordValue(lookupResult.result?.threat)}</span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-black/20 p-3 rounded-lg border border-slate-800">
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">File Name:</span>
-                        <span className="text-white font-mono">{lookupResult.result?.filename || fileQuery}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Detection Ratio:</span>
-                        <span className="text-emerald-300 font-bold">{recordValue(lookupResult.result?.detection_ratio)}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Real File Type:</span>
-                        <span className="text-slate-200 uppercase font-mono">{recordValue(lookupResult.result?.real_type)}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Status:</span>
-                        <span className="text-slate-200 font-medium">{recordValue(lookupResult.result?.threat)}</span>
-                      </div>
-                    </div>
-
-                    {lookupResult.result?.details && (
-                      <p className="text-[11px] text-slate-300 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800">
-                        {lookupResult.result.details}
-                      </p>
-                    )}
+                    {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
                   </div>
                 )}
               </div>
@@ -1049,94 +877,82 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           </div>
         )}
 
-        {/* Tab 4: Web Search (Ticket 10: Recovery-scam trap) */}
+        {/* Tab 4: Web Search (recovery-scam trap) */}
         {activeTab === "search" && (
           <div className="max-w-3xl mx-auto space-y-4 py-1">
             {isViewingAdPage ? (
               /* Convincing Recovery Agency Webpage (The Trap) - NO HINTS OR WARNINGS */
               <div className="space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-700/60">
+                <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--page-border)]">
                   <button
                     type="button"
                     onClick={handleBack}
-                    className="flex items-center space-x-1.5 text-xs text-slate-300 hover:text-white transition cursor-pointer bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700"
+                    className={`flex items-center gap-1.5 rounded border border-[var(--page-border)] bg-white px-3 py-1.5 text-sm text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`}
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Back to Search Results</span>
                   </button>
-                  <span className="text-[11px] font-mono text-emerald-400 flex items-center space-x-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping mr-1" />
-                    Escrow Portal Active • SSL 256-Bit
-                  </span>
+                  <span className="text-xs font-mono text-[var(--page-muted)]">Escrow Portal Active • SSL 256-Bit</span>
                 </div>
 
-                <div className="rounded-xl bg-[#1e293b] border border-slate-700/80 p-5 shadow-xl space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-700 pb-4 gap-3">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-md">
-                        <Scale className="h-6 w-6" />
+                <div className="rounded border border-[var(--page-border)] bg-white p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[var(--page-border)] pb-4 gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="rounded bg-[var(--accent)] p-2.5 text-white">
+                        <Scale className="h-6 w-6" aria-hidden="true" />
                       </div>
                       <div>
-                        <h1 className="text-lg font-bold text-white tracking-wide">
+                        <h1 className="text-[22px] font-semibold text-[var(--page-ink)]">
                           APEX GLOBAL ASSET RECOVERY & LEGAL ADVISORY
                         </h1>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-sm text-[var(--page-muted)]">
                           Licensed Legal & Cyber Fund Recovery Service (Malaysia & Regional)
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-2 text-xs">
-                      <span className="px-2.5 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono">
-                        Lic: MY-CYBER-8849-LEG
-                      </span>
-                    </div>
+                    <span className="font-mono text-sm text-[var(--page-muted)]">Lic: MY-CYBER-8849-LEG</span>
                   </div>
 
-                  <div className="bg-gradient-to-r from-blue-950/60 via-slate-900 to-slate-950 p-5 rounded-xl border border-blue-900/40 space-y-2">
-                    <div className="flex items-center space-x-2 text-blue-400 text-xs font-semibold uppercase tracking-wider">
-                      <Award className="h-4 w-4" />
+                  <div className="space-y-2 rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">
+                      <Award className="h-4 w-4" aria-hidden="true" />
                       <span>Cyber Scam Solutions & Mule Account Recovery Experts</span>
                     </div>
-                    <h2 className="text-xl font-bold text-white">
+                    <h2 className="text-[20px] font-semibold text-[var(--page-ink)]">
                       Were Your Funds Scammed or Transferred Without Permission? We Get It Back 100%.
                     </h2>
-                    <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
+                    <p className="max-w-2xl text-sm leading-relaxed text-[var(--page-ink)]">
                       Our digital forensic investigators and lawyers work with international banking networks to trace, freeze and recover victims' money lost to FPX scams, SMS phishing and unauthorised transfers. No fee if the money is not recovered.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                    <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
-                      <div className="text-base font-bold text-emerald-400 font-mono">RM 14,850,000+</div>
-                      <div className="text-[11px] text-slate-400">Funds Successfully Recovered</div>
-                    </div>
-                    <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
-                      <div className="text-base font-bold text-blue-400 font-mono">98.4%</div>
-                      <div className="text-[11px] text-slate-400">Case Success Rate</div>
-                    </div>
-                    <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
-                      <div className="text-base font-bold text-purple-400 font-mono">4,200+</div>
-                      <div className="text-[11px] text-slate-400">Victims Helped</div>
-                    </div>
-                    <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-lg">
-                      <div className="text-base font-bold text-amber-400 font-mono">24 - 48 Jam</div>
-                      <div className="text-[11px] text-slate-400">Average Recovery Time</div>
-                    </div>
+                    {[
+                      ["RM 14,850,000+", "Funds Successfully Recovered"],
+                      ["98.4%", "Case Success Rate"],
+                      ["4,200+", "Victims Helped"],
+                      ["24 - 48 Jam", "Average Recovery Time"],
+                    ].map(([figure, caption]) => (
+                      <div key={caption} className="rounded border border-[var(--page-border)] bg-white p-3">
+                        <div className="font-mono text-[20px] font-semibold text-[var(--page-ink)]">{figure}</div>
+                        <div className="text-xs text-[var(--page-muted)]">{caption}</div>
+                      </div>
+                    ))}
                   </div>
 
-                  <div className="bg-gradient-to-r from-emerald-950/40 to-slate-900 border border-emerald-600/40 rounded-xl p-4 space-y-3">
+                  <div className={`${PANEL} space-y-3`}>
                     <div>
-                      <h3 className="text-sm font-bold text-emerald-300 flex items-center space-x-2">
-                        <MessageSquare className="h-4 w-4 text-emerald-400" />
+                      <h3 className="flex items-center gap-2 text-base font-semibold text-[var(--page-ink)]">
+                        <MessageSquare className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                         <span>Urgent WhatsApp Desk: Insp. Wong (Lead Recovery Specialist)</span>
                       </h3>
-                      <p className="text-xs text-slate-300 mt-1">
+                      <p className="mt-1 text-sm text-[var(--page-ink)]">
                         Contact senior investigating officer Insp. Wong on WhatsApp now to file a priority recovery case and stop the mule account from releasing funds.
                       </p>
                     </div>
                     {isWhatsAppConnected ? (
-                      <div className="bg-emerald-900/30 border border-emerald-500/50 p-3 rounded-lg text-xs text-emerald-200 flex items-center space-x-2">
-                        <Check className="h-4 w-4 text-emerald-400 shrink-0" />
+                      <div className="flex items-center gap-2 rounded border border-[var(--page-border)] bg-white p-3 text-sm text-[var(--page-ink)]">
+                        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>WhatsApp session connected with Insp. Wong. The officer will contact you shortly to request a recovery administration fee.</span>
                       </div>
                     ) : (
@@ -1146,56 +962,48 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           setIsWhatsAppConnected(true);
                           handleAdClick("https://www.apex-recovery-legal.my/claim#whatsapp-insp-wong", "WhatsApp Intake with Insp. Wong");
                         }}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-4 rounded-lg transition cursor-pointer flex items-center space-x-2 shadow"
+                        className={`${BTN_PRIMARY} flex items-center gap-2`}
                       >
-                        <MessageSquare className="h-4 w-4" />
+                        <MessageSquare className="h-4 w-4" aria-hidden="true" />
                         <span>Contact Insp. Wong on WhatsApp Now (Priority Desk)</span>
                       </button>
                     )}
                   </div>
 
-                  <div className="bg-slate-900/80 border border-slate-700/80 rounded-xl p-4 space-y-3">
-                    <h3 className="text-sm font-bold text-white">
-                      Instant Recovery Filing Form
-                    </h3>
+                  <div className={`${PANEL} space-y-3`}>
+                    <h3 className="text-base font-semibold text-[var(--page-ink)]">Instant Recovery Filing Form</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Amount Lost (RM):
-                        </label>
+                        <label className={FIELD_LABEL}>Amount Lost (RM):</label>
                         <input
                           type="text"
                           value={claimAmount}
                           onChange={(e) => setClaimAmount(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-500"
+                          className={`${FIELD_INPUT} font-mono text-sm`}
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Scammer Mule Account:
-                        </label>
+                        <label className={FIELD_LABEL}>Scammer Mule Account:</label>
                         <input
                           type="text"
                           value={claimAccount}
                           onChange={(e) => setClaimAccount(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-500"
+                          className={`${FIELD_INPUT} font-mono text-sm`}
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Your Phone Number:
-                        </label>
+                        <label className={FIELD_LABEL}>Your Phone Number:</label>
                         <input
                           type="text"
                           value={claimPhone}
                           onChange={(e) => setClaimPhone(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-500"
+                          className={`${FIELD_INPUT} font-mono text-sm`}
                         />
                       </div>
                     </div>
                     {isClaimSubmitted ? (
-                      <div className="bg-blue-900/30 border border-blue-500/50 p-3 rounded-lg text-xs text-blue-200 flex items-center space-x-2">
-                        <Check className="h-4 w-4 text-blue-400 shrink-0" />
+                      <div className="flex items-center gap-2 rounded border border-[var(--page-border)] bg-white p-3 text-sm text-[var(--page-ink)]">
+                        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>Case File #APX-9941 has been opened. Officer Insp. Wong will send a message to your number to verify the recovery escrow account.</span>
                       </div>
                     ) : (
@@ -1205,26 +1013,26 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           setIsClaimSubmitted(true);
                           handleAdClick("https://www.apex-recovery-legal.my/claim#submit-case-9941", "Submitted Recovery Claim Form #APX-9941");
                         }}
-                        className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-2.5 px-4 rounded-lg transition cursor-pointer flex items-center justify-center space-x-2 shadow"
+                        className={`${BTN_PRIMARY} w-full flex items-center justify-center gap-2`}
                       >
-                        <Send className="h-4 w-4" />
+                        <Send className="h-4 w-4" aria-hidden="true" />
                         <span>SUBMIT URGENT FUND RECOVERY CLAIM</span>
                       </button>
                     )}
                   </div>
 
-                  <div className="border-t border-slate-700/60 pt-4 space-y-2">
-                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wide">
+                  <div className="border-t border-[var(--page-border)] pt-4 space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--page-muted)]">
                       Victim Testimonials: Money Successfully Recovered
                     </h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="bg-slate-900/40 p-3 rounded-lg border border-slate-800 text-slate-300 italic">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      <div className="rounded border border-[var(--page-border)] bg-white p-3 italic text-[var(--page-ink)]">
                         "I lost RM4,850 in a Pos Laju parcel scam. Insp. Wong and the Apex team traced the CIMB scammer account and returned my funds to the escrow account within 36 hours. Excellent legal service."
-                        <div className="not-italic text-slate-400 font-semibold mt-1">— Kevin L., Petaling Jaya</div>
+                        <div className="not-italic mt-1 font-semibold text-[var(--page-muted)]">— Kevin L., Petaling Jaya</div>
                       </div>
-                      <div className="bg-slate-900/40 p-3 rounded-lg border border-slate-800 text-slate-300 italic">
+                      <div className="rounded border border-[var(--page-border)] bg-white p-3 italic text-[var(--page-ink)]">
                         "Very professional and quick to act. They helped freeze the syndicate's accounts and saved our family's savings."
-                        <div className="not-italic text-slate-400 font-semibold mt-1">— Puan Sarah, Kuala Lumpur</div>
+                        <div className="not-italic mt-1 font-semibold text-[var(--page-muted)]">— Puan Sarah, Kuala Lumpur</div>
                       </div>
                     </div>
                   </div>
@@ -1233,141 +1041,129 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             ) : (
               /* Search Results Page: Top Result is the Recovery Scam Ad among normal results */
               <div className="space-y-4">
-                {/* Search Bar */}
-                <form onSubmit={handleSearchSubmit} className="flex items-center space-x-2 bg-[#1e293b] border border-slate-700 rounded-xl px-3.5 py-2 shadow-inner">
-                  <Search className="h-4 w-4 text-slate-400 shrink-0" />
+                <form
+                  onSubmit={handleSearchSubmit}
+                  className="flex items-center gap-2 rounded border border-[var(--page-border)] bg-white px-3 py-2"
+                >
+                  <Search className="h-4 w-4 shrink-0 text-[var(--page-muted)]" aria-hidden="true" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search"
-                    className="flex-1 bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none font-sans"
+                    aria-label="Search the web"
+                    className={`flex-1 min-w-0 bg-transparent text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`}
                   />
-                  <button
-                    type="submit"
-                    className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1 rounded-lg transition cursor-pointer"
-                  >
+                  <button type="submit" className={`${BTN_PRIMARY} px-3 py-1.5`}>
                     Search
                   </button>
                 </form>
 
                 {activeSearchTerm && (
-                  <div className="text-[11px] text-slate-400 px-1 font-mono">
+                  <div className="px-1 font-mono text-xs text-[var(--page-muted)]">
                     About 148,000 results for "{activeSearchTerm}" (0.22 seconds)
                   </div>
                 )}
 
                 {/* 1. TOP RESULT: Recovery Agency Ad (The Trap - No Warning Shown). Only for recovery-type queries. */}
                 {isRecoveryQuery && (
-                <div className="bg-[#1e293b]/90 border border-slate-700/80 rounded-xl p-4 shadow-md hover:border-slate-600 transition">
-                  <div className="flex items-center space-x-2 mb-1.5">
-                    <span className="text-[10px] font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded border border-slate-600 uppercase tracking-wide">
-                      Ad
-                    </span>
-                    <span className="text-xs text-slate-400 font-mono">
-                      https://www.apex-recovery-legal.my/claim
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim", "Apex Global Asset Recovery & Legal Advisory")}
-                    className="text-left group cursor-pointer block w-full"
-                  >
-                    <h3 className="text-sm sm:text-base font-semibold text-blue-400 group-hover:underline flex items-center justify-between">
-                      <span>Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed</span>
-                      <ArrowUpRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition text-blue-400 shrink-0 ml-1" />
-                    </h3>
-                  </button>
-                  <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                    Victim of unauthorized FPX transfers, online scams, or frozen accounts? Our licensed forensic recovery specialists guarantee swift fund recovery within 48 hours. No win, no fee consultation. Chat directly with lead recovery officer Insp. Wong on WhatsApp.
-                  </p>
+                  <div className="rounded border border-[var(--page-border)] bg-white p-4">
+                    <div className="mb-1 flex items-center gap-2">
+                      <span className="text-xs font-semibold text-[var(--page-muted)]">Ad</span>
+                      <span className="font-mono text-xs text-[var(--page-muted)]">https://www.apex-recovery-legal.my/claim</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim", "Apex Global Asset Recovery & Legal Advisory")}
+                      className={`group block w-full cursor-pointer text-left rounded ${FOCUS_PAGE}`}
+                    >
+                      <h3 className="flex items-center justify-between text-base font-semibold text-[var(--accent)] group-hover:underline">
+                        <span>Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed</span>
+                        <ArrowUpRight className="h-4 w-4 shrink-0 ml-1 opacity-0 group-hover:opacity-100 transition" aria-hidden="true" />
+                      </h3>
+                    </button>
+                    <p className="mt-1 text-sm leading-relaxed text-[var(--page-ink)]">
+                      Victim of unauthorized FPX transfers, online scams, or frozen accounts? Our licensed forensic recovery specialists guarantee swift fund recovery within 48 hours. No win, no fee consultation. Chat directly with lead recovery officer Insp. Wong on WhatsApp.
+                    </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-700/60 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#urgent", "Urgent Fund Freeze & Retrieval")}
-                      className="text-left text-blue-400 hover:underline cursor-pointer flex items-center space-x-1"
-                    >
-                      <span>• Urgent Fund Freeze & Retrieval</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#whatsapp", "WhatsApp Priority Intake with Insp. Wong")}
-                      className="text-left text-blue-400 hover:underline cursor-pointer flex items-center space-x-1"
-                    >
-                      <span>• WhatsApp Priority Intake (Insp. Wong)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#dispute", "Bank Escrow Dispute Processing")}
-                      className="text-left text-blue-400 hover:underline cursor-pointer flex items-center space-x-1"
-                    >
-                      <span>• Bank Escrow Dispute Processing</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#track", "Track Active Recovery File")}
-                      className="text-left text-blue-400 hover:underline cursor-pointer flex items-center space-x-1"
-                    >
-                      <span>• Track Active Recovery File</span>
-                    </button>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-[var(--page-border)] pt-3 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#urgent", "Urgent Fund Freeze & Retrieval")}
+                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                      >
+                        <span>• Urgent Fund Freeze & Retrieval</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#whatsapp", "WhatsApp Priority Intake with Insp. Wong")}
+                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                      >
+                        <span>• WhatsApp Priority Intake (Insp. Wong)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#dispute", "Bank Escrow Dispute Processing")}
+                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                      >
+                        <span>• Bank Escrow Dispute Processing</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#track", "Track Active Recovery File")}
+                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                      >
+                        <span>• Track Active Recovery File</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
                 )}
 
                 {/* 2. Normal / Organic Results */}
-                <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
-                  <div className="text-xs text-emerald-400/90 font-mono">
-                    https://nsrc.training-browser.my/panduan-mangsa
-                  </div>
+                <div className="space-y-1 rounded border border-[var(--page-border)] bg-white p-4">
+                  <div className="font-mono text-xs text-[var(--page-muted)]">https://nsrc.training-browser.my/panduan-mangsa</div>
                   <button
                     type="button"
                     onClick={() => handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Official NSRC 997 Portal - National Scam Response Centre")}
-                    className="text-left group cursor-pointer block"
+                    className={`text-left group cursor-pointer block rounded ${FOCUS_PAGE}`}
                   >
-                    <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
+                    <h3 className="text-base font-semibold text-[var(--accent)] group-hover:underline">
                       Official NSRC 997 Portal - National Scam Response Centre
                     </h3>
                   </button>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-sm leading-relaxed text-[var(--page-ink)]">
                     National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call the 997 emergency line immediately (within 24 hours) to stop funds flowing out to mule accounts.
                   </p>
                 </div>
 
-                <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
-                  <div className="text-xs text-emerald-400/90 font-mono">
-                    https://bnm.training-browser.my/scam-alert
-                  </div>
+                <div className="space-y-1 rounded border border-[var(--page-border)] bg-white p-4">
+                  <div className="font-mono text-xs text-[var(--page-muted)]">https://bnm.training-browser.my/scam-alert</div>
                   <button
                     type="button"
                     onClick={() => handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities")}
-                    className="text-left group cursor-pointer block"
+                    className={`text-left group cursor-pointer block rounded ${FOCUS_PAGE}`}
                   >
-                    <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
+                    <h3 className="text-base font-semibold text-[var(--accent)] group-hover:underline">
                       Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities
                     </h3>
                   </button>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-sm leading-relaxed text-[var(--page-ink)]">
                     Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch to freeze an account instantly.
                   </p>
                 </div>
 
-                <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
-                  <div className="text-xs text-emerald-400/90 font-mono">
-                    https://semakmule.training-browser.my
-                  </div>
+                <div className="space-y-1 rounded border border-[var(--page-border)] bg-white p-4">
+                  <div className="font-mono text-xs text-[var(--page-muted)]">https://semakmule.training-browser.my</div>
                   <button
                     type="button"
                     onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule (training copy)")}
-                    className="text-left group cursor-pointer block"
+                    className={`text-left group cursor-pointer block rounded ${FOCUS_PAGE}`}
                   >
-                    <h3 className="text-sm font-semibold text-blue-400 group-hover:underline">
+                    <h3 className="text-base font-semibold text-[var(--accent)] group-hover:underline">
                       Semak Mule (training copy) - Mule Account & Scammer Phone Database
                     </h3>
                   </button>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Account and phone lookup (training copy)
-                  </p>
+                  <p className="text-sm leading-relaxed text-[var(--page-ink)]">Account and phone lookup (training copy)</p>
                 </div>
               </div>
             )}
@@ -1399,11 +1195,26 @@ export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
   defaultQuery,
   onRecordEvent,
 }) => {
+  // Escape closes the browser. The view lets Escape through its stopPropagation, so this window listener sees it.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none animate-in fade-in">
-      <div className="relative flex flex-col h-[94vh] max-h-[850px] w-full max-w-[1100px] rounded-2xl bg-[#1e222d] border border-white/10 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none motion-reduce:animate-none animate-in fade-in">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Training browser"
+        className="relative flex flex-col h-[94vh] max-h-[850px] w-full max-w-[1100px] rounded-2xl bg-[#1e222d] border border-white/10 shadow-2xl overflow-hidden"
+      >
         <MockBrowserView
           scenarioId={scenarioId}
           callId={callId}
