@@ -33,6 +33,7 @@ import { audioManager } from "../../utils/audioEffects";
 import { sendChatTurn, sendCallMessage, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem } from "../../services/api";
+import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
@@ -270,6 +271,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       time: "00:01",
     },
   ]);
+  // What the AI received for the helper's latest typed message (privacy preview).
+  const [privacyPreview, setPrivacyPreview] = React.useState<PendingPrivacyPreview | null>(null);
+  const visiblePrivacyPreview = getVisiblePrivacyPreview(privacyPreview, transcript);
 
   const formatTimer = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -728,6 +732,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     isSendingRef.current = true;
     stopListening();
     setInputText("");
+    setPrivacyPreview(null);
     const currentDuration = formatTimer(seconds);
 
     globalEventLogger.recordMessage("helper", text, seconds * 1000);
@@ -762,6 +767,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       } else if (callId) {
         const res = await sendCallMessage(callId, text, seconds * 1000);
         replyContent = res.reply;
+        if (res.privacy_preview && res.privacy_preview.masked_text !== text) {
+          setPrivacyPreview({
+            index: updatedTranscript.length - 1,
+            typed: text,
+            masked_text: res.privacy_preview.masked_text,
+            masked_by: res.privacy_preview.masked_by,
+          });
+        }
         suggestHangupVal = res.state.ended;
 
         if (res.events && res.events.length > 0) {
@@ -1716,6 +1729,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                       >
                         {item.text}
                       </div>
+                      {visiblePrivacyPreview && visiblePrivacyPreview.index === idx && (
+                        <PrivacyPreviewLine
+                          maskedText={visiblePrivacyPreview.masked_text}
+                          maskedBy={visiblePrivacyPreview.masked_by}
+                        />
+                      )}
                     </div>
                   );
                 })}
