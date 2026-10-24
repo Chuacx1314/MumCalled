@@ -35,7 +35,7 @@ vi.mock("../../services/api", async (importOriginal) => {
           holder_name: null,
           reports: 0,
           status: "no_record",
-          message: "Tiada rekod laporan polis ditemui bagi nombor akaun ini / No adverse police reports found.",
+          message: "No record in this training copy. This does not mean the account is safe.",
         },
       };
     }),
@@ -78,6 +78,27 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     expect(screen.getAllByText(/semak maklumat/i).length).toBeGreaterThan(0);
   });
 
+  it("leaves the captcha answer empty on open, after refresh and after Set Semula, while the code stays shown", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    const getInput = () =>
+      screen.getByText(/masukkan kod di atas/i).parentElement!.querySelector("input") as HTMLInputElement;
+    const getCode = () =>
+      screen.getByText(/kod keselamatan/i).parentElement!.querySelector("div.font-mono") as HTMLElement;
+
+    expect(getInput().value).toBe("");
+    expect(getCode().textContent).toMatch(/^\d{4}$/);
+
+    fireEvent.click(screen.getByTitle("Tukar Kod"));
+    expect(getInput().value).toBe("");
+    expect(getCode().textContent).toMatch(/^\d{4}$/);
+
+    fireEvent.change(getInput(), { target: { value: "1234" } });
+    fireEvent.click(screen.getAllByRole("button", { name: /set semula/i })[0]);
+    expect(getInput().value).toBe("");
+    expect(getCode().textContent).toMatch(/^\d{4}$/);
+  });
+
   it("looking up scenario mule account returns its 14 reports and holder name", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="7012984123" />);
 
@@ -93,7 +114,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     });
   });
 
-  it("looking up unknown account returns realistic no record", async () => {
+  it("looking up unknown account shows a neutral amber no-record card, not a green clean verdict", async () => {
     render(<MockBrowserView scenarioId="pos_laju_fpx" defaultQuery="9998887776" />);
 
     const searchBtn = screen.getByRole("button", { name: /semak maklumat/i });
@@ -101,9 +122,11 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
     fireEvent.submit(searchBtn.closest("form")!);
 
     await waitFor(() => {
-      expect(screen.getByText(/0 laporan/i)).toBeDefined();
-      expect(screen.getByText(/tiada rekod dijumpai/i)).toBeDefined();
+      expect(screen.getByText(/no record in this training copy/i)).toBeDefined();
+      expect(screen.getByTestId("no-record-card")).toBeDefined();
     });
+    expect(screen.queryByText(/tiada rekod dijumpai/i)).toBeNull();
+    expect(screen.queryByText(/0 laporan/i)).toBeNull();
   });
 
   it("opens browser alongside the call when Browser button is clicked in WhatsAppCallModal", () => {

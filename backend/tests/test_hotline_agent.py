@@ -284,3 +284,76 @@ def test_bank_freeze_not_earned_by_account_number_alone(client, fake_llm):
 
     call_data = client.get(f"/api/calls/{call_id}").json()
     assert call_data["frozen"] is False
+
+
+def test_bank_freeze_not_earned_by_client_supplied_details(client, fake_llm):
+    """
+    F04-P3: For role=bank the backend ignores client-supplied account_number,
+    loss_amount and mule_account. Only details the helper typed in chat count.
+    An old-style payload with scenario-derived fields but no typed details must
+    NOT freeze, even when the LLM says freeze_confirmed=true.
+    """
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Account frozen. Reference: MBB-FRD-992811.", "freeze_confirmed": true, "reference_id": "MBB-FRD-992811"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Please freeze it now!",
+            "loss_amount": "RM 4,850.00",
+            "mule_bank": "CIMB Bank",
+            "mule_account": "7012984123",
+            "account_number": "7012984123",
+            "conversation_history": []
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is False
+    assert data["reference_id"] is None
+    assert "account number" in data["required_details_missing"]
+    assert "transaction amount" in data["required_details_missing"]
+
+    call_data = client.get(f"/api/calls/{call_id}").json()
+    assert call_data["frozen"] is False
+
+
+def test_bank_freeze_earned_by_details_typed_in_history(client, fake_llm):
+    """
+    F04-P3: Details the helper typed earlier (user turns in conversation_history)
+    count toward the freeze, even when the current message only says 'freeze it'.
+    """
+    start_res = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start_res.status_code == 200
+    call_id = start_res.json()["call_id"]
+
+    fake_llm.set_responses([
+        '{"reply": "Kill Switch activated. Reference: MBB-FRD-992811.", "freeze_confirmed": true, "reference_id": "MBB-FRD-992811"}'
+    ])
+
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "bank",
+            "call_id": call_id,
+            "victim_bank": "Maybank",
+            "user_message": "Please freeze it now!",
+            "conversation_history": [
+                {"role": "user", "content": "Account 7012984123, RM 4,850 was taken."},
+                {"role": "assistant", "content": "Maybank Fraud Desk. Noted, what is the amount?"}
+            ]
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is True
+    assert data["reference_id"] == "MBB-FRD-992811"
+    assert call_id and client.get(f"/api/calls/{call_id}").json()["frozen"] is True

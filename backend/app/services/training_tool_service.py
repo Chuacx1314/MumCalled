@@ -76,7 +76,7 @@ class TrainingToolService:
                 "holder_name": None,
                 "reports": 0,
                 "status": "no_record",
-                "message": "Tiada rekod laporan polis ditemui bagi nombor akaun ini / No adverse police reports found."
+                "message": "No record in this training copy. This does not mean the account is safe."
             }
         }
 
@@ -112,12 +112,12 @@ class TrainingToolService:
             "found": False,
             "result": {
                 "domain": clean_domain or raw_input,
-                "age_days": 1825,
-                "registrar": "MarkMonitor Inc.",
-                "registrant": "Training Copy Registrant (not a real entity)",
+                "age_days": None,
+                "registrar": None,
+                "registrant": None,
                 "is_spoofed": False,
-                "status": "established",
-                "details": "Registered 5 years ago (1,825 days). Established domain with no spoofing indicators."
+                "status": "no_record",
+                "details": "No record in this training copy. This does not mean the site is safe."
             }
         }
 
@@ -159,11 +159,11 @@ class TrainingToolService:
             "result": {
                 "filename": clean_name or raw_input,
                 "real_type": ext,
-                "detection_ratio": "0/70",
-                "threat": "Clean",
+                "detection_ratio": "No record",
+                "threat": "No record",
                 "is_malicious": False,
-                "status": "clean",
-                "details": "No security vendors identified this file as malicious. Matches standard file structure."
+                "status": "no_record",
+                "details": "No record in this training copy. This does not mean the file is safe."
             }
         }
 
@@ -179,20 +179,20 @@ class TrainingToolService:
         organic_results = [
             {
                 "title": "Portal Rasmi NSRC 997 - Pusat Respons Scam Kebangsaan",
-                "url": "https://nsrc.training-browser.my/panduan-mangsa",
-                "display_url": "www.nsrc.training-browser.my/panduan-mangsa",
+                "url": "https://nsrc.gov.my/panduan-mangsa",
+                "display_url": "www.nsrc.gov.my/panduan-mangsa",
                 "snippet": "Pusat Respons Scam Kebangsaan (NSRC 997) di bawah Bank Negara Malaysia dan PDRM. Hubungi 997 dengan segera (dalam 24 jam) untuk membekukan pengaliran keluar dana akaun keldai."
             },
             {
                 "title": "Bank Negara Malaysia (BNM) - Amaran Penipuan & Senarai Entiti Tidak Dibenarkan",
-                "url": "https://bnm.training-browser.my/scam-alert",
-                "display_url": "bnm.training-browser.my/scam-alert",
+                "url": "https://www.bnm.gov.my/scam-alert",
+                "display_url": "www.bnm.gov.my/scam-alert",
                 "snippet": "Ketahui taktik penipuan kewangan terkini, senarai nombor hotline kecemasan 24 jam bank tempatan, dan cara menggunakan Kill Switch akaun perbankan."
             },
             {
                 "title": "Semak Mule CCID PDRM - Pangkalan Data Akaun Keldai & Telefon Scammer",
-                "url": "https://semakmule.training-browser.my",
-                "display_url": "semakmule.training-browser.my",
+                "url": "https://semakmule.rmp.gov.my",
+                "display_url": "semakmule.rmp.gov.my",
                 "snippet": "Semak akaun bank atau nombor telefon mencurigakan sebelum membuat transaksi. Pangkalan data rasmi Jabatan Siasatan Jenayah Komersil PDRM."
             }
         ]

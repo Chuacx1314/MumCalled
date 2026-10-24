@@ -43,6 +43,23 @@ interface MockBrowserProps {
   className?: string;
 }
 
+/* Neutral amber card for unknown inputs: never a green "safe" verdict */
+const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, query }) => (
+  <div className="rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 space-y-3 shadow-lg" data-testid="no-record-card">
+    <div className="flex items-center space-x-3 border-b border-amber-800/40 pb-2.5">
+      <AlertTriangle className="h-6 w-6 text-amber-400 shrink-0" />
+      <div>
+        <h2 className="text-sm font-bold text-amber-300">No record in this training copy.</h2>
+        <p className="text-xs text-amber-200/80">{detail}</p>
+      </div>
+    </div>
+    <div className="text-xs bg-black/20 p-3 rounded-lg border border-amber-900/30">
+      <span className="text-slate-400 block text-[11px]">Input:</span>
+      <span className="text-white font-mono break-all">{query}</span>
+    </div>
+  </div>
+);
+
 export const MockBrowserView: React.FC<MockBrowserProps> = ({
   scenarioId = "pos_laju_fpx",
   callId,
@@ -71,7 +88,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [selectedBank, setSelectedBank] = useState<string>("CIMB Bank");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
   const [captchaCode, setCaptchaCode] = useState<string>("4829");
-  const [captchaInput, setCaptchaInput] = useState<string>("4829");
+  const [captchaInput, setCaptchaInput] = useState<string>("");
 
   // Domain Lookup Form State
   const [domainQuery, setDomainQuery] = useState<string>(initialTool === "domain_lookup" ? defaultQuery : "");
@@ -165,7 +182,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const handleRefreshCaptcha = () => {
     const code = Math.floor(1000 + Math.random() * 9000).toString();
     setCaptchaCode(code);
-    setCaptchaInput(code);
+    setCaptchaInput("");
   };
 
   const handleSemakSearch = async (e?: React.FormEvent) => {
@@ -676,6 +693,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </p>
                     </div>
                   </div>
+                ) : !lookupResult.found ? (
+                  <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
                 ) : (
                   /* Green / Neutral Box: No adverse records */
                   <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
@@ -866,6 +885,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </p>
                     </div>
                   </div>
+                ) : !lookupResult.found ? (
+                  <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
                 ) : (
                   /* Green / Established Domain Box */
                   <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
@@ -889,7 +910,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       <div>
                         <span className="text-slate-400 block text-[11px]">Umur Domain (Domain Age):</span>
                         <span className="text-emerald-300 font-bold">
-                          {lookupResult.result?.age_days || 1825} Hari (~{Math.floor((lookupResult.result?.age_days || 1825) / 365)} Tahun)
+                          {lookupResult.result?.age_days ?? "—"} Hari (~{Math.floor((lookupResult.result?.age_days ?? 0) / 365)} Tahun)
                         </span>
                       </div>
                       <div>
@@ -898,7 +919,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Syarikat Pendaftar (Registrar):</span>
-                        <span className="text-slate-200">{lookupResult.result?.registrar || "MarkMonitor Inc."}</span>
+                        <span className="text-slate-200">{lookupResult.result?.registrar || "—"}</span>
                       </div>
                     </div>
 
@@ -1080,8 +1101,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </p>
                     </div>
                   </div>
+                ) : !lookupResult.found ? (
+                  <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
                 ) : (
-                  /* Green / Clean File Box */
+                  /* Green / Clean File Box (scenario-matched, benign) */
                   <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-4 space-y-3 shadow-lg">
                     <div className="flex items-center space-x-3 border-b border-emerald-800/40 pb-2.5">
                       <CheckCircle2 className="h-6 w-6 text-emerald-400 shrink-0" />
