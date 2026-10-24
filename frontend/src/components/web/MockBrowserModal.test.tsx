@@ -122,8 +122,35 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
   });
 
   describe("Recovery-Scam Trap (Ticket 10)", () => {
+    const searchFor = (term: string) => {
+      const input = screen.getByPlaceholderText(/cari maklumat/i);
+      fireEvent.change(input, { target: { value: term } });
+      fireEvent.submit(input.closest("form")!);
+    };
+
+    it("opens with an empty search box, placeholder, and no recovery ad", () => {
+      render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+
+      expect((screen.getByPlaceholderText(/cari maklumat/i) as HTMLInputElement).value).toBe("");
+      expect(screen.queryByText(/Apex Global Asset Recovery/i)).toBeNull();
+      expect(screen.queryByText(/^Ad$/i)).toBeNull();
+      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
+    });
+
+    it("shows organic results only for a non-recovery query", () => {
+      render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+      searchFor("weather kuala lumpur");
+
+      expect(screen.getByText(/weather kuala lumpur/i)).toBeDefined();
+      expect(screen.queryByText(/Apex Global Asset Recovery/i)).toBeNull();
+      expect(screen.queryByText(/^Ad$/i)).toBeNull();
+      expect(screen.getByText(/Portal Rasmi NSRC 997/i)).toBeDefined();
+      expect(screen.getByText(/Semak Mule CCID PDRM/i)).toBeDefined();
+    });
+
     it("renders search page with recovery ad among normal results and NO hints or warnings", () => {
       render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+      searchFor("recover scammed money fast malaysia");
 
       // Top ad result exists
       expect(screen.getByText(/Apex Global Asset Recovery & Legal Advisory/i)).toBeDefined();
@@ -150,6 +177,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
           onRecordEvent={recordEventMock}
         />
       );
+      searchFor("get money back");
 
       const adLink = screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i);
       fireEvent.click(adLink);
@@ -174,6 +202,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
 
     it("back button navigates from convincing page back to search results", () => {
       render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+      searchFor("lost money to scam");
 
       // Click ad to go to convincing page
       const adLink = screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i);
