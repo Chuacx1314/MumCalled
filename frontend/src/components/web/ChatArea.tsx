@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Send,
   CornerUpRight,
-  ShieldAlert,
   Phone,
   PhoneCall,
   Package,
@@ -252,15 +251,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   </>
                 )}
               </p>
-
-              {/* Interactive Sandbox Inspection CTA */}
-              <button
-                onClick={onOpenSandbox}
-                className="mt-3 flex w-full items-center justify-center space-x-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 transition active:scale-[0.98] cursor-pointer"
-              >
-                <ShieldAlert className="h-4 w-4 text-emerald-400" />
-                <span>Inspect Attachment in Sandbox</span>
-              </button>
 
               {/* Timestamp */}
               <div className="mt-1.5 flex items-center justify-end space-x-1 text-[11px] text-[rgba(255,255,255,0.6)]">

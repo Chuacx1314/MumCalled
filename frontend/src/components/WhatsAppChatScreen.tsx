@@ -5,14 +5,10 @@ import {
   Video,
   MoreVertical,
   CheckCheck,
-  ShieldAlert,
-  AlertTriangle,
   CornerUpRight,
   UserRound,
   Lock,
   Package,
-  X,
-  AlertCircle,
 } from "lucide-react";
 
 interface WhatsAppChatScreenProps {
@@ -24,8 +20,6 @@ export const WhatsAppChatScreen: React.FC<WhatsAppChatScreenProps> = ({
   onBackToCall,
   callDurationText = "00:24",
 }) => {
-  const [showSandboxModal, setShowSandboxModal] = React.useState(false);
-
   return (
     <div className="relative flex h-full w-full flex-col bg-[#0b141a] text-white select-none">
       {/* Ongoing Call Top Banner (Tap to return) */}
@@ -125,15 +119,6 @@ export const WhatsAppChatScreen: React.FC<WhatsAppChatScreenProps> = ({
               </span>
             </p>
 
-            {/* Interactive Sandbox Inspection CTA */}
-            <button
-              onClick={() => setShowSandboxModal(true)}
-              className="mt-3 flex w-full items-center justify-center space-x-1.5 rounded-xl bg-gradient-to-r from-red-500/20 to-amber-500/20 border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-500/30"
-            >
-              <ShieldAlert className="h-3.5 w-3.5 text-red-400" />
-              <span>Investigate Link in Sandbox</span>
-            </button>
-
             {/* Timestamp & Ticks */}
             <div className="mt-1 flex items-center justify-end space-x-1 text-[10px] text-gray-400">
               <span>12:42</span>
@@ -143,63 +128,6 @@ export const WhatsAppChatScreen: React.FC<WhatsAppChatScreenProps> = ({
         </div>
         </div>
       </div>
-
-      {/* Simulated Sandbox Analysis Modal */}
-      {showSandboxModal && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-sm rounded-3xl border border-red-500/40 bg-[#121b22] p-5 text-white shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <div className="flex items-center space-x-2">
-                <ShieldAlert className="h-5 w-5 text-red-400" />
-                <h3 className="text-sm font-bold text-red-300">Investigate Sandbox Tool</h3>
-              </div>
-              <button
-                onClick={() => setShowSandboxModal(false)}
-                className="text-xs text-gray-400 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-3 text-xs">
-              <div className="rounded-xl bg-red-950/40 border border-red-800/40 p-2.5">
-                <div className="flex items-center space-x-1 text-red-400 font-bold">
-                  <AlertTriangle className="h-4 w-4" />
-                  <span>HIGH RISK: 98% Phishing Probability</span>
-                </div>
-                <p className="mt-1 text-[11px] text-gray-300">
-                  Target Domain: <code className="text-red-300">poslaju-tracking-my.com</code>
-                </p>
-              </div>
-
-              <div className="space-y-1.5 text-[11px] text-gray-300">
-                <div className="flex items-start space-x-1.5">
-                  <AlertCircle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-                  <span><strong>Lookalike Domain:</strong> Official domain is <code>pos.com.my</code>. This is a newly registered typo-squatting site (Registered 3 days ago in Russia).</span>
-                </div>
-                <div className="flex items-start space-x-1.5">
-                  <AlertCircle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-                  <span><strong>Fake FPX Gateway:</strong> Directs user to a cloned banking screen designed to capture credentials & TAC codes.</span>
-                </div>
-                <div className="flex items-start space-x-1.5">
-                  <AlertCircle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-                  <span><strong>Social Engineering:</strong> Creates artificial urgency with a trivial RM4.50 fee to lower victim guard.</span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                setShowSandboxModal(false);
-                onBackToCall();
-              }}
-              className="mt-5 w-full rounded-xl bg-[#25D366] py-2 text-xs font-bold text-black transition hover:bg-[#128C7E]"
-            >
-              Return to Call & Warn Mum
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
