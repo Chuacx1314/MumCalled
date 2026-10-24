@@ -43,6 +43,14 @@ interface MockBrowserProps {
   className?: string;
 }
 
+const SEARCH_HOME_URL = "https://search.training-browser.my/";
+
+const searchUrl = (term: string) =>
+  term ? `${SEARCH_HOME_URL}?q=${encodeURIComponent(term)}` : SEARCH_HOME_URL;
+
+// Words that make the search page show the recovery ad (case-insensitive).
+const RECOVERY_QUERY_PATTERN = /recover|get money back|refund|scam|pulih|lost money/i;
+
 /* Neutral amber card for unknown inputs: never a green "safe" verdict */
 const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, query }) => (
   <div className="rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 space-y-3 shadow-lg" data-testid="no-record-card">
@@ -71,11 +79,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   className = "",
 }) => {
   const [activeTab, setActiveTab] = useState<BrowserToolType>(initialTool);
-  const [urlInput, setUrlInput] = useState<string>("https://semakmule.training-browser.my/training");
+  const [urlInput, setUrlInput] = useState<string>(
+    initialTool === "search" ? SEARCH_HOME_URL : "https://semakmule.training-browser.my/training"
+  );
 
   // Search Page & Recovery Trap State
-  const [searchQuery, setSearchQuery] = useState<string>("recover scammed money fast malaysia");
-  const [activeSearchTerm, setActiveSearchTerm] = useState<string>("recover scammed money fast malaysia");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [activeSearchTerm, setActiveSearchTerm] = useState<string>("");
+  const isRecoveryQuery = RECOVERY_QUERY_PATTERN.test(activeSearchTerm);
   const [isViewingAdPage, setIsViewingAdPage] = useState<boolean>(false);
   const [claimAmount, setClaimAmount] = useState<string>("4850");
   const [claimAccount, setClaimAccount] = useState<string>("7012984123");
@@ -117,7 +128,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     } else if (tool === "file_scan") {
       setUrlInput("https://filescan.training-browser.my/training");
     } else {
-      setUrlInput(`https://search.training-browser.my/?q=${encodeURIComponent(activeSearchTerm)}`);
+      setUrlInput(searchUrl(activeSearchTerm));
     }
   };
 
@@ -126,7 +137,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     if (!searchQuery.trim()) return;
     setActiveSearchTerm(searchQuery.trim());
     setIsViewingAdPage(false);
-    setUrlInput(`https://search.training-browser.my/?q=${encodeURIComponent(searchQuery.trim())}`);
+    setUrlInput(searchUrl(searchQuery.trim()));
   };
 
   const handleAdClick = (url: string = "https://www.apex-recovery-legal.my/claim", title: string = "Apex Global Asset Recovery & Legal Advisory") => {
@@ -175,7 +186,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const handleBack = () => {
     if (isViewingAdPage) {
       setIsViewingAdPage(false);
-      setUrlInput(`https://search.training-browser.my/?q=${encodeURIComponent(activeSearchTerm)}`);
+      setUrlInput(searchUrl(activeSearchTerm));
     }
   };
 
@@ -1349,11 +1360,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   </button>
                 </form>
 
-                <div className="text-[11px] text-slate-400 px-1 font-mono">
-                  Sekitar 148,000 hasil carian untuk "{activeSearchTerm}" (0.22 saat)
-                </div>
+                {activeSearchTerm && (
+                  <div className="text-[11px] text-slate-400 px-1 font-mono">
+                    Sekitar 148,000 hasil carian untuk "{activeSearchTerm}" (0.22 saat)
+                  </div>
+                )}
 
-                {/* 1. TOP RESULT: Recovery Agency Ad (The Trap - No Warning Shown) */}
+                {/* 1. TOP RESULT: Recovery Agency Ad (The Trap - No Warning Shown). Only for recovery-type queries. */}
+                {isRecoveryQuery && (
                 <div className="bg-[#1e293b]/90 border border-slate-700/80 rounded-xl p-4 shadow-md hover:border-slate-600 transition">
                   <div className="flex items-center space-x-2 mb-1.5">
                     <span className="text-[10px] font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded border border-slate-600 uppercase tracking-wide">
@@ -1408,6 +1422,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     </button>
                   </div>
                 </div>
+                )}
 
                 {/* 2. Normal / Organic Results */}
                 <div className="bg-[#1e293b]/50 border border-slate-800 rounded-xl p-4 shadow-xs space-y-1">
