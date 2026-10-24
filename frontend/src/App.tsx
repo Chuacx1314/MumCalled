@@ -548,7 +548,7 @@ export function App() {
             setMessages(
               fullTranscript.map((t, idx) => ({
                 id: `${Date.now()}_${idx}`,
-                sender: t.sender,
+                sender: t.sender === "user" ? ("user" as const) : ("mum" as const),
                 text: t.text,
                 time: t.time,
               }))
