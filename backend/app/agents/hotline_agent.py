@@ -154,24 +154,27 @@ class HotlineAgent:
         header_model: Optional[str] = None
     ) -> HotlineTurnResponse:
         role = (request.role or "nsrc").lower()
-        bank_name = request.victim_bank or "Maybank"
+        # Neutral display name when the bank is not given; "UNKNOWN" stays in the facts block only.
+        bank_name = request.victim_bank or "Bank"
 
         if role == "bank":
             officer_name = f"{bank_name} Fraud Desk"
             default_ref = cls.DEFAULT_BANK_REFERENCE
-            if "cimb" in bank_name.lower():
+            # Reference ids are unchanged: derive them from the same bank value as before (ticket x06).
+            ref_bank_name = request.victim_bank or "Maybank"
+            if "cimb" in ref_bank_name.lower():
                 default_ref = "CIMB-FRD-992811"
-            elif "maybank" not in bank_name.lower():
-                default_ref = f"{bank_name[:3].upper()}-FRD-992811"
+            elif "maybank" not in ref_bank_name.lower():
+                default_ref = f"{ref_bank_name[:3].upper()}-FRD-992811"
         else:
             officer_name = cls.NSRC_OFFICER_NAME
             default_ref = cls.DEFAULT_NSRC_REFERENCE
 
         has_required, missing_details, details = cls.evaluate_required_details(request)
-        mule_bank = details["mule_bank"] or "CIMB Bank"
-        mule_account = details["mule_account"] or details.get("account_number") or "7012984123"
+        mule_bank = details["mule_bank"]
+        mule_account = details["mule_account"] or details.get("account_number")
         account_no = details.get("account_number") or mule_account
-        loss_amount = details["loss_amount"] or "RM 4,850.00"
+        loss_amount = details["loss_amount"]
 
         if role == "bank":
             system_instruction = f"""You are a Fraud Specialist at {bank_name} 24/7 Fraud Response Centre, Malaysia.
