@@ -95,7 +95,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   phase,
   scenarioTitle,
 }) => {
-  const isZh = false;
   // Legacy grade scorecard: the /api/grade fallback was removed, so this stays null.
   const [data] = React.useState<GradeResponse | null>(null);
   const [debriefEval, setDebriefEval] = React.useState<DebriefEvaluationResponse | null>(null);
@@ -287,7 +286,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <div>
               <div className="flex items-center space-x-2">
                 <h3 className="text-base font-bold text-gray-100">
-                  {isZh ? "实战危机处置评估" : "Incident Response Debrief"}
+                  Incident Response Debrief
                 </h3>
                 {phase === "pre_incident" && (
                   <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-[#25D366]">
@@ -296,7 +295,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 )}
               </div>
               <p className="text-xs text-gray-400">
-                {isZh ? "训练用通话复盘" : "Call review (training)"}
+                Call review (training)
               </p>
             </div>
           </div>
@@ -314,7 +313,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <div className="flex flex-col items-center justify-center py-16 space-y-3">
               <Loader2 className="h-8 w-8 animate-spin text-[#25D366]" />
               <p className="text-xs text-gray-400">
-                {isZh ? "正在复盘您的处置..." : "Reviewing your call..."}
+                Reviewing your call...
               </p>
             </div>
           ) : (!conversationHistory || conversationHistory.length === 0) && !data && !debriefEval ? (
@@ -323,12 +322,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <h4 className="text-sm font-bold text-gray-200">
-                {isZh ? "暂无通话记录" : "No Call Records Yet"}
+                No Call Records Yet
               </h4>
               <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                {isZh
-                  ? "请接通 Mum 的来电并指导她完成防御处置。挂断电话后，系统将自动展示实战战术评级！"
-                  : "Accept Mum's call and guide her through containment. The system will debrief and grade your crisis management upon hangup!"}
+                {"Accept Mum's call and guide her through containment. The system will debrief and grade your crisis management upon hangup!"}
               </p>
             </div>
           ) : error && !data && !debriefEval ? (
@@ -340,7 +337,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 className="inline-flex items-center space-x-1.5 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/30 transition"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span>{isZh ? "重试评估" : "Retry Evaluation"}</span>
+                <span>Retry Evaluation</span>
               </button>
             </div>
           ) : (
@@ -361,9 +358,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
                   {/* The only heading in the hero: the outcome in plain words */}
                   <h4 data-testid="hero-outcome" className={`text-base sm:text-lg font-extrabold ${tierTheme.titleColor}`}>
-                    {isZh
-                      ? data?.containment_status || "有效处置"
-                      : (data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
+                    {(data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
                   </h4>
                 </div>
 
@@ -372,7 +367,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     <div className="flex items-center justify-end space-x-1 text-gray-300">
                       <Clock className="h-3.5 w-3.5 text-gray-400" />
                       <span>
-                        {isZh ? "通话用时: " : "Duration: "}
+                        {"Duration: "}
                         <strong data-testid="hero-duration" className="text-white">{heroDurationText}</strong>
                       </span>
                     </div>
@@ -469,7 +464,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     <div className="flex items-center space-x-2">
                       <ShieldCheck className="h-4 w-4 text-[#25D366]" />
                       <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
-                        {isZh ? "黄金防御路径里程碑" : "Golden Path Milestones"}
+                        Golden Path Milestones
                       </h4>
                     </div>
                     <span className="text-xs font-mono text-gray-400">
@@ -559,7 +554,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   <div className="flex items-center space-x-2 border-b border-white/10 pb-2">
                     <Clock className="h-4 w-4 text-[#25D366]" />
                     <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
-                      {isZh ? "通话战术时间轴" : "Call Timeline (From Call Answer)"}
+                      Call Timeline (From Call Answer)
                     </h4>
                   </div>
 
@@ -620,11 +615,11 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   <div className="flex items-center space-x-2">
                     <MessageSquare className="h-4 w-4 text-[#25D366]" />
                     <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
-                      {isZh ? "战术复盘答疑 (针对本次通话)" : "Ask Debrief Agent (About This Call)"}
+                      Ask Debrief Agent (About This Call)
                     </h4>
                   </div>
                   <span className="text-xs text-gray-400 font-mono">
-                    {isZh ? "基于事件日志与官方准则" : "Grounded in Event Log & Golden Path"}
+                    Grounded in Event Log & Golden Path
                   </span>
                 </div>
 
@@ -653,7 +648,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                       type="text"
                       value={currentQuestion}
                       onChange={(e) => setCurrentQuestion(e.target.value)}
-                      placeholder={isZh ? "输入关于本次通话处置的问题..." : "Ask a question about your call..."}
+                      placeholder="Ask a question about your call..."
                       disabled={isAsking}
                       className="flex-1 rounded-xl border border-white/10 bg-[#0d1418] px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:border-[#25D366] focus:outline-none transition disabled:opacity-50"
                     />
@@ -686,7 +681,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5">
                   <div className="flex items-center space-x-2 text-xs font-bold text-gray-200 mb-1.5">
                     <Quote className="h-4 w-4 text-[#25D366]" />
-                    <span>{isZh ? "指挥官战术复盘" : "Tactical After-Action Review"}</span>
+                    <span>Tactical After-Action Review</span>
                   </div>
                   <p className="text-sm leading-relaxed text-gray-300">
                     {data.debrief_summary}
@@ -699,11 +694,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               <div className="space-y-2.5">
                 <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wide">
                   {phase === "pre_incident"
-                    ? isZh
-                      ? "事前防御五项标准:"
-                      : "Pre-Incident Defense Rubric:"
-                    : isZh
-                    ? "事后阻断五项标准:"
+                    ? "Pre-Incident Defense Rubric:"
                     : "Post-Incident Containment Rubric:"}
                 </h4>
 
@@ -713,14 +704,9 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     const isEffective = crit.status === "EFFECTIVE";
                     const isPartial = crit.status === "PARTIAL";
 
-                    const badgeLabel =
-                      (isZh
-                        ? (crit.status_label || (isExcellent ? "达成" : isEffective ? "有效" : isPartial ? "部分" : "遗漏"))
-                        : (isExcellent ? "PASSED" : isEffective ? "EFFECTIVE" : isPartial ? "PARTIAL" : "MISSED"));
+                    const badgeLabel = isExcellent ? "PASSED" : isEffective ? "EFFECTIVE" : isPartial ? "PARTIAL" : "MISSED";
 
-                    const displayTitle = isZh
-                      ? crit.title
-                      : (crit.title.includes("(") ? crit.title.split("(")[1].replace(")", "") : crit.title);
+                    const displayTitle = crit.title.includes("(") ? crit.title.split("(")[1].replace(")", "") : crit.title;
 
                     return (
                       <div
@@ -769,7 +755,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                         {crit.quote && (
                           <div className="mt-2 ml-6 rounded-lg bg-black/40 border border-white/5 px-2.5 py-1 text-xs text-gray-400 italic">
                             <span className="text-gray-500 not-italic font-mono">
-                              {isZh ? "现场通话引用: " : "Call Transcript Quote: "}
+                              {"Call Transcript Quote: "}
                             </span>
                             {crit.quote}
                           </div>
@@ -786,7 +772,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5 space-y-2">
                   <div className="flex items-center space-x-2 text-xs font-bold text-gray-200">
                     <Lightbulb className="h-4 w-4 text-yellow-400" />
-                    <span>{isZh ? "大马反诈关键防卫准则" : "Defense tips"}</span>
+                    <span>Defense tips</span>
                   </div>
                   <div className="space-y-1.5 text-sm text-gray-300">
                     {data.actionable_tips.map((tip, idx) => (
@@ -809,7 +795,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               onClick={onClose}
               className="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-gray-300 hover:bg-white/10 transition"
             >
-              {isZh ? "返回查看通话记录" : "Back to Transcript"}
+              Back to Transcript
             </button>
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -822,7 +808,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 className="flex items-center space-x-1.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition shadow-md active:scale-95 cursor-pointer"
               >
                 <Award className="h-4 w-4 text-amber-400" />
-                <span>{isZh ? "生成实战防卫认证证书" : "Generate Defense Certificate"}</span>
+                <span>Generate Defense Certificate</span>
               </button>
             )}
             {retryFirst ? (
@@ -847,14 +833,14 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   onClick={onClose}
                   className="rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition"
                 >
-                  {isZh ? "返回查看通话记录" : "Back to Transcript"}
+                  Back to Transcript
                 </button>
                 <button
                   onClick={onRestart}
                   className="flex items-center space-x-1.5 rounded-xl bg-[#25D366] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#128C7E] shadow-lg active:scale-95"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>{isZh ? "开始下一次演练" : "Choose another scenario"}</span>
+                  <span>Choose another scenario</span>
                 </button>
               </>
             )}
@@ -878,13 +864,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <div className="text-center space-y-1.5 border-b border-amber-400/20 pb-4">
               <div className="inline-flex items-center space-x-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-mono tracking-widest text-amber-300 uppercase">
                 <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
-                <span>{isZh ? "训练副本 - 非官方文件" : "Training copy - not an official document"}</span>
+                <span>Training copy - not an official document</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black tracking-wider text-amber-200 uppercase font-serif">
-                {isZh ? "培训完成证书" : "Training Completion Certificate"}
+                Training Completion Certificate
               </h2>
               <p className="text-xs text-gray-400">
-                {isZh ? "由本模拟器颁发，不是认证或官方资格" : "Issued by this simulator. Not an accreditation or official qualification."}
+                Issued by this simulator. Not an accreditation or official qualification.
               </p>
             </div>
 
@@ -893,12 +879,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               <div className="text-center space-y-1">
                 <p className="text-xs text-gray-400 italic">This is proudly awarded to:</p>
                 <p className="text-base sm:text-lg font-bold text-amber-300 font-mono tracking-wide">
-                  {isZh ? "数字化身守护者（训练）" : "Family Cyber Shield Trainee"}
+                  Family Cyber Shield Trainee
                 </p>
                 <p className="text-xs text-gray-300 leading-relaxed max-w-lg mx-auto pt-1">
-                  {isZh
-                    ? `在${certSituation}中完成全部 ${debriefMilestones.length} 个里程碑${hasCertDuration ? `，用时 ${heroDuration}` : ""}。`
-                    : `Completed ${certSituation} with all ${debriefMilestones.length} milestones reached${hasCertDuration ? ` in ${heroDuration}` : ""}.`}
+                  {`Completed ${certSituation} with all ${debriefMilestones.length} milestones reached${hasCertDuration ? ` in ${heroDuration}` : ""}.`}
                 </p>
               </div>
 
@@ -906,13 +890,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               <div className={`grid ${hasCertDuration ? "grid-cols-3" : "grid-cols-2"} gap-2.5 pt-2`}>
                 <div className="rounded-2xl border border-amber-400/30 bg-amber-950/20 p-3 text-center">
                   <span className="text-xs text-gray-400 uppercase font-semibold block">
-                    {isZh ? "战术防卫评级" : "Tactical Grade"}
+                    Tactical Grade
                   </span>
                   <span className="text-2xl font-black text-amber-300 font-mono mt-0.5 block">
                     Grade {tier}
                   </span>
                   <span className="text-xs text-emerald-400 font-mono">
-                    {isZh ? "防线稳固" : "Line Secured"}
+                    Line Secured
                   </span>
                 </div>
 
@@ -931,13 +915,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 {hasCertDuration && (
                   <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
                     <span className="text-xs text-gray-400 uppercase font-semibold block">
-                      {isZh ? "通话用时" : "Call Duration"}
+                      Call Duration
                     </span>
                     <span className="text-lg sm:text-xl font-black text-gray-200 font-mono mt-0.5 block">
                       {heroDuration}
                     </span>
                     <span className="text-xs text-cyan-400 font-mono">
-                      {isZh ? "来自通话记录" : "From call log"}
+                      From call log
                     </span>
                   </div>
                 )}
@@ -972,13 +956,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   className="flex items-center space-x-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  <span>{isZh ? "打印 / 另存为 PDF" : "Print / Save PDF"}</span>
+                  <span>Print / Save PDF</span>
                 </button>
                 <button
                   onClick={() => setIsCertModalOpen(false)}
                   className="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-black hover:bg-[#20bd5a] transition cursor-pointer"
                 >
-                  {isZh ? "完成" : "Close"}
+                  Close
                 </button>
               </div>
             </div>
