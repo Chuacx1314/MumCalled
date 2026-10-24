@@ -112,3 +112,41 @@ def test_debrief_question_semak_mule_and_zip_scenarios(client, fake_llm):
     assert "In this call" in ans_zip
     assert "00:32" in ans_zip
     assert "MyBayar" in ans_zip or "JSJK" in ans_zip
+
+
+def test_debrief_fallback_wording_has_no_fraudulent_or_malicious(client, fake_llm):
+    """z02: plain debrief wording on the 997 and file fallback answers (facts only, no verdict adjectives)."""
+    fake_llm.set_responses([RuntimeError("LLM offline")])
+    base_events = [
+        {"t_ms": 0, "actor": "mum", "type": "call_started", "payload": {"reason": "Call answered"}},
+        {"t_ms": 60000, "actor": "helper", "type": "call_ended", "payload": {"reason": "Hang up"}}
+    ]
+    resp_997 = client.post("/api/debrief/question", json={
+        "scenario_id": "pos_laju_fpx",
+        "question": "Did I call 997 in time during my call?",
+        "events": base_events,
+    })
+    assert resp_997.status_code == 200, resp_997.text
+    assert "fraudulent" not in resp_997.json()["answer"].lower()
+    assert "the transfer" in resp_997.json()["answer"]
+
+    fake_llm.set_responses([RuntimeError("LLM offline")])
+    resp_file = client.post("/api/debrief/question", json={
+        "scenario_id": "pos_laju_fpx",
+        "question": "Did I open the file Mum was sent?",
+        "events": base_events,
+    })
+    assert resp_file.status_code == 200, resp_file.text
+    assert "malicious" not in resp_file.json()["answer"].lower()
+
+    fake_llm.set_responses([RuntimeError("LLM offline")])
+    resp_file_run = client.post("/api/debrief/question", json={
+        "scenario_id": "pos_laju_fpx",
+        "question": "Did I open the file Mum was sent?",
+        "events": base_events + [
+            {"t_ms": 30000, "actor": "system", "type": "action_taken", "payload": {"action_id": "extract_zip"}}
+        ],
+    })
+    assert resp_file_run.status_code == 200, resp_file_run.text
+    assert "malicious" not in resp_file_run.json()["answer"].lower()
+    assert "archive file was opened" in resp_file_run.json()["answer"]
