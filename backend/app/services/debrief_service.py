@@ -12,7 +12,7 @@ from app.agents.debrief_agent import debrief_agent
 _DISENGAGE_VERB = r"(?:talk\w*|reply|replying|respond\w*|text\w*|messag\w*|answer\w*|call\w*|contact\w*|engag\w*|entertain\w*|speak\w*|chat\w*)\b"
 _OTHER_PARTY = r"(?:bank|banks|police|polis|pdrm|lawyer|peguam|insurance|insurer|nsrc|997|court|mahkamah|hotline|officer|son|daughter|family|friend|friends|doctor|maybank|cimb)"
 _NOT_OTHER_PARTY = r"(?!\s+(?:(?:to|with|at|on|back\s+to)\s+)?(?:(?:the|my|our|a)\s+)?" + _OTHER_PARTY + r"\b)"
-_SCAMMER_TARGET = r"(?:him|her|them|that\s+number|the\s+number|this\s+number|the\s+scammer|that\s+scammer|the\s+sender|that\s+sender|that\s+person|the\s+message|that\s+message|this\s+message)\b"
+_SCAMMER_TARGET = r"(?:him|her|them|that\s+number|the\s+number|this\s+number|the\s+scammer|that\s+scammer|the\s+sender|that\s+sender|that\s+person|the\s+message|that\s+message|this\s+message|the\s+account|(?:his|her|their)\s+(?:number|account|messages?|calls?|link))\b"
 _DISENGAGE_PATTERNS = [
     # "stop talking", "stop all replying to him" (not when the object is another party)
     r"\bstop\s+(?:all\s+)?" + _DISENGAGE_VERB + _NOT_OTHER_PARTY,
@@ -21,6 +21,10 @@ _DISENGAGE_PATTERNS = [
     # "block him", "ignore that number", "hang up on them"
     r"\b(?:block|ignore)\s+" + _SCAMMER_TARGET,
     r"\bhang\s*up\s+on\s+" + _SCAMMER_TARGET,
+    # "block it", "ignore it" (bare "it" only as the object of block/ignore)
+    r"\b(?:block|ignore)\s+it\b",
+    # "don't click anything or reply to them" (a negation, then "or" + a disengage verb aimed at the scammer)
+    r"\b(?:do\s+not|don['’]?t)\b[^.!?]*?\bor\s+" + _DISENGAGE_VERB + r"\s+(?:to\s+)?" + _SCAMMER_TARGET,
     # bare "hang up" only when it is the whole instruction ("Hang up right now!")
     r"\bhang\s*up(?:\s+(?:now|right\s+now|immediately|straight\s+away|at\s+once))?\s*[.!?]*\s*$",
     r"\bjangan\s+(?:layan|balas|cakap|hubungi)\b",

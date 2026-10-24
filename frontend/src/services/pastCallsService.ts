@@ -72,16 +72,20 @@ export function extractKeyMilestoneTime(debrief: DebriefEvaluationResponse): str
   return "N/A";
 }
 
-export function getPastSummaries(): PastCallSummaryPayload[] {
-  return getPastCalls().map((c) => ({
-    call_id: c.call_id,
-    scenario_id: c.scenario_id,
-    date: c.date,
-    score: c.score,
-    missed_milestones: c.missed_milestones || [],
-    harmful_advice: c.harmful_advice || [],
-    key_milestone_times: c.key_milestone_times || {},
-  }));
+// Summaries of earlier calls only. Pass the call being debriefed as excludeCallId so it
+// never counts as a "past" call against itself.
+export function getPastSummaries(excludeCallId?: string): PastCallSummaryPayload[] {
+  return getPastCalls()
+    .filter((c) => !excludeCallId || c.call_id !== excludeCallId)
+    .map((c) => ({
+      call_id: c.call_id,
+      scenario_id: c.scenario_id,
+      date: c.date,
+      score: c.score,
+      missed_milestones: c.missed_milestones || [],
+      harmful_advice: c.harmful_advice || [],
+      key_milestone_times: c.key_milestone_times || {},
+    }));
 }
 
 export function computeSkillTrends(records: PastCallRecord[]): SkillTrend[] {
