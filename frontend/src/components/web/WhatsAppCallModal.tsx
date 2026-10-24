@@ -798,10 +798,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               if (evidenceData) {
                 const muleTruth = evidenceData.tool_truth?.semak_mule;
                 const internalEv = {
-                  mule_bank: muleTruth?.bank || "CIMB Bank",
-                  mule_account: muleTruth?.account || "7012984123",
-                  loss_amount: escalatedLoss || initialLoss || "RM 4,850.00",
-                  victim_bank: "Maybank",
+                  mule_bank: muleTruth?.bank || "",
+                  mule_account: muleTruth?.account || "",
+                  loss_amount: escalatedLoss || initialLoss || "",
+                  victim_bank: "",
                   isKillSwitchActive: false,
                 };
                 setInternalEvidence(internalEv);
@@ -827,10 +827,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
                 setInternalEvidence((prev) => {
                   const updated = {
-                    mule_bank: prev?.mule_bank || "CIMB Bank",
-                    mule_account: prev?.mule_account || "7012984123",
+                    mule_bank: prev?.mule_bank || "",
+                    mule_account: prev?.mule_account || "",
                     loss_amount: formattedLoss,
-                    victim_bank: prev?.victim_bank || "Maybank",
+                    victim_bank: prev?.victim_bank || "",
                     isKillSwitchActive: prev?.isKillSwitchActive || false,
                   };
                   if (onEvidenceCollected) onEvidenceCollected(updated);
@@ -902,10 +902,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         if (res.evidence_collected || res.mule_bank) {
           const ev = {
-            mule_bank: res.mule_bank || "CIMB Bank",
-            mule_account: res.mule_account || "7012984123",
-            loss_amount: res.loss_amount || escalatedLoss || initialLoss || "RM 4,850.00",
-            victim_bank: "Maybank",
+            mule_bank: res.mule_bank || "",
+            mule_account: res.mule_account || "",
+            loss_amount: res.loss_amount || escalatedLoss || initialLoss || "",
+            victim_bank: "",
             isKillSwitchActive: res.kill_switch_confirmed ?? true,
           };
           setInternalEvidence(ev);
@@ -1302,8 +1302,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
               <span className="font-bold">
                 {language === "chinese"
-                  ? `⚠️ 紧急险情: 遭遇盗刷转账! 涉案损失: ${escalatedLoss || initialLoss || "RM 4,850.00"}`
-                  : `⚠️ Emergency Alert: Fraudulent transfer detected! Loss: ${escalatedLoss || initialLoss || "RM 4,850.00"}`}
+                  ? `⚠️ 紧急险情: 遭遇盗刷转账!${(escalatedLoss || initialLoss) ? ` 涉案损失: ${escalatedLoss || initialLoss}` : ""}`
+                  : `⚠️ Emergency Alert: Fraudulent transfer detected!${(escalatedLoss || initialLoss) ? ` Loss: ${escalatedLoss || initialLoss}` : ""}`}
               </span>
             </div>
 
@@ -1778,13 +1778,20 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                         <ShieldAlert className="w-3.5 h-3.5 text-emerald-400" />
                         {language === "chinese" ? "已采集应急案情凭证" : "Captured Incident Evidence"}
                       </span>
-                      <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/20 px-1.5 py-0.5 rounded">
-                        {internalEvidence.loss_amount}
-                      </span>
+                      {internalEvidence.loss_amount && (
+                        <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/20 px-1.5 py-0.5 rounded">
+                          {internalEvidence.loss_amount}
+                        </span>
+                      )}
                     </div>
-                    <div className="text-[11px] text-slate-300 font-mono">
-                      <span>{internalEvidence.mule_bank} • {internalEvidence.mule_account}</span>
-                    </div>
+                    {(internalEvidence.mule_bank || internalEvidence.mule_account) && (
+                      <div className="text-[11px] text-slate-300 font-mono">
+                        <span>
+                          {language === "chinese" ? "收款账户: " : "Receiving account: "}
+                          {[internalEvidence.mule_bank, internalEvidence.mule_account].filter(Boolean).join(" • ")}
+                        </span>
+                      </div>
+                    )}
                     {callMode === "callback_mum" && (
                       <div className="mt-1 w-full py-1 px-2 bg-emerald-500/20 text-emerald-300 font-bold rounded-lg text-[11px] text-center border border-emerald-500/30">
                         <span>{language === "chinese" ? "✓ 跨行止付令生效中 • 资金已成功截流" : "✓ Inter-bank Freeze Active • Funds Secured"}</span>
