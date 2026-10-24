@@ -9,6 +9,7 @@ import { NavigationRail, type NavTabType } from "./components/web/NavigationRail
 import { JudgeTourModal } from "./components/web/JudgeTourModal";
 import { PhoneDialerModal } from "./components/web/PhoneDialerModal";
 import { NSRCHotlineCallModal } from "./components/web/NSRCHotlineCallModal";
+import { MockBrowserModal } from "./components/web/MockBrowserModal";
 import { DebugModal } from "./components/web/DebugModal";
 import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
 import { audioManager } from "./utils/audioEffects";
@@ -45,6 +46,7 @@ export function App() {
   // NSRC 997 Emergency Call & Callback Mum states
   const [isPhoneDialerOpen, setIsPhoneDialerOpen] = React.useState(false);
   const [isNSRCHotlineOpen, setIsNSRCHotlineOpen] = React.useState(false);
+  const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | null>(null);
   const [collectedEvidence, setCollectedEvidence] = React.useState<{
     mule_bank: string;
@@ -388,6 +390,8 @@ export function App() {
           setActiveNavTab(tab);
           if (tab === "scenarios") {
             setIsMissionHubOpen(true);
+          } else if (tab === "browser") {
+            setIsBrowserOpen(true);
           } else if (tab === "debrief") {
             if (messages.length > 0 && debriefHistory.length === 0) {
               setDebriefHistory(
@@ -627,6 +631,14 @@ export function App() {
 
       {/* Security Threat Sandbox Modal */}
       {/* Removed for ticket 05 - replaced by mock browser training tools in ticket 08-09 */}
+      <MockBrowserModal
+        isOpen={isBrowserOpen}
+        onClose={() => {
+          setIsBrowserOpen(false);
+          setActiveNavTab("chats");
+        }}
+        scenarioId={activeScenarioId}
+      />
 
       {/* Post-Call Debrief Scorecard Modal */}
       <DebriefModal
@@ -726,6 +738,7 @@ export function App() {
           setCallMode("normal");
           setIsPhoneDialerOpen(false);
           setIsNSRCHotlineOpen(false);
+          setIsBrowserOpen(false);
           setShowCallbackMumBanner(false);
           setIsMissionHubOpen(false);
           setIsDebriefOpen(false);

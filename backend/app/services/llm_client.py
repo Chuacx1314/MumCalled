@@ -127,9 +127,21 @@ class LLMClient:
         header_base_url: Optional[str] = None,
         for_authoring: bool = False
     ) -> Union[str, List[ToolCall]]:
+        from app.services.privacy import PrivacyService
+
+        # DLP privacy masking: all text sent to LLM passes through DLP gateway / fallback masker first
+        masked_messages = []
+        for m in messages:
+            content = m.get("content", "")
+            if isinstance(content, str) and content:
+                masked_content = await PrivacyService.mask_text_async(content)
+                masked_messages.append({**m, "content": masked_content})
+            else:
+                masked_messages.append(m)
+
         if cls._fake is not None:
             return await cls._fake.generate_response(
-                messages=messages,
+                messages=masked_messages,
                 system_instruction=system_instruction,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
@@ -160,7 +172,7 @@ class LLMClient:
                 api_key=api_key,
                 model_name=model_name or ("gemini-3.5-flash" if for_authoring else "gemini-3.5-flash-lite"),
                 system_instruction=system_instruction,
-                messages=messages,
+                messages=masked_messages,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
                 response_format=response_format,
@@ -172,7 +184,7 @@ class LLMClient:
                 api_key=api_key,
                 model_name=model_name or ("gpt-4o" if for_authoring else "gpt-4o-mini"),
                 system_instruction=system_instruction,
-                messages=messages,
+                messages=masked_messages,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
                 response_format=response_format,
