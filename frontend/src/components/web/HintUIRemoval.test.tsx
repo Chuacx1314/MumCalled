@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { WhatsAppCallModal } from "./WhatsAppCallModal";
 import { PhoneDialerModal } from "./PhoneDialerModal";
 import { ChatArea } from "./ChatArea";
+import { BankHotlineCallModal } from "./BankHotlineCallModal";
 
 describe("Hint UI Removal (Ticket 05)", () => {
   beforeEach(() => {
@@ -85,5 +86,25 @@ describe("Hint UI Removal (Ticket 05)", () => {
     );
     expect(screen.queryByText(/inspect attachment in sandbox/i)).toBeNull();
     expect(screen.queryByText(/investigate link in sandbox/i)).toBeNull();
+  });
+
+  it("should NOT render 'Tip:' or 'Transfer to Person' at the bank IVR menu stage", async () => {
+    const { container } = render(
+      <BankHotlineCallModal
+        isOpen
+        onClose={vi.fn()}
+        onCompletedFreeze={vi.fn()}
+        evidenceData={{ mule_bank: "CIMB", mule_account: "7012984123", loss_amount: "RM 4,850.00" }}
+      />
+    );
+    // Dialing takes about 2s; the option labels only render once the menu stage is shown.
+    await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+
+    expect(container.textContent).not.toMatch(/Tip:/);
+    expect(screen.queryByText(/transfer to person/i)).toBeNull();
+    // The three plain options still render, each with its description line.
+    // (Labels differ between the live backend menu and the offline fallback, so count instead of matching text.)
+    expect(container.querySelectorAll("button.rounded-2xl")).toHaveLength(3);
+    expect(container.querySelectorAll("button.rounded-2xl span.line-clamp-1")).toHaveLength(3);
   });
 });
