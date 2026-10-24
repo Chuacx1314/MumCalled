@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Phone, Delete, X, ShieldAlert, Sparkles } from "lucide-react";
+import { Phone, Delete, X, ShieldAlert } from "lucide-react";
 import { audioManager } from "../../utils/audioEffects";
 
 interface PhoneDialerModalProps {
@@ -84,14 +84,6 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
     setHint("");
   };
 
-  const handleQuick997 = () => {
-    audioManager.playDTMFTone("9");
-    setTimeout(() => audioManager.playDTMFTone("9"), 80);
-    setTimeout(() => audioManager.playDTMFTone("7"), 160);
-    setDialed("997");
-    setHint("Ready! Tap green button to connect NSRC officer");
-  };
-
   const handleCall = () => {
     if (dialed === "997" || dialed.endsWith("997")) {
       onCallNSRC();
@@ -121,15 +113,6 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
             NSRC 997 Rapid Scam Hotline
           </span>
         </div>
-
-        {/* Quick 997 Autofill Button */}
-        <button
-          onClick={handleQuick997}
-          className="mb-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium hover:bg-emerald-500/25 transition-all shadow-sm active:scale-95 cursor-pointer"
-        >
-          <Sparkles size={13} className="text-emerald-400" />
-          <span>Quick Autofill 997</span>
-        </button>
 
         {/* Number Display Screen */}
         <div className="w-full h-16 flex items-center justify-center relative mb-4 px-4">
