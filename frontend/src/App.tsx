@@ -793,6 +793,7 @@ export function App() {
           scenarios.find((s) => s.id === (viewingPastDebrief?.scenario_id || activeScenarioId))?.phase ??
           (viewingPastDebrief ? undefined : activeScenario?.phase)
         }
+        scenarioTitle={viewingPastDebrief ? viewingPastDebrief.scenario_title : activeScenario?.title}
       />
 
       {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}
