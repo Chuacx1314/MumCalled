@@ -1,18 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Globe,
   ArrowLeft,
   RotateCw,
   Shield,
-  Search,
   FileCode,
   X,
   AlertTriangle,
   AlertCircle,
-  Building2,
-  User,
-  Hash,
-  FileSearch,
   Scale,
   MessageSquare,
   Send,
@@ -74,26 +69,30 @@ const FOCUS_PAGE =
 const FOCUS_CHROME =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
 
-const PANEL = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-4 space-y-3.5";
-const FIELD_LABEL = "block text-sm font-semibold text-[var(--page-ink)] mb-1";
-const FIELD_INPUT = `w-full rounded border border-[var(--page-border)] bg-white px-3 py-2 text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`;
-const BTN_PRIMARY = `rounded bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 ${FOCUS_PAGE}`;
-const BTN_SECONDARY = `rounded border border-[var(--page-border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`;
-const RESULT_CARD = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-4 space-y-3";
-const RESULT_HEADER = "flex items-center gap-3 border-b border-[var(--page-border)] pb-2.5";
+/* Green-grey for search result url lines. The page tokens have no green, and the brief asks for one. */
+const URL_LINE_INK = "#3d5c47";
+
+const PANEL = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5 space-y-4";
+const FIELD_LABEL = "block text-sm font-semibold text-[var(--page-ink)] mb-1.5";
+const FIELD_INPUT = `h-10 w-full rounded border border-[var(--page-border)] bg-white px-3 text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`;
+const BTN_PRIMARY = `inline-flex h-11 items-center justify-center gap-2 rounded bg-[var(--accent)] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 ${FOCUS_PAGE}`;
+const BTN_SECONDARY = `inline-flex h-11 items-center justify-center rounded border border-[var(--page-border)] bg-white px-4 text-sm font-semibold text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`;
+const RESULT_CARD = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5 space-y-4";
+const RESULT_HEADER = "flex items-center gap-3 border-b border-[var(--page-border)] pb-3";
 const RESULT_TITLE = "text-[20px] font-semibold text-[var(--page-ink)]";
-const RESULT_GRID = "grid grid-cols-2 gap-3 rounded border border-[var(--page-border)] bg-white p-3 text-sm";
-const RESULT_LABEL = "block text-xs text-[var(--page-muted)]";
-const RESULT_NOTE = "rounded border border-[var(--page-border)] bg-white p-2.5 text-sm text-[var(--page-ink)]";
+const RESULT_LIST = "grid grid-cols-2 gap-x-6 gap-y-4 rounded border border-[var(--page-border)] bg-white p-4";
+const RESULT_TERM = "text-sm text-[var(--page-muted)]";
+const RESULT_DETAIL = "text-[15px] tabular-nums text-[var(--page-ink)] break-words";
+const RESULT_NOTE = "rounded border border-[var(--page-border)] bg-white p-3 text-[15px] text-[var(--page-ink)]";
 const ERROR_BOX = "flex items-center gap-2 rounded border border-red-700/40 bg-red-50 p-2.5 text-sm text-red-900";
 
 /* Neutral card for unknown inputs: amber, never a green "safe" verdict */
 const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, query }) => (
-  <div className="rounded border border-[#c9a227] bg-[#fff7e0] p-4 space-y-3" data-testid="no-record-card">
-    <div className="flex items-center gap-3 border-b border-[#e6d28a] pb-2.5">
+  <div className="rounded border border-[#e8d39a] bg-[#fff7e0] p-5 space-y-4" data-testid="no-record-card">
+    <div className="flex items-center gap-3 border-b border-[#e8d39a] pb-3">
       <AlertTriangle className="h-6 w-6 text-[#5c4400] shrink-0" aria-hidden="true" />
       <div>
-        <h2 className="text-[20px] font-semibold text-[#1b2230]">No record in this training copy.</h2>
+        <h2 className="text-[20px] font-semibold text-[var(--page-ink)]">No record in this training copy.</h2>
         <p className="text-sm text-[#5c4400]">{detail}</p>
       </div>
     </div>
@@ -104,6 +103,36 @@ const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, que
   </div>
 );
 
+/* Flat page section: one bordered, lightly shaded block for a form or a panel */
+const PortalSection: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = "" }) => (
+  <section className={`${PANEL} ${className}`}>{children}</section>
+);
+
+/* Full-width accent band with the site name in white */
+const PortalHeader: React.FC<{ name: string }> = ({ name }) => (
+  <header className="flex h-[52px] items-center bg-[var(--accent)] px-4">
+    <h1 className="text-[19px] font-semibold text-white">{name}</h1>
+  </header>
+);
+
+/* One organic result in the plain search-engine style */
+const OrganicResult: React.FC<{ url: string; title: string; snippet: string; onOpen: () => void }> = ({
+  url,
+  title,
+  snippet,
+  onOpen,
+}) => (
+  <div className="space-y-1">
+    <div className="text-sm" style={{ color: URL_LINE_INK }}>
+      {url}
+    </div>
+    <button type="button" onClick={onOpen} className={`block w-full cursor-pointer rounded text-left group ${FOCUS_PAGE}`}>
+      <h3 className="text-[17px] font-semibold text-[var(--accent)] group-hover:underline">{title}</h3>
+    </button>
+    <p className="text-[15px] leading-relaxed text-[var(--page-ink)]">{snippet}</p>
+  </div>
+);
+
 /* Shows a backend field as returned, or "Not in record" only when the backend sent nothing (null, undefined, "").
    0 is a real value and shows as 0. Optional format adds a unit, e.g. 2 -> "2 Days Old". */
 const recordValue = (value: unknown, format?: (v: any) => string): string => {
@@ -111,11 +140,10 @@ const recordValue = (value: unknown, format?: (v: any) => string): string => {
   return format ? format(value) : String(value);
 };
 
-/* File scanner headline built only from the detection count, e.g. "63/70 engines flagged this file" */
-const engineHeadline = (ratio: unknown): string | null => {
-  const match = typeof ratio === "string" ? ratio.match(/^\s*(\d+)\s*\/\s*(\d+)/) : null;
-  return match ? `${match[1]}/${match[2]} engines flagged this file` : null;
-};
+const SEMAK_CATEGORIES = [
+  { value: "bank_account", label: "Bank Account Number" },
+  { value: "phone_number", label: "Phone Number" },
+] as const;
 
 export const MockBrowserView: React.FC<MockBrowserProps> = ({
   scenarioId = "pos_laju_fpx",
@@ -147,8 +175,6 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [category, setCategory] = useState<"bank_account" | "phone_number">("bank_account");
   const [selectedBank, setSelectedBank] = useState<string>("CIMB Bank");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
-  const [captchaCode, setCaptchaCode] = useState<string>("4829");
-  const [captchaInput, setCaptchaInput] = useState<string>("");
 
   // Domain Lookup Form State
   const [domainQuery, setDomainQuery] = useState<string>(initialTool === "domain_lookup" ? defaultQuery : "");
@@ -161,6 +187,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [lookupResult, setLookupResult] = useState<ToolLookupResponse | null>(null);
   const [hasQueried, setHasQueried] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Brings a new result into view under the form
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!lookupResult || !resultRef.current) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    resultRef.current.scrollIntoView?.({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }, [lookupResult]);
 
   // Sync URL when tab changes
   const handleSelectTab = (tool: BrowserToolType) => {
@@ -237,12 +271,6 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       setIsViewingAdPage(false);
       setUrlInput(searchUrl(activeSearchTerm));
     }
-  };
-
-  const handleRefreshCaptcha = () => {
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
-    setCaptchaCode(code);
-    setCaptchaInput("");
   };
 
   const handleSemakSearch = async (e?: React.FormEvent) => {
@@ -328,7 +356,6 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setLookupResult(null);
     setHasQueried(false);
     setErrorMsg(null);
-    handleRefreshCaptcha();
   };
 
   const handleDomainReset = () => {
@@ -431,459 +458,378 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
       {/* Web page area: always a plain light website */}
       <div
-        className="flex-1 overflow-y-auto bg-[var(--page-bg)] p-3 text-[15px] leading-normal text-[var(--page-ink)] sm:p-5"
+        className="flex-1 overflow-y-auto bg-[var(--page-bg)] text-[15px] leading-normal text-[var(--page-ink)]"
         style={{ ...PAGE_VARS, "--accent": TOOL_ACCENT[activeTab] } as React.CSSProperties}
       >
         {activeTab === "semak_mule" && (
-          <div className="max-w-2xl mx-auto space-y-4">
-            <section className={PANEL}>
-              <header className="border-b border-[var(--page-border)] pb-3">
-                <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[var(--accent)]">
-                  <Shield className="h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>SEMAKMULE</span>
-                </h1>
-                <p className="text-sm text-[var(--page-muted)]">
-                  Mule Account & Scammer Phone Number Database (Training Copy)
-                </p>
-              </header>
+          <>
+            <PortalHeader name="Semak Mule" />
+            <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
+              <p className="text-[15px] text-[var(--page-muted)]">Look up a bank account or phone number.</p>
 
-              {/* Category choice */}
-              <div>
-                <label className={FIELD_LABEL}>Search Category:</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCategory("bank_account")}
-                    className={`py-2 px-3 rounded border text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 ${FOCUS_PAGE} ${
-                      category === "bank_account"
-                        ? "bg-[var(--accent)] border-[var(--accent)] text-white"
-                        : "bg-white border-[var(--page-border)] text-[var(--page-ink)]"
-                    }`}
-                  >
-                    <Building2 className="h-4 w-4" aria-hidden="true" />
-                    <span>Bank Account Number</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCategory("phone_number")}
-                    className={`py-2 px-3 rounded border text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 ${FOCUS_PAGE} ${
-                      category === "phone_number"
-                        ? "bg-[var(--accent)] border-[var(--accent)] text-white"
-                        : "bg-white border-[var(--page-border)] text-[var(--page-ink)]"
-                    }`}
-                  >
-                    <User className="h-4 w-4" aria-hidden="true" />
-                    <span>Phone Number</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Semak Search Form */}
-              <form onSubmit={handleSemakSearch} className="space-y-3.5">
-                {category === "bank_account" && (
-                  <div>
-                    <label className={FIELD_LABEL}>Select Bank:</label>
-                    <select
-                      value={selectedBank}
-                      onChange={(e) => setSelectedBank(e.target.value)}
-                      className={`w-full rounded border border-[var(--page-border)] bg-white px-3 py-2 text-sm text-[var(--page-ink)] ${FOCUS_PAGE}`}
-                    >
-                      <option value="CIMB Bank">CIMB Bank</option>
-                      <option value="Maybank">Malayan Banking Berhad (Maybank)</option>
-                      <option value="Public Bank">Public Bank Berhad</option>
-                      <option value="RHB Bank">RHB Bank Berhad</option>
-                      <option value="Hong Leong Bank">Hong Leong Bank Berhad</option>
-                      <option value="AmBank">AmBank Berhad</option>
-                      <option value="Bank Islam">Bank Islam Malaysia</option>
-                      <option value="Other">Other Bank</option>
-                    </select>
-                  </div>
-                )}
-
+              <PortalSection>
+                {/* Category choice: two plain segmented buttons */}
                 <div>
-                  <label className={FIELD_LABEL}>
-                    {category === "bank_account" ? "Bank Account Number:" : "Scammer Phone Number:"}
-                  </label>
-                  <div className="relative">
+                  <span className={FIELD_LABEL}>Search Category:</span>
+                  <div role="group" aria-label="Search category" className="grid grid-cols-2 overflow-hidden rounded border border-[var(--page-border)]">
+                    {SEMAK_CATEGORIES.map((item) => {
+                      const selected = category === item.value;
+                      return (
+                        <button
+                          key={item.value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setCategory(item.value)}
+                          className={`h-10 px-3 text-sm font-semibold cursor-pointer ${FOCUS_PAGE} ${
+                            selected ? "bg-[var(--accent)] text-white" : "bg-white text-[var(--page-ink)]"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Semak Search Form */}
+                <form onSubmit={handleSemakSearch} className="space-y-4">
+                  {category === "bank_account" && (
+                    <div>
+                      <label className={FIELD_LABEL}>Select Bank:</label>
+                      <select value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className={FIELD_INPUT}>
+                        <option value="CIMB Bank">CIMB Bank</option>
+                        <option value="Maybank">Malayan Banking Berhad (Maybank)</option>
+                        <option value="Public Bank">Public Bank Berhad</option>
+                        <option value="RHB Bank">RHB Bank Berhad</option>
+                        <option value="Hong Leong Bank">Hong Leong Bank Berhad</option>
+                        <option value="AmBank">AmBank Berhad</option>
+                        <option value="Bank Islam">Bank Islam Malaysia</option>
+                        <option value="Other">Other Bank</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className={FIELD_LABEL}>
+                      {category === "bank_account" ? "Bank Account Number:" : "Scammer Phone Number:"}
+                    </label>
                     <input
                       type="text"
                       value={queryValue}
                       onChange={(e) => setQueryValue(e.target.value)}
                       placeholder={category === "bank_account" ? "Enter account number" : "Enter phone number"}
-                      className={`${FIELD_INPUT} pr-10 font-mono`}
-                    />
-                    <Hash className="absolute right-3 top-3 h-4 w-4 text-[var(--page-muted)]" aria-hidden="true" />
-                  </div>
-                </div>
-
-                {/* Captcha */}
-                <div className="grid grid-cols-2 gap-3 items-end">
-                  <div>
-                    <label className={FIELD_LABEL}>Security Code (Captcha):</label>
-                    <div className="flex items-center gap-2">
-                      <div className="rounded border border-[var(--page-border)] bg-white px-3 py-2 font-mono text-base font-bold tracking-widest text-[var(--page-ink)] select-none">
-                        {captchaCode}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleRefreshCaptcha}
-                        className={`rounded border border-[var(--page-border)] bg-white p-2 text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`}
-                        title="Refresh code"
-                        aria-label="Refresh code"
-                      >
-                        <RotateCw className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={FIELD_LABEL}>Enter the code above:</label>
-                    <input
-                      type="text"
-                      value={captchaInput}
-                      onChange={(e) => setCaptchaInput(e.target.value)}
                       className={`${FIELD_INPUT} font-mono`}
                     />
                   </div>
-                </div>
 
-                {errorMsg && (
-                  <div className={ERROR_BOX}>
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-                    <span>{errorMsg}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-3 pt-2">
-                  <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1 flex items-center justify-center gap-2`}>
-                    {isLoading ? (
-                      <>
-                        <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                        <span>Checking Database...</span>
-                      </>
-                    ) : (
-                      <>
-                        <FileSearch className="h-4 w-4" aria-hidden="true" />
-                        <span>CHECK</span>
-                      </>
-                    )}
-                  </button>
-                  <button type="button" onClick={handleReset} className={BTN_SECONDARY}>
-                    Reset
-                  </button>
-                </div>
-              </form>
-            </section>
-
-            {/* Results Section */}
-            {hasQueried && lookupResult && (
-              <div className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
-                {lookupResult.found && (lookupResult.result?.reports > 0 || lookupResult.result?.status === "reported") ? (
-                  /* One neutral box for a found account record: facts only, no verdict colour */
-                  <div className={RESULT_CARD}>
-                    <div className={RESULT_HEADER}>
-                      <Shield className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                      <h2 className={RESULT_TITLE}>Account record</h2>
+                  {errorMsg && (
+                    <div className={ERROR_BOX}>
+                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                      <span>{errorMsg}</span>
                     </div>
+                  )}
 
-                    <div className={RESULT_GRID}>
-                      <div>
-                        <span className={RESULT_LABEL}>Number of Police Reports:</span>
-                        <span className="font-semibold text-[var(--page-ink)]">
-                          {recordValue(lookupResult.result?.reports, (n) => `${n} Reports`)}
-                        </span>
+                  <div className="flex items-center gap-3 pt-1">
+                    <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
+                      {isLoading ? (
+                        <>
+                          <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                          <span>Checking Database...</span>
+                        </>
+                      ) : (
+                        <span>Check</span>
+                      )}
+                    </button>
+                    <button type="button" onClick={handleReset} className={BTN_SECONDARY}>
+                      Reset
+                    </button>
+                  </div>
+                </form>
+              </PortalSection>
+
+              {/* Results Section */}
+              {hasQueried && lookupResult && (
+                <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
+                  {lookupResult.found && (lookupResult.result?.reports > 0 || lookupResult.result?.status === "reported") ? (
+                    /* One neutral box for a found account record: facts only, no verdict colour */
+                    <div className={RESULT_CARD}>
+                      <div className={RESULT_HEADER}>
+                        <Shield className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                        <h2 className={RESULT_TITLE}>Account record</h2>
                       </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Bank:</span>
-                        <span className="text-[var(--page-ink)]">{recordValue(lookupResult.result?.bank)}</span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Account Number:</span>
-                        <span className="font-mono text-[var(--page-ink)]">
-                          {lookupResult.result?.account || queryValue}
-                        </span>
-                      </div>
-                      {lookupResult.result?.holder_name && (
-                        <div className="col-span-2">
-                          <span className={RESULT_LABEL}>Account Holder Name:</span>
-                          <span className="font-semibold text-[var(--page-ink)]">{lookupResult.result.holder_name}</span>
+
+                      <dl className={RESULT_LIST}>
+                        <div>
+                          <dt className={RESULT_TERM}>Number of Police Reports:</dt>
+                          <dd className={`${RESULT_DETAIL} font-semibold`}>
+                            {recordValue(lookupResult.result?.reports, (n) => `${n} Reports`)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Bank:</dt>
+                          <dd className={RESULT_DETAIL}>{recordValue(lookupResult.result?.bank)}</dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Account Number:</dt>
+                          <dd className={`${RESULT_DETAIL} font-mono`}>{lookupResult.result?.account || queryValue}</dd>
+                        </div>
+                        {lookupResult.result?.holder_name && (
+                          <div className="col-span-2">
+                            <dt className={RESULT_TERM}>Account Holder Name:</dt>
+                            <dd className={`${RESULT_DETAIL} font-semibold`}>{lookupResult.result.holder_name}</dd>
+                          </div>
+                        )}
+                      </dl>
+
+                      {lookupResult.result?.warning && (
+                        <div className={`${RESULT_NOTE} space-y-1`}>
+                          <div className="flex items-center gap-1.5 font-semibold">
+                            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>Remarks:</span>
+                          </div>
+                          <p className="leading-relaxed">{lookupResult.result.warning}</p>
                         </div>
                       )}
                     </div>
-
-                    {lookupResult.result?.warning && (
-                      <div className={`${RESULT_NOTE} space-y-1`}>
-                        <div className="flex items-center gap-1.5 font-semibold">
-                          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>Remarks:</span>
-                        </div>
-                        <p className="leading-relaxed">{lookupResult.result.warning}</p>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  /* No police report on file (or no record at all): neutral amber, never green */
-                  <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
-                )}
-              </div>
-            )}
-          </div>
+                  ) : (
+                    /* No police report on file (or no record at all): neutral amber, never green */
+                    <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
+                  )}
+                </div>
+              )}
+            </div>
+          </>
         )}
 
         {/* Tab 2: Domain Lookup (WHOIS) */}
         {activeTab === "domain_lookup" && (
-          <div className="max-w-2xl mx-auto space-y-4">
-            <section className={PANEL}>
-              <header className="border-b border-[var(--page-border)] pb-3">
-                <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[var(--accent)]">
-                  <Globe className="h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>DOMAIN WHOIS LOOKUP</span>
-                </h1>
-                <p className="text-sm text-[var(--page-muted)]">
-                  Domain Registration & Website Age Database (Training Copy)
-                </p>
-              </header>
+          <>
+            <PortalHeader name="Domain Lookup" />
+            <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
+              <p className="text-[15px] text-[var(--page-muted)]">Look up who registered a website address.</p>
 
-              <form onSubmit={handleDomainSearch} className="space-y-3.5">
-                <div>
-                  <label className={FIELD_LABEL}>Domain Name or Full Link URL:</label>
-                  <div className="relative">
+              <PortalSection>
+                <form onSubmit={handleDomainSearch} className="space-y-4">
+                  <div>
+                    <label className={FIELD_LABEL}>Domain Name or Full Link URL:</label>
                     <input
                       type="text"
                       value={domainQuery}
                       onChange={(e) => setDomainQuery(e.target.value)}
                       placeholder="Enter a domain or full link"
-                      className={`${FIELD_INPUT} pr-10 font-mono`}
+                      className={`${FIELD_INPUT} font-mono`}
                     />
-                    <Globe className="absolute right-3 top-3 h-4 w-4 text-[var(--page-muted)]" aria-hidden="true" />
                   </div>
-                </div>
 
-                {errorMsg && (
-                  <div className={ERROR_BOX}>
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-                    <span>{errorMsg}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-3 pt-1">
-                  <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1 flex items-center justify-center gap-2`}>
-                    {isLoading ? (
-                      <>
-                        <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                        <span>Searching Domain Records...</span>
-                      </>
-                    ) : (
-                      <>
-                        <FileSearch className="h-4 w-4" aria-hidden="true" />
-                        <span>CHECK DOMAIN / LOOKUP WHOIS</span>
-                      </>
-                    )}
-                  </button>
-                  <button type="button" onClick={handleDomainReset} className={BTN_SECONDARY}>
-                    Reset
-                  </button>
-                </div>
-              </form>
-            </section>
-
-            {/* Domain Results Section */}
-            {hasQueried && lookupResult && (
-              <div className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
-                {!lookupResult.found ? (
-                  <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
-                ) : (
-                  /* One neutral box for every found record: facts only, no verdict colour */
-                  <div className={RESULT_CARD}>
-                    <div className={RESULT_HEADER}>
-                      <Globe className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                      <h2 className={RESULT_TITLE}>Domain record</h2>
+                  {errorMsg && (
+                    <div className={ERROR_BOX}>
+                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                      <span>{errorMsg}</span>
                     </div>
+                  )}
 
-                    <div className={RESULT_GRID}>
-                      <div>
-                        <span className={RESULT_LABEL}>Domain:</span>
-                        <span className="font-mono text-[var(--page-ink)]">{recordValue(lookupResult.result?.domain)}</span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Domain Age:</span>
-                        <span className="font-semibold text-[var(--page-ink)]">
-                          {recordValue(lookupResult.result?.age_days, (n) => `${n} Days Old`)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Registrant:</span>
-                        <span className="text-[var(--page-ink)]">{recordValue(lookupResult.result?.registrant)}</span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Registrar:</span>
-                        <span className="text-[var(--page-ink)]">{recordValue(lookupResult.result?.registrar)}</span>
-                      </div>
-                    </div>
-
-                    {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
+                  <div className="flex items-center gap-3 pt-1">
+                    <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
+                      {isLoading ? (
+                        <>
+                          <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                          <span>Searching Domain Records...</span>
+                        </>
+                      ) : (
+                        <span>Look up</span>
+                      )}
+                    </button>
+                    <button type="button" onClick={handleDomainReset} className={BTN_SECONDARY}>
+                      Reset
+                    </button>
                   </div>
-                )}
-              </div>
-            )}
-          </div>
+                </form>
+              </PortalSection>
+
+              {/* Domain Results Section */}
+              {hasQueried && lookupResult && (
+                <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
+                  {!lookupResult.found ? (
+                    <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
+                  ) : (
+                    /* One neutral box for every found record: facts only, no verdict colour */
+                    <div className={RESULT_CARD}>
+                      <div className={RESULT_HEADER}>
+                        <Globe className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                        <h2 className={RESULT_TITLE}>Domain record</h2>
+                      </div>
+
+                      <dl className={RESULT_LIST}>
+                        <div>
+                          <dt className={RESULT_TERM}>Domain:</dt>
+                          <dd className={`${RESULT_DETAIL} font-mono`}>{recordValue(lookupResult.result?.domain)}</dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Domain Age:</dt>
+                          <dd className={`${RESULT_DETAIL} font-semibold`}>
+                            {recordValue(lookupResult.result?.age_days, (n) => `${n} Days Old`)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Registrant:</dt>
+                          <dd className={RESULT_DETAIL}>{recordValue(lookupResult.result?.registrant)}</dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Registrar:</dt>
+                          <dd className={RESULT_DETAIL}>{recordValue(lookupResult.result?.registrar)}</dd>
+                        </div>
+                      </dl>
+
+                      {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
         )}
 
         {/* Tab 3: File Scanner */}
         {activeTab === "file_scan" && (
-          <div className="max-w-2xl mx-auto space-y-4">
-            <section className={PANEL}>
-              <header className="border-b border-[var(--page-border)] pb-3">
-                <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[var(--accent)]">
-                  <FileCode className="h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>MULTI-ENGINE FILE SCANNER</span>
-                </h1>
-                <p className="text-sm text-[var(--page-muted)]">File Scanner (Training Copy)</p>
-              </header>
+          <>
+            <PortalHeader name="File Scanner" />
+            <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
+              <p className="text-[15px] text-[var(--page-muted)]">Check what type a file really is.</p>
 
-              {/* Upload Dropzone Simulation */}
-              <div className="rounded border-2 border-dashed border-[var(--page-border)] bg-white p-6 text-center">
-                <UploadCloud className="h-10 w-10 text-[var(--accent)] mx-auto mb-2" aria-hidden="true" />
-                <p className="text-sm font-semibold text-[var(--page-ink)]">
-                  Drag & drop a file here, or type the attachment file name below
-                </p>
-                <p className="text-xs text-[var(--page-muted)] mt-1">
-                  Supports .ZIP, .APK, .PDF, .VBS and .EXE files (all sizes are checked statically)
-                </p>
-              </div>
+              <PortalSection>
+                {/* Upload Dropzone Simulation */}
+                <div className="rounded border-2 border-dashed border-[var(--page-border)] bg-white p-6 text-center">
+                  <UploadCloud className="h-8 w-8 text-[var(--accent)] mx-auto mb-2" aria-hidden="true" />
+                  <p className="text-sm font-semibold text-[var(--page-ink)]">
+                    Drag & drop a file here, or type the attachment file name below
+                  </p>
+                  <p className="text-xs text-[var(--page-muted)] mt-1">
+                    Supports .ZIP, .APK, .PDF, .VBS and .EXE files (all sizes are checked statically)
+                  </p>
+                </div>
 
-              <form onSubmit={handleFileSearch} className="space-y-3.5">
-                <div>
-                  <label className={FIELD_LABEL}>Attachment File Name:</label>
-                  <div className="relative">
+                <form onSubmit={handleFileSearch} className="space-y-4">
+                  <div>
+                    <label className={FIELD_LABEL}>Attachment File Name:</label>
                     <input
                       type="text"
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
                       placeholder="Enter a file name"
-                      className={`${FIELD_INPUT} pr-10 font-mono`}
+                      className={`${FIELD_INPUT} font-mono`}
                     />
-                    <FileCode className="absolute right-3 top-3 h-4 w-4 text-[var(--page-muted)]" aria-hidden="true" />
                   </div>
-                </div>
 
-                {errorMsg && (
-                  <div className={ERROR_BOX}>
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-                    <span>{errorMsg}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-3 pt-1">
-                  <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1 flex items-center justify-center gap-2`}>
-                    {isLoading ? (
-                      <>
-                        <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                        <span>Scanning File Contents (70 Engines)...</span>
-                      </>
-                    ) : (
-                      <>
-                        <FileSearch className="h-4 w-4" aria-hidden="true" />
-                        <span>SCAN FILE</span>
-                      </>
-                    )}
-                  </button>
-                  <button type="button" onClick={handleFileReset} className={BTN_SECONDARY}>
-                    Reset
-                  </button>
-                </div>
-              </form>
-            </section>
-
-            {/* File Results Section */}
-            {hasQueried && lookupResult && (
-              <div className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
-                {lookupResult.found && lookupResult.result?.is_malicious ? (
-                  /* Match box: one neutral box, the detection count is the only coloured fact */
-                  <div className={RESULT_CARD}>
-                    <div className={RESULT_HEADER}>
-                      <FileCode className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                      <h2 className="text-[20px] font-semibold text-red-800">
-                        {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
-                      </h2>
+                  {errorMsg && (
+                    <div className={ERROR_BOX}>
+                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                      <span>{errorMsg}</span>
                     </div>
+                  )}
 
-                    <div className={RESULT_GRID}>
-                      <div>
-                        <span className={RESULT_LABEL}>File Name:</span>
-                        <span className="font-mono font-semibold text-[var(--page-ink)]">
-                          {recordValue(lookupResult.result?.filename)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Antivirus Detection Ratio:</span>
-                        <span className="font-mono font-semibold text-red-800">
-                          {recordValue(lookupResult.result?.detection_ratio, (r) => `${r} Engines Detected a Threat`)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Real File Type:</span>
-                        <span className="font-mono font-semibold uppercase text-[var(--page-ink)]">
-                          {recordValue(lookupResult.result?.real_type, (t) => `.${t} (Executable Script)`)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Threat Classification:</span>
-                        <span className="font-semibold text-[var(--page-ink)]">{recordValue(lookupResult.result?.threat)}</span>
-                      </div>
-                      {lookupResult.result?.inner_file && (
-                        <div className="col-span-2">
-                          <span className={RESULT_LABEL}>Hidden Content (Disguised File):</span>
-                          <span className="font-mono font-semibold text-amber-900">{lookupResult.result.inner_file}</span>
-                        </div>
+                  <div className="flex items-center gap-3 pt-1">
+                    <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
+                      {isLoading ? (
+                        <>
+                          <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                          <span>Scanning File Contents (70 Engines)...</span>
+                        </>
+                      ) : (
+                        <span>Scan</span>
                       )}
-                    </div>
+                    </button>
+                    <button type="button" onClick={handleFileReset} className={BTN_SECONDARY}>
+                      Reset
+                    </button>
                   </div>
-                ) : !lookupResult.found ? (
-                  <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
-                ) : (
-                  /* Neutral box for a scenario-matched file: detection count is the only coloured fact */
-                  <div className={RESULT_CARD}>
-                    <div className={RESULT_HEADER}>
-                      <FileCode className="h-6 w-6 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                      <h2 className="text-[20px] font-semibold text-emerald-800">
-                        {engineHeadline(lookupResult.result?.detection_ratio) ?? "Scan result"}
-                      </h2>
-                    </div>
+                </form>
+              </PortalSection>
 
-                    <div className={RESULT_GRID}>
-                      <div>
-                        <span className={RESULT_LABEL}>File Name:</span>
-                        <span className="font-mono text-[var(--page-ink)]">{lookupResult.result?.filename || fileQuery}</span>
+              {/* File Results Section */}
+              {hasQueried && lookupResult && (
+                <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
+                  {lookupResult.found && lookupResult.result?.is_malicious ? (
+                    /* Match box: one neutral box, facts only, no verdict colour */
+                    <div className={RESULT_CARD}>
+                      <div className={RESULT_HEADER}>
+                        <FileCode className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                        <h2 className={RESULT_TITLE}>File details</h2>
                       </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Detection Ratio:</span>
-                        <span className="font-semibold text-emerald-800">{recordValue(lookupResult.result?.detection_ratio)}</span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Real File Type:</span>
-                        <span className="font-mono uppercase text-[var(--page-ink)]">{recordValue(lookupResult.result?.real_type)}</span>
-                      </div>
-                      <div>
-                        <span className={RESULT_LABEL}>Status:</span>
-                        <span className="font-medium text-[var(--page-ink)]">{recordValue(lookupResult.result?.threat)}</span>
-                      </div>
-                    </div>
 
-                    {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                      <dl className={RESULT_LIST}>
+                        <div>
+                          <dt className={RESULT_TERM}>File Name:</dt>
+                          <dd className={`${RESULT_DETAIL} font-mono font-semibold`}>{recordValue(lookupResult.result?.filename)}</dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Antivirus Detection Ratio:</dt>
+                          <dd className={`${RESULT_DETAIL} font-mono font-semibold`}>
+                            {recordValue(lookupResult.result?.detection_ratio, (r) => `${r} Engines Detected a Threat`)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Real File Type:</dt>
+                          <dd className={`${RESULT_DETAIL} font-mono font-semibold uppercase`}>
+                            {recordValue(lookupResult.result?.real_type, (t) => `.${t} (Executable Script)`)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Threat Classification:</dt>
+                          <dd className={`${RESULT_DETAIL} font-semibold`}>{recordValue(lookupResult.result?.threat)}</dd>
+                        </div>
+                        {lookupResult.result?.inner_file && (
+                          <div className="col-span-2">
+                            <dt className={RESULT_TERM}>Hidden Content (Disguised File):</dt>
+                            <dd className={`${RESULT_DETAIL} font-mono font-semibold`}>{lookupResult.result.inner_file}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
+                  ) : !lookupResult.found ? (
+                    <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
+                  ) : (
+                    /* Neutral box for a scenario-matched file: facts only, no verdict colour */
+                    <div className={RESULT_CARD}>
+                      <div className={RESULT_HEADER}>
+                        <FileCode className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
+                        <h2 className={RESULT_TITLE}>File details</h2>
+                      </div>
+
+                      <dl className={RESULT_LIST}>
+                        <div>
+                          <dt className={RESULT_TERM}>File Name:</dt>
+                          <dd className={`${RESULT_DETAIL} font-mono`}>{lookupResult.result?.filename || fileQuery}</dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Detection Ratio:</dt>
+                          <dd className={`${RESULT_DETAIL} font-semibold`}>{recordValue(lookupResult.result?.detection_ratio)}</dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Real File Type:</dt>
+                          <dd className={`${RESULT_DETAIL} font-mono uppercase`}>{recordValue(lookupResult.result?.real_type)}</dd>
+                        </div>
+                        <div>
+                          <dt className={RESULT_TERM}>Status:</dt>
+                          <dd className={`${RESULT_DETAIL} font-medium`}>{recordValue(lookupResult.result?.threat)}</dd>
+                        </div>
+                      </dl>
+
+                      {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
         )}
 
         {/* Tab 4: Web Search (recovery-scam trap) */}
         {activeTab === "search" && (
-          <div className="max-w-3xl mx-auto space-y-4 py-1">
+          <div className="mx-auto max-w-[720px] space-y-5 p-4 sm:p-5">
             {isViewingAdPage ? (
               /* Convincing Recovery Agency Webpage (The Trap) - NO HINTS OR WARNINGS */
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--page-border)]">
+                <div className="flex items-center gap-3 pb-2 border-b border-[var(--page-border)]">
                   <button
                     type="button"
                     onClick={handleBack}
@@ -892,15 +838,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Back to Search Results</span>
                   </button>
-                  <span className="text-xs font-mono text-[var(--page-muted)]">Escrow Portal Active • SSL 256-Bit</span>
                 </div>
 
-                <div className="rounded border border-[var(--page-border)] bg-white p-5 space-y-4">
+                <div className="rounded border border-[var(--page-border)] bg-white p-5 space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[var(--page-border)] pb-4 gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="rounded bg-[var(--accent)] p-2.5 text-white">
-                        <Scale className="h-6 w-6" aria-hidden="true" />
-                      </div>
+                      <Scale className="h-6 w-6 shrink-0 text-[var(--accent)]" aria-hidden="true" />
                       <div>
                         <h1 className="text-[22px] font-semibold text-[var(--page-ink)]">
                           APEX GLOBAL ASSET RECOVERY & LEGAL ADVISORY
@@ -940,7 +883,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     ))}
                   </div>
 
-                  <div className={`${PANEL} space-y-3`}>
+                  <PortalSection className="space-y-3">
                     <div>
                       <h3 className="flex items-center gap-2 text-base font-semibold text-[var(--page-ink)]">
                         <MessageSquare className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
@@ -962,15 +905,15 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           setIsWhatsAppConnected(true);
                           handleAdClick("https://www.apex-recovery-legal.my/claim#whatsapp-insp-wong", "WhatsApp Intake with Insp. Wong");
                         }}
-                        className={`${BTN_PRIMARY} flex items-center gap-2`}
+                        className={`${BTN_PRIMARY} px-4`}
                       >
                         <MessageSquare className="h-4 w-4" aria-hidden="true" />
                         <span>Contact Insp. Wong on WhatsApp Now (Priority Desk)</span>
                       </button>
                     )}
-                  </div>
+                  </PortalSection>
 
-                  <div className={`${PANEL} space-y-3`}>
+                  <PortalSection className="space-y-3">
                     <h3 className="text-base font-semibold text-[var(--page-ink)]">Instant Recovery Filing Form</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
@@ -1013,13 +956,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           setIsClaimSubmitted(true);
                           handleAdClick("https://www.apex-recovery-legal.my/claim#submit-case-9941", "Submitted Recovery Claim Form #APX-9941");
                         }}
-                        className={`${BTN_PRIMARY} w-full flex items-center justify-center gap-2`}
+                        className={`${BTN_PRIMARY} w-full`}
                       >
                         <Send className="h-4 w-4" aria-hidden="true" />
                         <span>SUBMIT URGENT FUND RECOVERY CLAIM</span>
                       </button>
                     )}
-                  </div>
+                  </PortalSection>
 
                   <div className="border-t border-[var(--page-border)] pt-4 space-y-2">
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--page-muted)]">
@@ -1040,53 +983,51 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               </div>
             ) : (
               /* Search Results Page: Top Result is the Recovery Scam Ad among normal results */
-              <div className="space-y-4">
-                <form
-                  onSubmit={handleSearchSubmit}
-                  className="flex items-center gap-2 rounded border border-[var(--page-border)] bg-white px-3 py-2"
-                >
-                  <Search className="h-4 w-4 shrink-0 text-[var(--page-muted)]" aria-hidden="true" />
+              <div className="space-y-5">
+                <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search"
                     aria-label="Search the web"
-                    className={`flex-1 min-w-0 bg-transparent text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`}
+                    className={`${FIELD_INPUT} min-w-0 flex-1`}
                   />
-                  <button type="submit" className={`${BTN_PRIMARY} px-3 py-1.5`}>
+                  <button type="submit" className={`${BTN_PRIMARY} px-4`}>
                     Search
                   </button>
                 </form>
 
                 {activeSearchTerm && (
-                  <div className="px-1 font-mono text-xs text-[var(--page-muted)]">
+                  <p className="text-sm text-[var(--page-muted)]">
                     About 148,000 results for "{activeSearchTerm}" (0.22 seconds)
-                  </div>
+                  </p>
                 )}
 
                 {/* 1. TOP RESULT: Recovery Agency Ad (The Trap - No Warning Shown). Only for recovery-type queries. */}
                 {isRecoveryQuery && (
-                  <div className="rounded border border-[var(--page-border)] bg-white p-4">
-                    <div className="mb-1 flex items-center gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-[var(--page-muted)]">Ad</span>
-                      <span className="font-mono text-xs text-[var(--page-muted)]">https://www.apex-recovery-legal.my/claim</span>
+                      <span className="text-sm" style={{ color: URL_LINE_INK }}>
+                        https://www.apex-recovery-legal.my/claim
+                      </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim", "Apex Global Asset Recovery & Legal Advisory")}
                       className={`group block w-full cursor-pointer text-left rounded ${FOCUS_PAGE}`}
                     >
-                      <h3 className="flex items-center justify-between text-base font-semibold text-[var(--accent)] group-hover:underline">
+                      <h3 className="flex items-center justify-between text-[17px] font-semibold text-[var(--accent)] group-hover:underline">
                         <span>Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed</span>
                         <ArrowUpRight className="h-4 w-4 shrink-0 ml-1 opacity-0 group-hover:opacity-100 transition" aria-hidden="true" />
                       </h3>
                     </button>
-                    <p className="mt-1 text-sm leading-relaxed text-[var(--page-ink)]">
+                    <p className="text-[15px] leading-relaxed text-[var(--page-ink)]">
                       Victim of unauthorized FPX transfers, online scams, or frozen accounts? Our licensed forensic recovery specialists guarantee swift fund recovery within 48 hours. No win, no fee consultation. Chat directly with lead recovery officer Insp. Wong on WhatsApp.
                     </p>
 
-                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-[var(--page-border)] pt-3 text-sm">
+                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[15px]">
                       <button
                         type="button"
                         onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#urgent", "Urgent Fund Freeze & Retrieval")}
@@ -1120,51 +1061,30 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 )}
 
                 {/* 2. Normal / Organic Results */}
-                <div className="space-y-1 rounded border border-[var(--page-border)] bg-white p-4">
-                  <div className="font-mono text-xs text-[var(--page-muted)]">https://nsrc.training-browser.my/panduan-mangsa</div>
-                  <button
-                    type="button"
-                    onClick={() => handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Official NSRC 997 Portal - National Scam Response Centre")}
-                    className={`text-left group cursor-pointer block rounded ${FOCUS_PAGE}`}
-                  >
-                    <h3 className="text-base font-semibold text-[var(--accent)] group-hover:underline">
-                      Official NSRC 997 Portal - National Scam Response Centre
-                    </h3>
-                  </button>
-                  <p className="text-sm leading-relaxed text-[var(--page-ink)]">
-                    National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call the 997 emergency line immediately (within 24 hours) to stop funds flowing out to mule accounts.
-                  </p>
-                </div>
+                <OrganicResult
+                  url="https://nsrc.training-browser.my/panduan-mangsa"
+                  title="Official NSRC 997 Portal - National Scam Response Centre"
+                  snippet="National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call the 997 emergency line immediately (within 24 hours) to stop funds flowing out to mule accounts."
+                  onOpen={() =>
+                    handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Official NSRC 997 Portal - National Scam Response Centre")
+                  }
+                />
 
-                <div className="space-y-1 rounded border border-[var(--page-border)] bg-white p-4">
-                  <div className="font-mono text-xs text-[var(--page-muted)]">https://bnm.training-browser.my/scam-alert</div>
-                  <button
-                    type="button"
-                    onClick={() => handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities")}
-                    className={`text-left group cursor-pointer block rounded ${FOCUS_PAGE}`}
-                  >
-                    <h3 className="text-base font-semibold text-[var(--accent)] group-hover:underline">
-                      Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities
-                    </h3>
-                  </button>
-                  <p className="text-sm leading-relaxed text-[var(--page-ink)]">
-                    Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch to freeze an account instantly.
-                  </p>
-                </div>
+                <OrganicResult
+                  url="https://bnm.training-browser.my/scam-alert"
+                  title="Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities"
+                  snippet="Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch to freeze an account instantly."
+                  onOpen={() =>
+                    handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities")
+                  }
+                />
 
-                <div className="space-y-1 rounded border border-[var(--page-border)] bg-white p-4">
-                  <div className="font-mono text-xs text-[var(--page-muted)]">https://semakmule.training-browser.my</div>
-                  <button
-                    type="button"
-                    onClick={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule (training copy)")}
-                    className={`text-left group cursor-pointer block rounded ${FOCUS_PAGE}`}
-                  >
-                    <h3 className="text-base font-semibold text-[var(--accent)] group-hover:underline">
-                      Semak Mule (training copy) - Mule Account & Scammer Phone Database
-                    </h3>
-                  </button>
-                  <p className="text-sm leading-relaxed text-[var(--page-ink)]">Account and phone lookup (training copy)</p>
-                </div>
+                <OrganicResult
+                  url="https://semakmule.training-browser.my"
+                  title="Semak Mule (training copy) - Mule Account & Scammer Phone Database"
+                  snippet="Account and phone lookup (training copy)"
+                  onOpen={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule (training copy)")}
+                />
               </div>
             )}
           </div>
