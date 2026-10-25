@@ -1243,7 +1243,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           </div>
 
           {/* Center: End-to-end encrypted */}
-          <div className="flex items-center space-x-1.5 text-xs text-gray-400 font-medium">
+          <div className="flex items-center space-x-1.5 text-[11px] text-gray-400 font-medium">
             <Lock className="h-3 w-3 text-gray-400" />
             <span>End-to-end encrypted</span>
           </div>
@@ -1252,15 +1252,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           <div className="flex items-center space-x-3 text-gray-400">
             <button
               onClick={onMinimize}
-              className="hover:text-white p-1 transition cursor-pointer"
-              title="Minimize window"
+              className="rounded-full hover:text-white p-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              title="Minimize call"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => setIsChatDrawerOpen(!isChatDrawerOpen)}
-              className="hover:text-white p-1 transition cursor-pointer"
-              title="Toggle full stage / drawer"
+              className="rounded-full hover:text-white p-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              title={isChatDrawerOpen ? "Close In-Call Chat" : "Open In-Call Chat"}
             >
               <Maximize2 className="h-3.5 w-3.5" />
             </button>
@@ -1269,8 +1269,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 isEndingCallRef.current = false;
                 handleEndCall();
               }}
-              className="hover:text-[#e2a0a0] p-1 transition cursor-pointer"
-              title="Close window / End call"
+              className="rounded-full hover:text-[#e2a0a0] p-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              title="End call"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1347,12 +1347,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 {isSpeaking && (
                   <>
                     <div className=" absolute h-36 w-36 rounded-full border border-[#00a884]/40 bg-[#00a884]/10" />
-                    <div className="animate-pulse absolute h-44 w-44 rounded-full border border-[#00a884]/20" />
+                    <div className="absolute h-44 w-44 rounded-full border border-[#00a884]/20" />
                   </>
                 )}
 
                 {/* Big Avatar Circle */}
-                <div className="h-28 w-28 rounded-full bg-[#374151] flex items-center justify-center text-gray-300 shadow-2xl ring-2 ring-white/10 overflow-hidden">
+                <div className="h-28 w-28 rounded-full bg-[#374151] flex items-center justify-center text-gray-300 ring-2 ring-white/10 overflow-hidden">
                   <User className="h-16 w-16 text-gray-300" />
                 </div>
               </div>
@@ -1365,14 +1365,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <p className="mt-1 font-mono text-sm text-gray-400">+60 12-883 4912</p>
 
               {/* Real-time speech status */}
-              <div className="mt-2.5 flex items-center space-x-2">
+              <div className="mt-2.5 h-7 flex items-center space-x-2">
                 {isConnectingOutgoing ? (
-                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#00a884] font-medium bg-[#00a884]/15 px-3.5 py-1 rounded-full border border-[#00a884]/30 animate-pulse">
+                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#00a884] font-medium bg-[#00a884]/15 px-3.5 py-1 rounded-full border border-[#00a884]/30">
                     <PhoneCall className="h-3 w-3" />
                     <span>Calling Mum...</span>
                   </span>
                 ) : isSpeaking ? (
-                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#00a884] font-medium bg-[#00a884]/15 px-3 py-1 rounded-full border border-[#00a884]/30 animate-pulse">
+                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#00a884] font-medium bg-[#00a884]/15 px-3 py-1 rounded-full border border-[#00a884]/30">
                     <span className="flex space-x-0.5 items-end h-2.5">
                       <span className="w-0.5 bg-[#00a884] h-1.5" style={{ animationDelay: "0ms" }} />
                       <span className="w-0.5 bg-[#00a884] h-2.5" style={{ animationDelay: "150ms" }} />
@@ -1381,13 +1381,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     <span>Mum is speaking...</span>
                   </span>
                 ) : isLoading ? (
-                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#d8bd86] font-medium bg-white/[0.04] px-3 py-1 rounded-full border border-white/10 animate-pulse">
+                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#d8bd86] font-medium bg-white/[0.04] px-3 py-1 rounded-full border border-white/10">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#c9a35f]" />
                     <span>Mum is processing...</span>
                   </span>
                 ) : isListening ? (
-                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#8cc7ad] font-medium bg-white/[0.04] px-3 py-1 rounded-full border border-white/10 animate-pulse">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00a884] animate-pulse" />
+                  <span className="inline-flex items-center space-x-1.5 text-xs text-[#8cc7ad] font-medium bg-white/[0.04] px-3 py-1 rounded-full border border-white/10">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#00a884]" />
                     <span>Listening to your guidance...</span>
                   </span>
                 ) : (
@@ -1401,7 +1401,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               {bankSmsAlert && (
                 <div
                   data-testid="bank-sms-alert"
-                  className="mt-3.5 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 shadow-2xl backdrop-blur-md flex items-start justify-between gap-2.5 animate-in slide-in-from-top-2 fade-in duration-300 ring-1 ring-white/15"
+                  className="mt-3.5 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 flex items-start justify-between gap-2.5 animate-in slide-in-from-top-2 fade-in duration-300"
                 >
                   <div className="flex items-start space-x-2.5">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] text-[#d8bd86] shrink-0 border border-white/10">
@@ -1410,19 +1410,20 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     <div className="text-left">
                       <div className="text-xs font-bold text-[#d8bd86] flex items-center space-x-1.5">
                         <span>Bank SMS Alert</span>
-                        <span className="text-[9px] bg-white/[0.04] text-[#e2a0a0] px-1.5 py-0.2 rounded border border-white/10 font-semibold">
+                        <span className="text-[9px] bg-white/[0.04] text-[#e2a0a0] px-1.5 py-0.5 rounded border border-white/10 font-semibold">
                           Transaction
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#d8bd86] mt-1 leading-snug font-mono select-text">
+                      <div className="text-[11px] text-gray-200 mt-1 leading-snug font-mono select-text">
                         {bankSmsAlert}
                       </div>
                     </div>
                   </div>
                   <button
                     onClick={() => setBankSmsAlert(null)}
-                    className="text-gray-400 hover:text-white p-1 rounded-full hover:bg-white/10 cursor-pointer shrink-0"
+                    className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                     title="Dismiss SMS alert"
+                    aria-label="Dismiss SMS alert"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

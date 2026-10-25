@@ -120,6 +120,16 @@ export function App() {
     { id: string; sender: "mum" | "user"; text: string; time: string }[]
   >([]);
 
+  // Unread = Mum messages that arrived since the Mum chat was last on screen
+  const [readMessageCount, setReadMessageCount] = React.useState(0);
+  const isMumChatOnScreen = activeNavTab === "chats" && activeChatId === "mum" && mobileView === "chat";
+  React.useEffect(() => {
+    if (isMumChatOnScreen) setReadMessageCount(messages.length);
+  }, [isMumChatOnScreen, messages.length]);
+  const mumUnreadCount = isMumChatOnScreen
+    ? 0
+    : messages.slice(readMessageCount).filter((m) => m.sender === "mum").length;
+
   // 10s Cooldown timer effect
   React.useEffect(() => {
     if (cooldownLeft <= 0) return;
@@ -157,6 +167,7 @@ export function App() {
   const handleConfirmLaunch = async (id: string) => {
     setActiveScenarioId(id);
     setMessages([]);
+    setReadMessageCount(0);
     setDebriefHistory([]);
     setHasForwardedFile(false);
     setIsMissionHubOpen(false);
@@ -255,7 +266,7 @@ export function App() {
           ? activeScenario?.preview_message || "Wedding Invitation: Please install the file..."
           : "Ah boy, are you free? Call me, urgent!",
       time: lastMsg ? lastMsg.time : "12:40",
-      unreadCount: messages.length === 0 ? 1 : 0,
+      unreadCount: mumUnreadCount,
       lastSender: lastMsg ? lastMsg.sender : undefined,
     },
   ];
@@ -323,6 +334,7 @@ export function App() {
     setIsDebriefOpen(false);
     setCallStatus("hidden");
     setMessages([]);
+    setReadMessageCount(0);
     setDebriefHistory([]);
     setHasForwardedFile(false);
     setMobileView("chat");
@@ -493,77 +505,84 @@ export function App() {
         onOpenDebug={() => setIsDebugOpen(true)}
         language={language}
         onToggleLanguage={() => setLanguage((prev) => (prev === "chinese" ? "english" : "chinese"))}
-        unreadCount={messages.length === 0 ? 1 : 0}
+        unreadCount={mumUnreadCount}
         hasActiveCall={callStatus === "active" || callStatus === "ringing" || callStatus === "minimized"}
       />
 
       {/* 2. Main Responsive WhatsApp Viewport Container */}
       <div className="flex flex-1 overflow-hidden relative">
-        {/* NSRC 997 Freeze Success Callback Mum Banner */}
-        {showCallbackMumBanner && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-white/[0.03] border-2 border-white/10 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#8cc7ad] shrink-0 shadow-inner">
-                <ShieldCheck className="w-7 h-7" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-white">
-                    {language === "chinese" ? "🎉 997 跨行止付令已正式下达！" : "🎉 997 Inter-Bank Freeze Order Dispatched!"}
-                  </span>
-                  <span className="text-[10px] bg-white/[0.04] text-[#8cc7ad] border border-white/10 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
-                    {nsrcFreezeOrder?.reference_id || "NSRC-2026-997812"}
-                  </span>
+        {/* Freeze banners share one stacked slot so they never overlap */}
+        {(showCallbackMumBanner || bankFreezeOrder) && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl flex flex-col gap-3">
+            {/* NSRC 997 Freeze Success Callback Mum Banner */}
+            {showCallbackMumBanner && (
+              <div className="w-full bg-[#1f2c33] border-2 border-white/10 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#8cc7ad] shrink-0 shadow-inner">
+                    <ShieldCheck className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-white">
+                        {language === "chinese" ? "997 跨行止付令已正式下达！" : "997 Inter-Bank Freeze Order Dispatched!"}
+                      </span>
+                      {nsrcFreezeOrder?.reference_id && (
+                        <span className="text-xs select-text bg-white/[0.04] text-[#8cc7ad] border border-white/10 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
+                          {nsrcFreezeOrder.reference_id}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
 
-            <button
-              onClick={handleInitiateCallbackMum}
-              className="px-4 py-2.5 rounded-xl bg-[#5fae8c] hover:bg-[#5fae8c] text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition hover:scale-105 active:scale-95 shrink-0"
-            >
-              <PhoneCall size={16} className="fill-current" />
-              <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
-            </button>
-          </div>
-        )}
-
-        {/* Bank Freeze Success Banner */}
-        {bankFreezeOrder && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-white/[0.03] border-2 border-white/10 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#d8bd86] shrink-0 shadow-inner">
-                <ShieldCheck className="w-7 h-7" />
+                <button
+                  onClick={handleInitiateCallbackMum}
+                  className="px-4 py-2.5 rounded-xl bg-[#00a884] hover:bg-[#008f72] text-[#0b141a] font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1f2c33]"
+                >
+                  <PhoneCall size={16} className="fill-current" />
+                  <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
+                </button>
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-white">
-                    {language === "chinese" ? "🎉 银行 Kill Switch / 账户冻结令已生效！" : "🎉 Bank Kill Switch & Account Freeze Active!"}
-                  </span>
-                  {bankFreezeOrder.reference_id && (
-                    <span className="text-[10px] bg-white/[0.04] text-[#d8bd86] border border-white/10 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
-                      {bankFreezeOrder.reference_id}
-                    </span>
-                  )}
+            )}
+
+            {/* Bank Freeze Success Banner */}
+            {bankFreezeOrder && (
+              <div className="w-full bg-[#1f2c33] border-2 border-white/10 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#d8bd86] shrink-0 shadow-inner">
+                    <ShieldCheck className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-white">
+                        {language === "chinese" ? "银行 Kill Switch / 账户冻结令已生效！" : "Bank Kill Switch & Account Freeze Active!"}
+                      </span>
+                      {bankFreezeOrder.reference_id && (
+                        <span className="text-xs select-text bg-white/[0.04] text-[#d8bd86] border border-white/10 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
+                          {bankFreezeOrder.reference_id}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
 
-            <button
-              onClick={handleInitiateCallbackMum}
-              className="px-4 py-2.5 rounded-xl bg-[#c9a35f] hover:bg-[#c9a35f] text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
-            >
-              <PhoneCall size={16} className="fill-current" />
-              <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
-            </button>
+                <button
+                  onClick={handleInitiateCallbackMum}
+                  className="px-4 py-2.5 rounded-xl bg-[#00a884] hover:bg-[#008f72] text-[#0b141a] font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1f2c33]"
+                >
+                  <PhoneCall size={16} className="fill-current" />
+                  <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         {/* Call ended: keep working or review */}
         {isAwaitingReview && callStatus === "hidden" && (
           <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl rounded-2xl border border-white/10 bg-[#1f2c33] px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-gray-200">
-              Call ended. You can still use the browser or call Mum back.
+            <p role="status" className="text-sm text-gray-200">
+              Call ended.
             </p>
             <div className="flex items-center gap-2">
               <button
@@ -573,7 +592,7 @@ export function App() {
                   setCallStatus("active");
                   setMobileView("chat");
                 }}
-                className="rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-white/10 transition"
+                className="rounded-xl border border-white/15 px-3.5 py-2 text-sm font-semibold text-gray-200 hover:bg-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
               >
                 Call Mum back
               </button>
@@ -582,7 +601,7 @@ export function App() {
                   setIsAwaitingReview(false);
                   setIsDebriefOpen(true);
                 }}
-                className="rounded-xl bg-[#00a884] px-3.5 py-2 text-xs font-semibold text-[#0b141a] hover:bg-[#06cf9c] transition"
+                className="rounded-xl bg-[#00a884] px-3.5 py-2 text-sm font-semibold text-[#0b141a] hover:bg-[#008f72] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1f2c33]"
               >
                 Finish and review call
               </button>
