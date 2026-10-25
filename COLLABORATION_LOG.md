@@ -356,3 +356,20 @@
   - `cd frontend && npx vitest run`: **161 passed**.
   - `cd frontend && npm run build`: passes. Impeccable detector: no findings.
   - Settings checked in a browser; past calls and debrief not yet checked with real call data.
+
+### [2026-10-25 18:00] [UI polish swarm, round 1] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - 41 small polish batches across every screen (nav rail, sidebar, chat, call window, debrief, certificate, past calls, settings, mission hub, NSRC/bank hotlines, mock browser, debug panel, judge tour). Mostly shorter labels, quieter colours, divided lists, focus rings, 44px tap targets, no emoji icons, no bounce/pulse.
+  - Removed dead files `WhatsAppIncomingCall.tsx`, `WhatsAppActiveCall.tsx`, `PhoneFrame.tsx` (not imported anywhere).
+  - Behaviour changes: a failed chat turn now shows a `role="alert"` error line above the input instead of a fake Mum bubble (not spoken). The "suggest hang up" pill is gone. The debug panel's footer Done button is gone (header X closes). Mock browser: Reset ignores late replies and clears loading; focus returns to the field; the scam claim form's bank select starts on "Choose a bank" instead of CIMB; claim fields have autofill off and phone/decimal keypads. Certificate: text selectable, dialog role, focus moves in and back. Debrief empty state is a plain fact, not an instruction.
+  - Copy: judge tour and certificate say "Issued by this simulator. Not an accreditation or official qualification." (the old tour step claimed an accredited certificate). "24 - 48 Jam" -> "24 - 48 hours"; NSRC result URL path `panduan-mangsa` -> `victim-guide` (frontend only).
+  - Button labels: "Generate Defense Certificate" -> "Training certificate", "Try this call again" -> "Try again", "Back to Search Results" -> "Back to results".
+- **2. Purpose & Why (改动用处)**:
+  - Production polish: one clear primary action per screen, fewer words, calm WhatsApp dark look; remove a false accreditation claim and helper hints.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - No new flows. The privacy "Sent to AI as" line needs a backend started after the `privacy_preview` change (restart uvicorn if it is missing).
+- **4. Impact on the other side (对另一端的影响)**:
+  - No API changes. Backend still has `panduan-mangsa` in `training_tool_service.py` (display only; debrief scores trap clicks by `is_trap`, not URL).
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run`: **209 passed**. `npm run build`: passes. `cd backend && python -m pytest -q`: **297 passed**.
+  - Checked in a browser: mission hub, a live call with the privacy line, hang up, debrief. Phone width not yet checked.
