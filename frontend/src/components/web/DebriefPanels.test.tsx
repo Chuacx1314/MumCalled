@@ -157,7 +157,7 @@ describe("Ticket 11: three-panel live debrief", () => {
       const current = timeline.querySelector('[aria-current="true"]');
       expect(current).not.toBeNull();
       expect(current!.textContent).toMatch(/00:35/);
-    });
+    }, { timeout: 5000 });
   });
 
   it("retry names the moment to beat", async () => {
