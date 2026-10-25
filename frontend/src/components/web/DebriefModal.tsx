@@ -30,7 +30,7 @@ import {
   extractKeyMilestoneTime,
   getPastSummaries,
 } from "../../services/pastCallsService";
-import { computeDebriefScore, momentToBeat, tierFromScore } from "../../utils/debriefScore";
+import { momentToBeat, tierLabel } from "../../utils/debriefScore";
 import { formatRM } from "../../utils/money";
 
 interface DebriefModalProps {
@@ -317,15 +317,15 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
   // Score count-up animation
   const computedScore = React.useMemo(() => {
-    if (!debriefEval) return 0;
-    return computeDebriefScore(debriefEval);
+    if (!debriefEval) return null;
+    return computeCallScore(debriefEval);
   }, [debriefEval]);
 
-  const [displayScore, setDisplayScore] = React.useState<number>(0);
+  const [displayScore, setDisplayScore] = React.useState<number | null>(null);
 
   React.useEffect(() => {
-    if (!debriefEval) {
-      setDisplayScore(0);
+    if (!debriefEval || computedScore === null) {
+      setDisplayScore(null);
       return;
     }
 
@@ -359,7 +359,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
   if (!isOpen) return null;
 
-  const tier = data?.tier_rank || tierFromScore(computedScore);
+  const tier = data?.tier_rank || tierLabel(computedScore);
   // Hang-up time from the timeline (same clock as the timeline), else the call timer.
   const hangUpEvent = [...(debriefEval?.timeline ?? [])].reverse().find((t) => t.type === "call_ended");
   const heroDuration = hangUpEvent?.time_formatted || callDuration;
@@ -528,9 +528,11 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                       data-testid="debrief-score"
                       className="text-4xl font-bold tabular-nums text-gray-100"
                     >
-                      {displayScore}
+                      {displayScore === null ? "—" : displayScore}
                     </span>
-                    <span className="text-xs text-gray-400 font-medium">/100</span>
+                    {displayScore !== null && (
+                      <span className="text-xs text-gray-400 font-medium">/100</span>
+                    )}
                   </div>
                   <span className="text-[11px] text-gray-500 uppercase tracking-wider block mt-0.5">
                     Score

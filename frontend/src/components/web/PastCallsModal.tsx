@@ -58,7 +58,8 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
   };
 
   // Colour only the number, so the score is the anchor of each row.
-  const getScoreColor = (score: number) => {
+  const getScoreColor = (score: number | null) => {
+    if (score === null) return "text-[#8696a0]";
     if (score >= 70) return "text-[#8cc7ad]";
     if (score >= 50) return "text-[#d8bd86]";
     return "text-[#e2a0a0]";
@@ -196,7 +197,7 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                   <li key={call.call_id} className="flex flex-col sm:flex-row sm:items-center gap-4 px-4 py-4">
                     <div className="w-16 shrink-0">
                       <div className={`text-2xl font-semibold tabular-nums leading-none ${getScoreColor(call.score)}`}>
-                        {call.score}%
+                        {call.score === null ? "—" : `${call.score}%`}
                       </div>
                       {/* calls is newest-first, so the oldest call is Call 1. */}
                       <div className="mt-1 text-[11px] text-[#8696a0]">Call {calls.length - index}</div>
