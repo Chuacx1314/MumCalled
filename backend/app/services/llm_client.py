@@ -70,12 +70,7 @@ class ScriptedFakeLLM:
 
     @property
     def last_call(self) -> Optional[Dict[str, Any]]:
-        if not self.calls:
-            return None
-        class _CallableDict(dict):
-            def __call__(self, *args, **kwargs):
-                return self
-        return _CallableDict(self.calls[-1])
+        return self.calls[-1] if self.calls else None
 
     async def generate_response(self, **kwargs) -> Union[str, List[ToolCall]]:
         self.calls.append(kwargs)
