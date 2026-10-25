@@ -144,7 +144,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </div>
             <p className="text-[12px] leading-tight">
               {isTyping ? (
-                <span className="text-[#21c063] font-medium">typing…</span>
+                <span className="text-[#8cc7ad] font-medium">typing…</span>
               ) : (
                 <span className="text-[#25D366]">online</span>
               )}
@@ -228,7 +228,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {/* Forwarded Scam Message Bubble: ONLY shown when Mum forwards the file during call */}
         {hasForwardedFile && scamCardData && (
           <div className="flex justify-start animate-in slide-in-from-bottom-2 fade-in duration-300">
-            <div className="max-w-[90%] sm:max-w-[480px] rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] p-3 text-[#fafafa] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ring-1 ring-white/5">
+            <div className="max-w-[90%] sm:max-w-[480px] rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] p-2.5 text-[#fafafa] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ring-1 ring-white/5">
               {/* Forwarded Header */}
               <div className="mb-2 flex items-center space-x-1 text-[11px] italic text-[#8696a0]">
                 <CornerUpRight className="h-3 w-3" />
@@ -303,13 +303,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {/* Real-Time Live In-Chat Typing Bubble when Mum is responding */}
         {isTyping && (
           <div className="flex justify-start animate-fade-in">
-            <div className="rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] px-4 py-2.5 text-[#21c063] font-medium text-[13px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] flex items-center space-x-2">
+            <div className="rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] px-4 py-3 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] flex items-center">
               <span className="flex space-x-1 items-center">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#21c063] animate-bounce" style={{ animationDelay: "0ms" }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#21c063] animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#21c063] animate-bounce" style={{ animationDelay: "300ms" }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8cc7ad]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8cc7ad]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8cc7ad]" />
               </span>
-              <span>Mum is typing…</span>
             </div>
           </div>
         )}
@@ -322,7 +321,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           disabled
           title="Not available"
           aria-label="Emojis"
-          className="p-2 rounded-full text-[#8696a0]/50 cursor-default"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[#8696a0]/50 cursor-default"
         >
           <WdsStickerSmiley size={24} />
         </button>
@@ -330,7 +329,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           disabled
           title="Not available"
           aria-label="Attach"
-          className="p-2 rounded-full text-[#8696a0]/50 cursor-default"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[#8696a0]/50 cursor-default"
         >
           <WdsAttach size={24} />
         </button>
@@ -346,22 +345,25 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 handleSend();
               }
             }}
-            placeholder="Type a message to advise Mum..."
-            className="w-full rounded-full bg-[#2a3942] px-4 py-2 text-[14px] text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#25D366]"
+            placeholder="Message Mum"
+            aria-label="Message Mum"
+            className="w-full rounded-full bg-[#2a3942] px-4 py-2 text-[14px] text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#00a884]"
           />
         </div>
         {inputText.trim() ? (
           <button
             onClick={handleSend}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25D366] text-black shadow-md hover:bg-[#128C7E] transition shrink-0 cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#00a884] text-black hover:bg-[#008f72] transition shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00a884]"
             title="Send"
           >
             <Send className="h-4.5 w-4.5 ml-0.5" />
           </button>
         ) : (
           <button
-            className="text-[#8696a0] hover:text-[#e9edef] p-2 rounded-full hover:bg-white/5 transition cursor-pointer"
-            title="Voice message"
+            disabled
+            title="Not available"
+            aria-label="Voice message"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#8696a0]/50 cursor-default"
           >
             <WdsMic size={24} />
           </button>

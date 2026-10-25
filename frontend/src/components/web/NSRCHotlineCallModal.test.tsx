@@ -220,3 +220,47 @@ describe("NSRCHotlineCallModal freeze card (F04-P5)", () => {
     expect(screen.queryByText(/police report/i)).toBeNull();
   }, 10000);
 });
+
+describe("NSRCHotlineCallModal training copy and wording", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows the Training copy label and no Malay subtitle or government badge", () => {
+    render(<NSRCHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    expect(screen.getByText("Training copy")).toBeTruthy();
+    expect(screen.queryByText(/Gov Joint Ops/i)).toBeNull();
+    expect(screen.queryByText(/Pusat Respons/i)).toBeNull();
+  });
+
+  it("loading line does not claim a stop-payment before a freeze is confirmed", async () => {
+    vi.mocked(sendHotlineTurn).mockReturnValueOnce(new Promise<never>(() => {}));
+
+    render(<NSRCHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Insp. Rozlan..."),
+      { timeout: 4000 }
+    );
+    fireEvent.change(input, { target: { value: "CIMB 7012984123 RM 4,850" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toContain("Insp. Rozlan is replying");
+    });
+    expect(screen.queryByText(/stop-payment/i)).toBeNull();
+  }, 10000);
+
+  it("keeps the transcript selectable", async () => {
+    const { container } = render(
+      <NSRCHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />
+    );
+
+    await waitFor(() => screen.getByText(/National Scam Response Centre 997/), { timeout: 4000 });
+
+    const transcript = container.querySelector(".select-text");
+    expect(transcript?.textContent).toContain("Insp. Rozlan speaking");
+    expect(container.querySelector(".select-none")).toBeNull();
+  }, 10000);
+});
