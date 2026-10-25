@@ -197,6 +197,28 @@ describe("NSRCHotlineCallModal freeze card (F04-P5)", () => {
     expect(screen.queryByText(/police report/i)).toBeNull();
   }, 10000);
 
+  it("freeze card shows no reference number or copy button when the backend sends no reference_id", async () => {
+    vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
+      reply: "Stop-payment order sent to the bank.",
+      freeze_confirmed: true,
+    } as any);
+
+    render(<NSRCHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    const input = await waitFor(
+      () => screen.getByPlaceholderText("Speak to Insp. Rozlan..."),
+      { timeout: 4000 }
+    );
+    fireEvent.change(input, { target: { value: "CIMB 7012984123 RM 4,850" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(screen.getByText("PayNet Inter-Bank Stop-Payment Dispatched")).toBeTruthy()
+    );
+    expect(screen.queryByText("NSRC-2026-997812")).toBeNull();
+    expect(screen.queryByTitle("Copy Reference Number")).toBeNull();
+  }, 10000);
+
   it("freeze card shows no directives or police fallback when the backend sends no advice", async () => {
     vi.mocked(sendHotlineTurn).mockResolvedValueOnce({
       reply: "Stop-payment order sent to the bank.",

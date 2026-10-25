@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { App } from "./App";
+import { fetchRandomScenario, generateScamScenario } from "./services/api";
 
 vi.mock("./services/api", () => ({
   fetchScenarios: vi.fn(async () => []),
@@ -60,5 +61,50 @@ describe("App NSRC freeze banner (polish r1 app-a)", () => {
 
     expect(screen.getByText("997 Inter-Bank Freeze Order Dispatched!")).toBeTruthy();
     expect(screen.queryByText("NSRC-2026-997812")).toBeNull();
+  });
+});
+
+describe("App mission hub and call flow (polish r1 app-b)", () => {
+  it("a debug ringing trigger closes the Mission Briefing Hub", () => {
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Random" })).toBeTruthy();
+
+    openDebugPanel();
+    fireEvent.click(screen.getByText("Incoming Ringing"));
+
+    expect(screen.queryByRole("button", { name: "Random" })).toBeNull();
+  });
+
+  it("a second Random click while the first fetch is pending does not fetch again", () => {
+    vi.mocked(fetchRandomScenario).mockClear();
+    vi.mocked(fetchRandomScenario).mockImplementationOnce(() => new Promise(() => {}));
+    render(<App />);
+
+    const random = screen.getByRole("button", { name: "Random" });
+    fireEvent.click(random);
+    fireEvent.click(random);
+
+    expect(fetchRandomScenario).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed scenario generation shows fixed copy and starts the cooldown", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(generateScamScenario).mockClear();
+    vi.mocked(generateScamScenario).mockRejectedValueOnce(new Error("backend 500 detail"));
+    render(<App />);
+
+    fireEvent.click(screen.getByTitle(/Autonomously crawl/));
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Scenario could not be created."));
+    expect(alertSpy).not.toHaveBeenCalledWith("backend 500 detail");
+    expect(errorSpy).toHaveBeenCalled();
+    expect(screen.getByTitle(/Autonomously crawl/).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByTitle(/Autonomously crawl/));
+    expect(generateScamScenario).toHaveBeenCalledTimes(1);
+
+    alertSpy.mockRestore();
+    errorSpy.mockRestore();
   });
 });

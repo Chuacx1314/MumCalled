@@ -83,6 +83,8 @@ export function App() {
   // Dynamic scam generator states
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [cooldownLeft, setCooldownLeft] = React.useState(0);
+  // Blocks a second Random click while the first fetch is still pending
+  const randomPendingRef = React.useRef(false);
 
   // Scenario management
   const [scenarios, setScenarios] = React.useState<ScenarioSummary[]>([
@@ -170,6 +172,7 @@ export function App() {
     setReadMessageCount(0);
     setDebriefHistory([]);
     setHasForwardedFile(false);
+    setLastCallEventLog([]);
     setIsMissionHubOpen(false);
     setActiveNavTab("chats");
     setIsSettingsOpen(false);
@@ -200,6 +203,8 @@ export function App() {
 
 
   const handleStartRandom = async (phase?: string) => {
+    if (randomPendingRef.current) return;
+    randomPendingRef.current = true;
     try {
       const randomScen = await fetchRandomScenario(phase);
       if (randomScen) {
@@ -207,6 +212,8 @@ export function App() {
       }
     } catch (err) {
       console.warn("Failed to fetch random scenario:", err);
+    } finally {
+      randomPendingRef.current = false;
     }
   };
 
@@ -221,7 +228,9 @@ export function App() {
       setCooldownLeft(5);
       return newScen;
     } catch (err: any) {
-      alert(err.message || "Scam generation failed");
+      console.error("Scenario generation failed:", err);
+      alert("Scenario could not be created.");
+      setCooldownLeft(5);
       return null;
     } finally {
       setIsGenerating(false);
@@ -475,7 +484,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-[#0c1317] font-sans text-white overflow-hidden">
+    <div className="flex h-dvh w-screen bg-[#0c1317] font-sans text-white overflow-hidden">
       {/* 1. Authentic WhatsApp Desktop/Web Left Navigation Rail (64px) */}
       <NavigationRail
         activeTab={activeNavTab}
@@ -876,10 +885,14 @@ export function App() {
         isOpen={isDebugOpen}
         onClose={() => setIsDebugOpen(false)}
         onTriggerRinging={() => {
+          setIsMissionHubOpen(false);
+          setActiveNavTab("chats");
           setCallStatus("ringing");
           setMobileView("chat");
         }}
         onTriggerActiveCall={() => {
+          setIsMissionHubOpen(false);
+          setActiveNavTab("chats");
           setCallStatus("active");
           setMobileView("chat");
         }}
@@ -888,9 +901,13 @@ export function App() {
           setMobileView("chat");
         }}
         onTriggerPhoneDialer={() => {
+          setIsMissionHubOpen(false);
+          setActiveNavTab("chats");
           setIsPhoneDialerOpen(true);
         }}
         onTriggerNSRCHotline={() => {
+          setIsMissionHubOpen(false);
+          setActiveNavTab("chats");
           setIsNSRCHotlineOpen(true);
         }}
         onTriggerCallbackBanner={() => {
@@ -953,6 +970,12 @@ export function App() {
           setIsJudgeTourOpen(false);
           setIsMumTyping(false);
           setHasForwardedFile(false);
+          setIsAwaitingReview(false);
+          setIsOutgoingMumCall(false);
+          setIsBankHotlineOpen(false);
+          setIsCallFrozen(false);
+          setBankFreezeOrder(null);
+          setNsrcFreezeOrder(null);
         }}
       />
     </div>
