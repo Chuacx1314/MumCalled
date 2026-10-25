@@ -38,6 +38,7 @@ import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPrevie
 import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
 import { panicGlowLevel } from "../../utils/panicGlow";
 import { useCrisisFlash } from "../../utils/useCrisisFlash";
+import { formatRM } from "../../utils/money";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
@@ -169,8 +170,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, []);
 
   // Dynamic Crisis Escalation & Loss states
+  const parseLossNumber = (val?: string | number | null): number => {
+    if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+    if (!val) return 0;
+    const n = parseFloat(val.replace(/[^0-9.]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  };
+
   const [isCrisisEscalated, setIsCrisisEscalated] = React.useState(false);
   const [escalatedLoss, setEscalatedLoss] = React.useState<string | null>(null);
+  const [lossAmount, setLossAmount] = React.useState<number>(() => parseLossNumber(initialLoss));
   const [bankSmsAlert, setBankSmsAlert] = React.useState<string | null>(null);
   const [nsrcCountdown, setNsrcCountdown] = React.useState(3600); // 1-Hour Golden Window (3600s)
   const [currentPhase, setCurrentPhase] = React.useState(phase);
@@ -492,6 +501,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setInputText("");
       setIsCrisisEscalated(false);
       setEscalatedLoss(null);
+      setLossAmount(parseLossNumber(initialLoss));
       setBankSmsAlert(null);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
@@ -950,10 +960,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
           let formattedLoss = "";
           if (newLoss !== null && newLoss !== undefined) {
-            formattedLoss = `RM ${newLoss.toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}`;
+            setLossAmount(newLoss);
+            formattedLoss = formatRM(newLoss);
             setEscalatedLoss(formattedLoss);
             setIsCrisisEscalated(true);
 
@@ -985,10 +993,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
     }
     if (state && typeof state.money_lost === "number" && state.actions_taken && state.actions_taken.length > 0) {
-      const totalLoss = `RM ${state.money_lost.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`;
+      setLossAmount(state.money_lost);
+      const totalLoss = formatRM(state.money_lost);
       setEscalatedLoss(totalLoss);
       setIsCrisisEscalated(true);
     }
@@ -996,12 +1002,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return { sawCallEnded };
   };
 
-  // Scripted scammer pressure: fetch events due now, show them, then play Mum's reaction.
-  // Best effort: a failed poll is retried on the next tick.
   const togglePressureCard = (key: string) => {
     setPressureCards((prev) => prev.map((c) => (c.key === key ? { ...c, collapsed: !c.collapsed } : c)));
   };
 
+  // Scripted scammer pressure: fetch events due now, show them, then play Mum's reaction.
+  // Best effort: a failed poll is retried on the next tick.
   const runPressureTick = async () => {
     const id = callId;
     if (!id || pressureInFlightRef.current || isSendingRef.current || isLoadingRef.current) return;
@@ -1199,6 +1205,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           setIsCrisisEscalated(true);
           if (res.loss_amount) {
             setEscalatedLoss(res.loss_amount);
+            setLossAmount(parseLossNumber(res.loss_amount));
           }
           if (res.phase_transition) {
             setCurrentPhase(res.phase_transition);
@@ -1671,7 +1678,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         {/* Dynamic Crisis Escalation Alert Banner */}
         {isEmergencyBannerVisible && (
           <EmergencyAlertBanner
-            loss={escalatedLoss || initialLoss || ""}
+            loss={lossAmount}
             countdownSeconds={nsrcCountdown}
           />
         )}
@@ -1686,9 +1693,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               </span>
               <ShieldAlert className="h-4 w-4 text-[#8cc7ad] shrink-0" />
               <span className="font-bold">
-                {language === "chinese"
-                  ? "997 跨行止付令已生效！正在向 Mum 通报拦截结果..."
-                  : "997 Freeze Order Active! Reporting stop-payment result to Mum..."}
+                997 Freeze Order Active! Reporting stop-payment result to Mum...
               </span>
             </div>
             <span className="font-mono text-[11px] bg-white/[0.04] px-2.5 py-0.5 rounded-full border border-white/10 text-[#8cc7ad]">
@@ -1883,16 +1888,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   <span className=" absolute inline-flex h-full w-full rounded-full bg-[#5fae8c] opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-[#00a884]"></span>
                 </span>
-                <span className="font-bold shrink-0">{language === "chinese" ? "实时识别:" : "Live:"}</span>
+                <span className="font-bold shrink-0">Live:</span>
                 <span className="text-white italic truncate max-w-[280px]">
-                  {interimTranscript || (language === "chinese" ? "聆听中" : "Listening")}
+                  {interimTranscript || "Listening"}
                 </span>
                 <button
                   onClick={toggleSpeechRecognition}
                   className="ml-2 text-xs text-gray-400 hover:text-white px-2.5 min-h-6 rounded bg-white/10 shrink-0 cursor-pointer"
                   aria-label="Mute microphone"
                 >
-                  {language === "chinese" ? "静音" : "Mute"}
+                  Mute
                 </button>
               </div>
             )}
@@ -1911,15 +1916,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 }`}
                 title={
                   !isContinuousVoice
-                    ? language === "chinese"
-                      ? "麦克风已静音 • 点击开启实时免提通话"
-                      : "Mic Muted • Click to un-mute"
+                    ? "Mic Muted • Click to un-mute"
                     : isListening
-                    ? language === "chinese"
-                      ? "免提麦克风在线聆听中 • 点击静音"
-                      : "Live Mic Active • Click to mute"
-                    : language === "chinese"
-                    ? "免提通话待命"
+                    ? "Live Mic Active • Click to mute"
                     : "Hands-free standby"
                 }
                 aria-label="Microphone"
@@ -2009,7 +2008,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <div className="flex items-center justify-between px-4 py-2.5 bg-[#202c33] border-b border-white/5">
                 <div className="flex items-center space-x-2">
                   <span className="text-xs font-bold text-gray-100">
-                    {language === "chinese" ? "实时通话记录" : "In-Call Transcript"}
+                    In-Call Transcript
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 text-[9px] font-semibold ${
@@ -2097,7 +2096,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     >
                       <div className="flex items-center space-x-1 text-[10px] text-gray-400 mb-0.5">
                         <span className="font-semibold text-gray-300">
-                          {item.sender === "user" ? (language === "chinese" ? "你" : "You") : "Mum"}
+                          {item.sender === "user" ? "You" : "Mum"}
                         </span>
                         <span>• {item.time}</span>
                         {item.sender === "mum" && (
@@ -2107,7 +2106,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                             title="Replay speech"
                           >
                             <Volume2 className="h-3 w-3" />
-                            <span>{language === "chinese" ? "重播" : "Replay"}</span>
+                            <span>Replay</span>
                           </button>
                         )}
                       </div>
@@ -2133,7 +2132,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   {isLoading && (
                     <>
                       <span className="h-1.5 w-1.5 rounded-full bg-[#00a884]" />
-                      <span>{language === "chinese" ? "Mum 正在回应..." : "Mum is responding..."}</span>
+                      <span>Mum is responding...</span>
                     </>
                   )}
                 </div>
@@ -2148,7 +2147,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[#8cc7ad] flex items-center gap-1">
                         <ShieldAlert className="w-3.5 h-3.5 text-[#8cc7ad]" />
-                        {language === "chinese" ? "已采集应急案情凭证" : "Captured Incident Evidence"}
+                        Captured Incident Evidence
                       </span>
                       {internalEvidence.loss_amount && (
                         <span className="text-[10px] font-mono text-[#8cc7ad] bg-white/[0.04] px-1.5 py-0.5 rounded">
@@ -2159,7 +2158,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     {(internalEvidence.mule_bank || internalEvidence.mule_account) && (
                       <div className="text-[11px] text-slate-300 font-mono">
                         <span>
-                          {language === "chinese" ? "收款账户: " : "Receiving account: "}
+                          Receiving account:{" "}
                           {[internalEvidence.mule_bank, internalEvidence.mule_account].filter(Boolean).join(" • ")}
                         </span>
                       </div>
@@ -2168,7 +2167,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                       <div className="mt-1 w-full py-1 px-2 bg-white/[0.04] text-[#8cc7ad] font-bold rounded-lg text-[11px] text-center border border-white/10">
                         <span className="inline-flex items-center gap-1">
                           <Check className="h-3.5 w-3.5 shrink-0" />
-                          {language === "chinese" ? "跨行止付令生效中 • 资金已成功截流" : "Inter-bank Freeze Active • Funds Secured"}
+                          Inter-bank Freeze Active • Funds Secured
                         </span>
                       </div>
                     )}
@@ -2179,15 +2178,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 {isListening && (
                   <div className="flex items-center space-x-2 bg-white/[0.04] border border-white/10 rounded-lg p-2 text-xs text-[#8cc7ad]">
                     <Mic className="h-3.5 w-3.5 text-[#8cc7ad] shrink-0" />
-                    <span className="font-semibold shrink-0">{language === "chinese" ? "实时识别:" : "Live:"}</span>
+                    <span className="font-semibold shrink-0">Live:</span>
                     <span className="text-white italic truncate flex-1">
-                      {interimTranscript || (language === "chinese" ? "请直接说话，停顿后自动发送..." : "Speak now, auto-sends on pause...")}
+                      {interimTranscript || "Speak now, auto-sends on pause..."}
                     </span>
                     <button
                       onClick={toggleSpeechRecognition}
                       className="text-[10px] text-gray-400 hover:text-white px-1.5 py-0.5 rounded bg-black/40 cursor-pointer"
                     >
-                      {language === "chinese" ? "静音" : "Mute"}
+                      Mute
                     </button>
                   </div>
                 )}
@@ -2215,11 +2214,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     aria-label="Advice to Mum"
                     placeholder={
                       suggestHangup
-                        ? language === "chinese"
-                          ? "处置完成，正在挂断..."
-                          : "Call ending..."
-                        : language === "chinese"
-                        ? "输入指导 Mum 的文字..."
+                        ? "Call ending..."
                         : "Type advice to Mum..."
                     }
                     className="flex-1 rounded-xl border border-white/10 bg-[#111b21] px-3 py-2 text-base sm:text-xs text-white placeholder-[#8696a0] outline-none focus:border-[#00a884] disabled:opacity-50 disabled:cursor-not-allowed"
@@ -2238,11 +2233,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     }`}
                     title={
                       !isContinuousVoice
-                        ? language === "chinese"
-                          ? "点击开启免提麦克风"
-                          : "Enable hands-free mic"
-                        : language === "chinese"
-                        ? "点击静音麦克风"
+                        ? "Enable hands-free mic"
                         : "Mute mic"
                     }
                   >

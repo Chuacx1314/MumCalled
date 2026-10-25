@@ -454,3 +454,27 @@
 - **5. Verification & Tests (测试状态)**:
   - `MumHangupTiming.test.tsx`, `PressureRace.test.tsx`, `backend/tests/test_review2_fixes.py`: pass.
   - Full `npx vitest run`: only `DebriefConsistency.test.tsx` (ticket 26) fails. `npm run build`: passes. `python -m pytest -q backend/tests`: 315 passed.
+
+### [2026-10-25 18:25] [Builder / t28] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/money.ts`: Created new utility exporting `formatRM(n: number): string` formatting ringgit amounts with `en-US` locale and two decimal places (e.g. `RM 1,500.00`).
+  - `frontend/src/components/web/EmergencyAlertBanner.tsx`: Changed prop `loss: number` (removed string support/normalizeLoss string parsing), formatted display using `formatRM`.
+  - `frontend/src/components/web/DebriefModal.tsx`: Replaced template number-to-RM with `formatRM`.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Replaced all template number-to-RM interpolations with `formatRM`.
+    - Maintained numeric `lossAmount` state passed as number to `<EmergencyAlertBanner loss={lossAmount} />`.
+    - Removed Chinese UI label ternaries (Live:/Listening/Mute/mic-muted hint/997 freeze status), preserving Mum's spoken dialogue lines and forward-detection regex.
+    - Moved misplaced scammer pressure comment directly above `runPressureTick` polling code.
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills Ticket 28 (Review 2 cleanup): dedupes money formatting across modals into a single canonical helper, enforces strictly typed number props on EmergencyAlertBanner, eliminates remaining Chinese UI label ternaries in WhatsAppCallModal while preserving spoken dialogue, and fixes comment positioning for pressure polling.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `import { formatRM } from "../../utils/money";`
+  - `formatRM(1500)` -> `"RM 1,500.00"`
+  - `<EmergencyAlertBanner loss={3800} countdownSeconds={3534} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only cleanup; zero breaking backend schema or API changes. Callers of `EmergencyAlertBanner` now pass numeric loss values.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/money.test.ts src/components/web/EmergencyAlertBanner.test.tsx`: 8 passed.
+  - `npx vitest run` (all 39 files excluding unbuilt ticket 27): 275/275 passed.
+  - `npm run build`: built in 280ms, 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
