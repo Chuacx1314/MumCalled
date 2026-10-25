@@ -73,43 +73,46 @@ export function useExpertInterrupt({
       return;
     }
 
-    recognizer.onspeechstart = () => {
-      if (statusRef.current === "playing") {
-        queueRef.current?.clear();
-        audioManager.stopSpeaking();
-        dispatchRef.current({ type: "askStart" });
-        statusRef.current = "asking";
-        pendingQuestionRef.current = false;
-      }
-    };
+    recognizer.onspeechstart = () => {};
 
     recognizer.onresult = (event: any) => {
-      if (statusRef.current === "playing") {
-        queueRef.current?.clear();
-        audioManager.stopSpeaking();
-        dispatchRef.current({ type: "askStart" });
-        statusRef.current = "asking";
-        pendingQuestionRef.current = false;
-      }
-
       const results = event?.results;
       if (!results) return;
 
-      const startIndex = event?.resultIndex ?? 0;
+      const startIndex =
+        typeof event?.resultIndex === "number" ? event.resultIndex : 0;
+      let joinedTranscript = "";
+      let hasFinalWithNonEmptyText = false;
       let finalTranscript = "";
-      let isFinal = false;
 
       for (let i = startIndex; i < results.length; i++) {
         const item = results[i];
         if (!item) continue;
-        if (item.isFinal) {
-          isFinal = true;
-          finalTranscript += (item[0]?.transcript || "") + " ";
+        const text = (item[0]?.transcript || "").trim();
+        if (text) {
+          joinedTranscript += (joinedTranscript ? " " : "") + text;
+        }
+        if (item.isFinal && text) {
+          hasFinalWithNonEmptyText = true;
+          finalTranscript += (finalTranscript ? " " : "") + text;
+        }
+      }
+
+      const words = joinedTranscript.trim().split(/\s+/).filter(Boolean);
+      const hasAtLeastTwoWords = words.length >= 2;
+
+      if (statusRef.current === "playing") {
+        if (hasFinalWithNonEmptyText || hasAtLeastTwoWords) {
+          queueRef.current?.clear();
+          audioManager.stopSpeaking();
+          dispatchRef.current({ type: "askStart" });
+          statusRef.current = "asking";
+          pendingQuestionRef.current = false;
         }
       }
 
       const transcript = finalTranscript.trim();
-      if (!isFinal || !transcript) {
+      if (!hasFinalWithNonEmptyText || !transcript) {
         return;
       }
 
