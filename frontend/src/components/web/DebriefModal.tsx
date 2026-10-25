@@ -1066,6 +1066,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 </button>
                 <button
                   onClick={onRetry}
+                  aria-label="Try again"
                   className="flex min-h-11 items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" />
