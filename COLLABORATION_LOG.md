@@ -500,3 +500,19 @@
   - `npx vitest run` (all 39 files excluding unbuilt ticket 27): 275/275 passed.
   - `npm run build`: built in 280ms, 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 19:15] [Builder / t13a] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/SpotlightOverlay.tsx` (new): Created `SpotlightOverlay({ spot, caption })` component that queries `[data-spot="..."]`, measures bounding rect, cuts an 8px-padded rounded hole with `box-shadow: 0 0 0 9999px rgba(0,0,0,.65)` mask and smooth 400ms gliding transition (or none under `prefers-reduced-motion: reduce`), re-measures on resize and scroll, and displays caption inside a `role="status"` card next to the hole (centered when target is missing). Returns null when `spot === null`.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 13a (spotlight overlay for guided expert mode & realistic call coaching). Visually dims the screen while highlighting specific investigation targets in mock tools, guiding the user to the critical evidence while keeping the overlay click-through (`pointer-events: none`).
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `import { SpotlightOverlay } from "./SpotlightOverlay";`
+  - `<SpotlightOverlay spot="whois-age" caption="Domain is 3 days old" />`
+  - When `spot={null}`, nothing is rendered.
+  - When `spot` target element is not in DOM, caption renders centered with dimmed background.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only presentation component. No backend impact.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/components/web/SpotlightOverlay.test.tsx`: 5/5 passed.
+  - `npm --prefix frontend run build`: passed (built in 304ms, 0 errors).
