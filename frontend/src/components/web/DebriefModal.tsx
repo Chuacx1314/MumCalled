@@ -207,9 +207,20 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     }
   }, [isOpen, loadDebrief]);
 
+  // Certificate focus: move focus into the certificate on open, back to its trigger on close.
+  const certTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const certPanelRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (isCertModalOpen) {
+      certPanelRef.current?.focus();
+    } else {
+      certTriggerRef.current?.focus();
+    }
+  }, [isCertModalOpen]);
+
   if (!isOpen) return null;
 
-  const tier = data?.tier_rank || tierFromDebrief(debriefEval);
+  const tier =data?.tier_rank || tierFromDebrief(debriefEval);
   // Hang-up time from the timeline (same clock as the timeline), else the call timer.
   const hangUpEvent = [...(debriefEval?.timeline ?? [])].reverse().find((t) => t.type === "call_ended");
   const heroDuration = hangUpEvent?.time_formatted || callDuration;
@@ -294,7 +305,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 No Call Records Yet
               </h4>
               <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                {"Accept Mum's call and guide her through containment. The system will debrief and grade your crisis management upon hangup!"}
+                No call has been reviewed yet.
               </p>
             </div>
           ) : error && !data && !debriefEval ? (
@@ -730,6 +741,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {allMilestonesReached && (
               <button
+                ref={certTriggerRef}
                 onClick={() => {
                   setCertId(`0x${Date.now().toString(16).toUpperCase()}`);
                   setIsCertModalOpen(true);
@@ -779,12 +791,21 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
       {/* Training completion certificate modal (not an official document) */}
       {isCertModalOpen && allMilestonesReached && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in select-none">
-          <div data-testid="certificate" className="relative w-full max-w-2xl rounded-3xl border-2 border-white/10 bg-white/[0.03] p-6 sm:p-8 text-white flex flex-col justify-between">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in">
+          <div
+            ref={certPanelRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cert-title"
+            data-testid="certificate"
+            className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-2 border-white/10 bg-white/[0.03] p-6 sm:p-8 text-white flex flex-col justify-between select-text focus:outline-none"
+          >
             {/* Top Close Button */}
             <button
               onClick={() => setIsCertModalOpen(false)}
-              className="absolute top-4 right-4 p-1 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer print:hidden"
+              aria-label="Close certificate"
+              className="absolute top-4 right-4 inline-flex h-11 w-11 items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 print:hidden"
             >
               <X className="h-5 w-5" />
             </button>
@@ -793,65 +814,55 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <div className="text-center space-y-1.5 border-b border-white/10 pb-4">
               <div className="inline-flex items-center space-x-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-mono text-[#d8bd86]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#d8bd86]" />
-                <span>Training copy - not an official document</span>
+                <span>Training copy</span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-black text-[#d8bd86] font-serif">
+              <h2 id="cert-title" className="text-xl sm:text-2xl font-bold text-gray-100">
                 Training Completion Certificate
               </h2>
               <p className="text-xs text-gray-400">
-                Issued by this simulator. Not an accreditation or official qualification.
+                Issued by this simulator. Not an official document, accreditation or qualification.
               </p>
             </div>
 
             {/* Certificate Body */}
             <div className="my-5 space-y-4">
               <div className="text-center space-y-1">
-                <p className="text-xs text-gray-400 italic">This is proudly awarded to:</p>
                 <p className="text-base sm:text-lg font-bold text-[#d8bd86] font-mono">
                   Family Cyber Shield Trainee
                 </p>
                 <p className="text-xs text-gray-300 leading-relaxed max-w-lg mx-auto pt-1">
-                  {`Completed ${certSituation} with all ${debriefMilestones.length} milestones reached${hasCertDuration ? ` in ${heroDuration}` : ""}.`}
+                  {`Completed ${certSituation}${hasCertDuration ? ` in ${heroDuration}` : ""}.`}
                 </p>
               </div>
 
               {/* Performance Metrics Cards */}
-              <div className={`grid ${hasCertDuration ? "grid-cols-3" : "grid-cols-2"} gap-2.5 pt-2`}>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-center">
-                  <span className="text-xs text-gray-400 font-semibold block">
-                    Tactical Grade
-                  </span>
-                  <span className="text-2xl font-black text-[#d8bd86] font-mono mt-0.5 block">
-                    Grade {tier}
-                  </span>
-                  <span className="text-xs text-[#8cc7ad] font-mono">
-                    Line Secured
-                  </span>
+              {/* Performance metrics: one divided list; the grade is the only large value */}
+              <div className="divide-y divide-white/10 border-y border-white/10">
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs text-gray-400 font-semibold">Tactical Grade</p>
+                    <p className="text-xs text-[#8cc7ad] font-mono">Line Secured</p>
+                  </div>
+                  <p className="text-2xl font-black text-[#d8bd86] font-mono">Grade {tier}</p>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-center">
-                  <span className="text-xs text-gray-400 font-semibold block">
-                    Milestones Reached
-                  </span>
-                  <span className="text-lg sm:text-xl font-black text-[#8cc7ad] font-mono mt-0.5 block">
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs text-gray-400 font-semibold">Milestones Reached</p>
+                    <p className="text-xs text-[#8cc7ad] font-mono">From this call's debrief</p>
+                  </div>
+                  <p className="text-lg sm:text-xl font-black text-[#8cc7ad] font-mono">
                     {reachedMilestones.length}/{debriefMilestones.length}
-                  </span>
-                  <span className="text-xs text-[#8cc7ad] font-mono">
-                    From this call's debrief
-                  </span>
+                  </p>
                 </div>
 
                 {hasCertDuration && (
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
-                    <span className="text-xs text-gray-400 font-semibold block">
-                      Call Duration
-                    </span>
-                    <span className="text-lg sm:text-xl font-black text-gray-200 font-mono mt-0.5 block">
-                      {heroDuration}
-                    </span>
-                    <span className="text-xs text-[#a8bccb] font-mono">
-                      From call log
-                    </span>
+                  <div className="flex items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <p className="text-xs text-gray-400 font-semibold">Call Duration</p>
+                      <p className="text-xs text-[#a8bccb] font-mono">From call log</p>
+                    </div>
+                    <p className="text-lg sm:text-xl font-black text-gray-200 font-mono">{heroDuration}</p>
                   </div>
                 )}
               </div>
@@ -875,21 +886,21 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             {/* Certificate Footer Stamp & Actions */}
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-white/10 pt-4 gap-3">
               <div className="text-left text-xs text-gray-400 font-mono space-y-0.5">
-                <div className="text-[#d8bd86] font-semibold">Certificate ID: {certId}</div>
+                <div className="text-gray-300">Certificate ID: {certId}</div>
                 <div>Anti-Scam Simulator • Training copy</div>
               </div>
 
-              <div className="flex items-center space-x-2 print:hidden">
+              <div className="flex w-full sm:w-auto items-center gap-2 print:hidden">
                 <button
                   onClick={() => window.print()}
-                  className="flex items-center space-x-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition cursor-pointer"
+                  className="flex min-h-11 flex-1 sm:flex-none items-center justify-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black hover:bg-[#06cf9c] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>Print / Save PDF</span>
                 </button>
                 <button
                   onClick={() => setIsCertModalOpen(false)}
-                  className="rounded-xl bg-[#00a884] px-4 py-2 text-xs font-bold text-black hover:bg-[#06cf9c] transition cursor-pointer"
+                  className="min-h-11 flex-1 sm:flex-none rounded-xl px-4 py-2 text-xs font-bold text-gray-300 hover:text-white hover:bg-white/10 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
                 >
                   Close
                 </button>

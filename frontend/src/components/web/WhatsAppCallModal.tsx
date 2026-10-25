@@ -185,6 +185,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
   const [isChatDrawerOpen, setIsChatDrawerOpen] = React.useState(true);
+  const [sendError, setSendError] = React.useState<string | null>(null);
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [hasNewMessagePing, setHasNewMessagePing] = React.useState(false);
   const [language, setLanguage] = React.useState<string>(
@@ -735,6 +736,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
     isSendingRef.current = true;
     stopListening();
+    setSendError(null);
     setInputText("");
     setPrivacyPreview(null);
     const currentDuration = formatTimer(seconds);
@@ -996,12 +998,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
     } catch (err: any) {
       console.error("Chat turn error:", err);
-      const fallbackReply = "Sorry, line bad, say again?";
-      setTranscript((prev) => [
-        ...prev,
-        { sender: "mum", text: fallbackReply, time: currentDuration },
-      ]);
-      audioManager.speak(fallbackReply);
+      // System fault, not a Mum turn: keep it out of the transcript and out of speech.
+      setSendError("Could not reach Mum. Your advice is still in the box.");
+      // Restore the typed advice unless the helper has already started a new one.
+      setInputText((current) => (current.trim() ? current : text));
     } finally {
       setIsLoading(false);
       isSendingRef.current = false;
@@ -1470,12 +1470,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Ready to Hang Up / Guidance Complete Banner */}
               {suggestHangup && (
-                <div className="mt-3 inline-flex items-center space-x-2 text-xs font-semibold px-4 py-1.5 rounded-full shadow-lg animate-pulse bg-white/[0.04] border border-white/10 text-[#8cc7ad]">
+                <div className="mt-3 inline-flex items-center space-x-2 text-xs font-semibold px-4 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[#8cc7ad]">
                   <span className="w-2 h-2 rounded-full bg-[#5fae8c]" />
                   <span>
                     {callMode === "callback_mum"
-                      ? (language === "chinese" ? "Mum 已彻底安心，请点击下方红色挂断按钮完成战术复盘" : "Mum is fully relieved. Tap red button to finish debrief.")
-                      : (language === "chinese" ? "Mum 已准备就绪，请点击下方挂断按钮结束通话" : "Mum is ready. Tap red button to end call.")
+                      ? "Mum is fully relieved."
+                      : "Mum is ready."
                     }
                   </span>
                 </div>
@@ -1621,7 +1621,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 }}
                 className={`relative flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
                   isChatDrawerOpen
-                    ? "bg-[#00a884] text-black shadow-lg"
+                    ? "bg-white/[0.04] border border-white/10 text-white"
                     : "bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942]"
                 }`}
                 title={isChatDrawerOpen ? "Close In-Call Chat" : "Open In-Call Chat"}
@@ -1826,6 +1826,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 {isSpeechUnsupported && (
                   <p className="text-[10px] text-[#e2a0a0]">Voice input is not available in this browser.</p>
                 )}
+                {sendError && (
+                  <p role="alert" className="text-[11px] text-[#e2a0a0]">{sendError}</p>
+                )}
                 <div className="flex items-center space-x-2 pt-1">
                   <input
                     ref={inputRef}
@@ -1839,6 +1842,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                       }
                     }}
                     disabled={suggestHangup}
+                    aria-label="Advice to Mum"
                     placeholder={
                       suggestHangup
                         ? language === "chinese"
@@ -1848,14 +1852,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                         ? "输入指导 Mum 的文字..."
                         : "Type advice to Mum..."
                     }
-                    className="flex-1 rounded-xl border border-white/10 bg-[#111b21] px-3 py-2 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884]"
+                    className="flex-1 rounded-xl border border-white/10 bg-[#111b21] px-3 py-2 text-base sm:text-xs text-white placeholder-[#8696a0] outline-none focus:border-[#00a884] disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                   <button
                     onClick={toggleSpeechRecognition}
                     disabled={isLoading || suggestHangup}
                     aria-label="Hands-free mic"
                     aria-pressed={isContinuousVoice}
-                    className={`p-2 rounded-xl border transition cursor-pointer shrink-0 ${
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl border transition cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                       !isContinuousVoice
                         ? "border-white/10 bg-white/[0.04] text-[#e2a0a0]"
                         : isListening
@@ -1877,7 +1881,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   <button
                     onClick={() => handleSendTurn()}
                     disabled={isLoading || !inputText.trim() || suggestHangup}
-                    className="p-2 rounded-xl bg-[#00a884] text-black hover:bg-[#06cf9c] transition cursor-pointer disabled:opacity-40 shrink-0"
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl transition shrink-0 ${
+                      isLoading
+                        ? "bg-[#00a884] text-black cursor-wait"
+                        : inputText.trim() && !suggestHangup
+                        ? "bg-[#00a884] text-black hover:bg-[#06cf9c] cursor-pointer"
+                        : "bg-white/[0.04] text-gray-500 cursor-not-allowed"
+                    }`}
+                    aria-label="Send advice"
                     title="Send Advice"
                   >
                     <Send className="h-4 w-4" />
