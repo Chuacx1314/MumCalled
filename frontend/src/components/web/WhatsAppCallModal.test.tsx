@@ -37,8 +37,11 @@ describe("Incoming call screen (F01-P3)", () => {
       />
     );
     fireEvent.click(screen.getByTitle("Accept call"));
-    fireEvent.click(screen.getByTitle("Decline call"));
+    // The header X now shares the "Decline call" title, so both decline controls are checked.
+    const declineButtons = screen.getAllByTitle("Decline call");
+    expect(declineButtons).toHaveLength(2);
+    declineButtons.forEach((button) => fireEvent.click(button));
     expect(onAccept).toHaveBeenCalledTimes(1);
-    expect(onDecline).toHaveBeenCalledTimes(1);
+    expect(onDecline).toHaveBeenCalledTimes(2);
   });
 });

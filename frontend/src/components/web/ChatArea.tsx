@@ -59,7 +59,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   isCallActive,
   isCallRinging,
   isTyping = false,
-  callDuration,
   onExpandCallModal,
   messages,
   onSendMessage,
@@ -93,36 +92,29 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
       {/* Ongoing / Incoming Call Top Banner */}
       {(isCallActive || isCallRinging) && (
-        <div
+        <button
+          type="button"
           onClick={onExpandCallModal}
-          className="relative z-10 flex cursor-pointer items-center justify-between bg-[#1a4433] px-4 py-2.5 text-xs font-semibold text-emerald-100 shadow-md hover:bg-[#1f4c38] transition border-b border-[#25D366]/30"
+          title="Expand call window"
+          className="relative z-10 flex w-full cursor-pointer items-center justify-between bg-[#1a4433] px-4 py-2.5 text-left text-xs font-semibold text-emerald-100 shadow-md hover:bg-[#1f4c38] transition border-b border-[#25D366]/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#25D366]"
         >
-          <div className="flex items-center space-x-2.5">
+          <span className="flex items-center space-x-2.5">
             <span className="flex h-3 w-3 items-center justify-center rounded-full bg-[#25D366] text-black shadow">
               <PhoneCall className="h-2 w-2" />
             </span>
-            <div className="flex items-center space-x-1.5">
+            <span className="flex items-center space-x-1.5">
               <span>
                 {isCallRinging
                   ? "Incoming WhatsApp Audio Call from Mum..."
                   : "Ongoing WhatsApp Audio Call"}
               </span>
-              <span className="font-mono text-emerald-300 font-medium opacity-90">
-                • {isCallActive ? callDuration : "Ringing..."}
-              </span>
-            </div>
-          </div>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onExpandCallModal();
-            }}
-            className="flex items-center space-x-1.5 rounded-lg bg-[#25D366] px-2.5 py-1 text-[11px] font-bold text-black shadow hover:bg-[#128C7E] transition cursor-pointer"
-          >
-            <Maximize2 className="h-3 w-3" />
-            <span>Expand Call Window</span>
-          </button>
-        </div>
+              {!isCallActive && (
+                <span className="font-mono text-emerald-300 font-medium opacity-90">• Ringing...</span>
+              )}
+            </span>
+          </span>
+          <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </button>
       )}
 
       {/* Official WhatsApp Main Chat Header (64px, #161717) */}
@@ -152,7 +144,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </div>
             <p className="text-[12px] leading-tight">
               {isTyping ? (
-                <span className="text-[#21c063] font-medium">typing…</span>
+                <span className="text-[#8cc7ad] font-medium">typing…</span>
               ) : (
                 <span className="text-[#25D366]">online</span>
               )}
@@ -190,7 +182,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <WdsSearch size={20} />
           </button>
           {/* Menu */}
-          <button title="Menu" className="p-2 rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer">
+          <button
+            disabled
+            title="Not available"
+            aria-label="Menu"
+            className="p-2 rounded-full text-[#8696a0]/50 cursor-default"
+          >
             <WdsMoreVert size={20} />
           </button>
         </div>
@@ -201,7 +198,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {/* Date Divider (Official 7.5px radius) */}
         <div className="flex justify-center">
           <span className="rounded-[7.5px] bg-[#1d1f1f] px-3 py-1 text-[11px] font-medium text-[#8696a0] shadow-sm">
-            TODAY
+            Today
           </span>
         </div>
 
@@ -210,7 +207,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           <WdsLock size={12} className="text-[#ffd279] shrink-0" />
           <span className="leading-snug">
             Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them.{" "}
-            <span className="underline cursor-pointer">Learn more</span>
+            <span>Learn more</span>
           </span>
         </div>
 
@@ -231,7 +228,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {/* Forwarded Scam Message Bubble: ONLY shown when Mum forwards the file during call */}
         {hasForwardedFile && scamCardData && (
           <div className="flex justify-start animate-in slide-in-from-bottom-2 fade-in duration-300">
-            <div className="max-w-[90%] sm:max-w-[480px] rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] p-3 text-[#fafafa] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ring-1 ring-white/5">
+            <div className="max-w-[90%] sm:max-w-[480px] rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] p-2.5 text-[#fafafa] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ring-1 ring-white/5">
               {/* Forwarded Header */}
               <div className="mb-2 flex items-center space-x-1 text-[11px] italic text-[#8696a0]">
                 <CornerUpRight className="h-3 w-3" />
@@ -239,29 +236,30 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               </div>
 
               {/* Phishing Preview Card - 100% WhatsApp Native Attachment Card Style */}
-              <div
+              <button
+                type="button"
                 onClick={onOpenSandbox}
-                className="mb-2.5 overflow-hidden rounded-xl bg-[#161717] border border-white/10 hover:border-[#25D366]/40 transition cursor-pointer p-3 flex items-center space-x-3 group"
+                className="mb-2.5 flex w-full items-center space-x-3 overflow-hidden rounded-xl bg-[#161717] border border-white/10 hover:border-[#25D366]/40 transition cursor-pointer p-3 text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
               >
-                <div className="h-11 w-11 rounded-xl bg-[#ea4335]/15 border border-red-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ea4335]/15 border border-red-500/30 shrink-0 group-hover:scale-105 transition">
                   <Package className="h-6 w-6 text-red-400" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-gray-100 truncate group-hover:text-emerald-300 transition">
-                    {scamCardData?.target || "Undangan_Perkahwinan_MeiLing.apk"}
-                  </p>
-                  <p className="text-[10px] text-gray-400 font-mono uppercase tracking-wide mt-0.5">
+                </span>
+                <span className="block min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-gray-100 truncate group-hover:text-emerald-300 transition">
+                    {scamCardData?.target || "Wedding_Invitation_MeiLing.apk"}
+                  </span>
+                  <span className="block text-[10px] text-gray-400 font-mono uppercase tracking-wide mt-0.5">
                     4.2 MB • {scamCardData?.type || "APK"}
-                  </p>
-                </div>
-              </div>
+                  </span>
+                </span>
+              </button>
 
               {/* Message Body */}
               <p className="text-[14px] leading-relaxed text-[#fafafa]">
                 {scamCardData?.message || (
                   <>
-                    Pos Laju: Bungkusan anda (MY883921092) ditahan di hab pemprosesan kerana tunggakan yuran RM3.50. Sila sahkan maklumat peribadi dan bayar segera:{" "}
-                    <span className="text-[#53bdeb] underline cursor-pointer break-all">
+                    Pos Laju: Your parcel (MY883921092) is held at the processing hub due to outstanding custom fee RM3.50. Please verify details and pay immediately:{" "}
+                    <span className="break-all">
                       https://poslaju-tracking-my.com/pay
                     </span>
                   </>
@@ -305,13 +303,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {/* Real-Time Live In-Chat Typing Bubble when Mum is responding */}
         {isTyping && (
           <div className="flex justify-start animate-fade-in">
-            <div className="rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] px-4 py-2.5 text-[#21c063] font-medium text-[13px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] flex items-center space-x-2">
+            <div className="rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] px-4 py-3 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] flex items-center">
               <span className="flex space-x-1 items-center">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#21c063] animate-bounce" style={{ animationDelay: "0ms" }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#21c063] animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#21c063] animate-bounce" style={{ animationDelay: "300ms" }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8cc7ad]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8cc7ad]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8cc7ad]" />
               </span>
-              <span>Mum is typing…</span>
             </div>
           </div>
         )}
@@ -319,15 +316,20 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
       {/* Official WhatsApp Chat Compose Footer (64px, #161717) */}
       <div className="relative z-10 flex h-16 items-center space-x-2 bg-[#161717] px-3 sm:px-4 border-t border-[#222d34]/60">
+        {/* Emoji and attach have no handler yet: disabled, same as the header */}
         <button
-          className="text-[#8696a0] hover:text-[#e9edef] p-2 rounded-full hover:bg-white/5 transition cursor-pointer"
-          title="Emojis, GIFs, Stickers"
+          disabled
+          title="Not available"
+          aria-label="Emojis"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[#8696a0]/50 cursor-default"
         >
           <WdsStickerSmiley size={24} />
         </button>
         <button
-          className="text-[#8696a0] hover:text-[#e9edef] p-2 rounded-full hover:bg-white/5 transition cursor-pointer"
-          title="Attach"
+          disabled
+          title="Not available"
+          aria-label="Attach"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[#8696a0]/50 cursor-default"
         >
           <WdsAttach size={24} />
         </button>
@@ -343,22 +345,25 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 handleSend();
               }
             }}
-            placeholder="Type a message to advise Mum..."
-            className="w-full rounded-full bg-[#2a3942] px-4 py-2 text-[14px] text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#25D366]"
+            placeholder="Message Mum"
+            aria-label="Message Mum"
+            className="w-full rounded-full bg-[#2a3942] px-4 py-2 text-[14px] text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#00a884]"
           />
         </div>
         {inputText.trim() ? (
           <button
             onClick={handleSend}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25D366] text-black shadow-md hover:bg-[#128C7E] transition shrink-0 cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#00a884] text-black hover:bg-[#008f72] transition shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00a884]"
             title="Send"
           >
             <Send className="h-4.5 w-4.5 ml-0.5" />
           </button>
         ) : (
           <button
-            className="text-[#8696a0] hover:text-[#e9edef] p-2 rounded-full hover:bg-white/5 transition cursor-pointer"
-            title="Voice message"
+            disabled
+            title="Not available"
+            aria-label="Voice message"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#8696a0]/50 cursor-default"
           >
             <WdsMic size={24} />
           </button>
