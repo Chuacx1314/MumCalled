@@ -63,6 +63,9 @@ const TOOL_TABS: { tool: BrowserToolType; label: string }[] = [
   { tool: "search", label: "Search" },
 ];
 
+/* One neutral chrome accent for the active tab. The per-tool colour stays on the page only. */
+const CHROME_ACCENT = "#00a884";
+
 /* Visible focus rings (2px, offset 2px). Page uses the tool accent; the dark chrome uses a light blue. */
 const FOCUS_PAGE =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent)]";
@@ -213,6 +216,20 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     } else {
       setUrlInput(searchUrl(activeSearchTerm));
     }
+  };
+
+  // Arrow keys, Home and End move between tool tabs (WAI-ARIA tabs pattern) and move focus with them
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const index = TOOL_TABS.findIndex((item) => item.tool === activeTab);
+    let next = -1;
+    if (e.key === "ArrowRight") next = (index + 1) % TOOL_TABS.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + TOOL_TABS.length) % TOOL_TABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = TOOL_TABS.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    handleSelectTab(TOOL_TABS[next].tool);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   };
 
   const handleSearchSubmit = (e?: React.FormEvent) => {
@@ -372,6 +389,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setErrorMsg(null);
   };
 
+  // Reload only has something to re-run on the lookup tabs with a value typed in
+  const canReload =
+    (activeTab === "semak_mule" && !!queryValue) ||
+    (activeTab === "domain_lookup" && !!domainQuery) ||
+    (activeTab === "file_scan" && !!fileQuery);
+
   return (
     <div
       className={`flex flex-col h-full w-full bg-[#1e222d] text-gray-200 overflow-hidden font-sans select-text ${className}`}
@@ -383,7 +406,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     >
       {/* Chrome: one slim row of tabs and the address field (app's dark frame) */}
       <div className="flex items-center gap-2 bg-[#13161c] px-2 py-1.5 border-b border-black/40 shrink-0">
-        <div role="tablist" aria-label="Training tools" className="flex items-center gap-0.5 shrink-0 overflow-x-auto no-scrollbar">
+        <div
+          role="tablist"
+          aria-label="Training tools"
+          onKeyDown={handleTabKeyDown}
+          className="flex items-center gap-0.5 shrink-0 overflow-x-auto no-scrollbar"
+        >
           {TOOL_TABS.map(({ tool, label }) => {
             const active = activeTab === tool;
             return (
@@ -392,8 +420,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 onClick={() => handleSelectTab(tool)}
-                style={{ borderBottomColor: active ? TOOL_ACCENT[tool] : "transparent" }}
+                style={{ borderBottomColor: active ? CHROME_ACCENT : "transparent" }}
                 className={`shrink-0 whitespace-nowrap rounded-t border-b-2 px-3 py-1.5 text-xs font-medium cursor-pointer transition ${FOCUS_CHROME} ${
                   active ? "bg-white text-[#1b2230]" : "text-gray-300 hover:bg-white/10 hover:text-white"
                 }`}
@@ -404,17 +433,17 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           })}
         </div>
 
-        {isViewingAdPage && (
-          <button
-            type="button"
-            onClick={handleBack}
-            aria-label="Back"
-            title="Back"
-            className={`shrink-0 p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition cursor-pointer ${FOCUS_CHROME}`}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        )}
+        {/* Back keeps its slot so the URL bar and Reload do not jump; disabled when there is no page to go back from */}
+        <button
+          type="button"
+          onClick={handleBack}
+          disabled={!isViewingAdPage}
+          aria-label="Back"
+          title="Back"
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-gray-400 enabled:hover:bg-white/10 enabled:hover:text-white transition cursor-pointer disabled:cursor-default disabled:opacity-40 ${FOCUS_CHROME}`}
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -426,11 +455,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               handleFileSearch();
             }
           }}
+          disabled={!canReload}
           aria-label="Reload"
           title="Reload"
-          className={`shrink-0 p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition cursor-pointer ${FOCUS_CHROME}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-gray-400 enabled:hover:bg-white/10 enabled:hover:text-white transition cursor-pointer disabled:cursor-default disabled:opacity-40 ${FOCUS_CHROME}`}
         >
-          <RotateCw className={`h-3.5 w-3.5 ${isLoading ? "motion-safe:animate-spin text-blue-400" : ""}`} aria-hidden="true" />
+          <RotateCw className={`h-3.5 w-3.5 ${isLoading ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
         </button>
 
         <div className="flex flex-1 min-w-0 items-center rounded border border-white/10 bg-[#0d1015] px-3 py-1 text-xs font-mono text-gray-300">
@@ -443,8 +473,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close browser"
-            title="Close Browser"
-            className={`shrink-0 p-1 rounded text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer ${FOCUS_CHROME}`}
+            title="Close browser"
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer ${FOCUS_CHROME}`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -511,7 +541,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
                   <div>
                     <label className={FIELD_LABEL}>
-                      {category === "bank_account" ? "Bank Account Number:" : "Scammer Phone Number:"}
+                      {category === "bank_account" ? "Bank Account Number:" : "Phone Number:"}
                     </label>
                     <input
                       type="text"
