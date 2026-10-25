@@ -17,7 +17,7 @@ import { DebugModal } from "./components/web/DebugModal";
 import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
 import { audioManager } from "./utils/audioEffects";
 import { fraudLineFor } from "./utils/bankFraudNumbers";
-import { forwardTarget } from "./utils/forwardTarget";
+import { forwardTargets } from "./utils/forwardTarget";
 import {
   fetchScenarios,
   fetchScenarioDetail,
@@ -700,6 +700,7 @@ export function App() {
         onForwardFile={handleForwardFile}
         onPressureItem={(item) => {
           const forwardTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+          const targets = forwardTargets(item);
           setMessages((prev) => [
             ...prev,
             {
@@ -707,7 +708,7 @@ export function App() {
               sender: "mum" as const,
               text: `Forwarded: ${item.sender}: ${item.text}`,
               time: forwardTime,
-              forward: forwardTarget(item) ?? undefined,
+              ...(targets.length > 0 ? { forward: targets } : {}),
             },
           ]);
         }}
