@@ -84,13 +84,14 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
           <div>
             <h2 className="text-xl font-semibold text-[#e9edef]">Past calls</h2>
             <p className="mt-0.5 text-sm text-[#8696a0]">
-              {calls.length} {calls.length === 1 ? "call" : "calls"} recorded · weakest skills first
+              {calls.length} {calls.length === 1 ? "call" : "calls"}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 -mr-2 rounded-xl text-[#8696a0] hover:text-[#d1d7db] hover:bg-white/5 transition cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center -mr-2 rounded-xl text-[#8696a0] hover:text-[#d1d7db] hover:bg-white/5 transition cursor-pointer"
             title="Close"
+            aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
@@ -135,28 +136,37 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                             {lastAttempt === undefined ? "Last: none" : lastAttempt ? "Last: passed" : "Last: missed"}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-xs text-[#8696a0] truncate">{t.description}</p>
+                        <p className="mt-0.5 text-xs text-[#8696a0]">{t.description}</p>
                       </div>
 
-                      <div className="hidden sm:flex items-center gap-1" title="Last 5 attempts, oldest to newest">
+                      <div
+                        className="order-last sm:order-none col-span-2 sm:col-span-1 flex items-center gap-1"
+                        title="Last 5 attempts, oldest to newest"
+                      >
                         {dotSlots.map((v, i) => (
                           <span
                             key={i}
                             data-testid="attempt-dot"
                             data-state={v === undefined ? "none" : v ? "reached" : "missed"}
-                            title={v === undefined ? "No attempt" : v ? "Reached" : "Missed"}
+                            title={v === undefined ? "No attempt" : v ? "Passed" : "Missed"}
                             className={`inline-block h-2 w-2 rounded-full ${
-                              v === undefined ? "bg-gray-500/40" : v ? "bg-[#5fae8c]" : "bg-[#c97575]"
+                              v === undefined ? "border border-[#8696a0]" : v ? "bg-[#8cc7ad]" : "bg-[#e2a0a0]"
                             }`}
                           />
                         ))}
                       </div>
 
                       <div className="text-right">
-                        <div className="text-lg font-semibold tabular-nums text-[#e9edef] leading-none">
+                        <div
+                          className={`leading-none ${
+                            t.total_attempts > 0
+                              ? "text-lg font-semibold tabular-nums text-[#e9edef]"
+                              : "text-sm text-[#8696a0]"
+                          }`}
+                        >
                           {t.total_attempts > 0 ? `${t.success_rate}%` : "No attempts"}
                         </div>
-                        <div className="mt-1 text-[11px] text-[#8696a0]">
+                        <div className="mt-1 text-xs text-[#8696a0]">
                           {t.total_attempts} {t.total_attempts === 1 ? "attempt" : "attempts"}
                         </div>
                       </div>
