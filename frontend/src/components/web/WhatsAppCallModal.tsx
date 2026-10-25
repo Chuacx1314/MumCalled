@@ -28,6 +28,7 @@ import {
   Globe,
   Grid3x3,
   Sparkles,
+  Check,
 } from "lucide-react";
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
@@ -111,6 +112,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 }) => {
   const [seconds, setSeconds] = React.useState(0);
   const [isMuted, setIsMuted] = React.useState(false);
+  const [isSpeechUnsupported, setIsSpeechUnsupported] = React.useState(false);
   const [isVideoOn, setIsVideoOn] = React.useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = React.useState(true);
   const [isSpeaking, setIsSpeaking] = React.useState(false);
@@ -711,7 +713,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      alert(language === "chinese" ? "您的浏览器暂不支持语音识别，请直接在输入框打字或点击战术指令。" : "Speech recognition is not supported in this browser. Please type or click tactical chips.");
+      setIsSpeechUnsupported(true);
       return;
     }
 
@@ -1286,7 +1288,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <AlertTriangle className="h-4 w-4 text-[#e2a0a0] shrink-0" />
               <span className="font-bold">
                 {language === "chinese"
-                  ? `⚠️ 紧急险情: 遭遇盗刷转账!${(escalatedLoss || initialLoss) ? ` 涉案损失: ${escalatedLoss || initialLoss}` : ""}`
+                  ? `紧急险情: 遭遇盗刷转账!${(escalatedLoss || initialLoss) ? ` 涉案损失: ${escalatedLoss || initialLoss}` : ""}`
                   : `Emergency alert: fraudulent transfer detected!${(escalatedLoss || initialLoss) ? ` Loss: ${escalatedLoss || initialLoss}` : ""}`}
               </span>
             </div>
@@ -1311,8 +1313,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <ShieldAlert className="h-4 w-4 text-[#8cc7ad] shrink-0" />
               <span className="font-bold">
                 {language === "chinese"
-                  ? "🎉 997 跨行止付令已生效！正在向 Mum 通报拦截结果..."
-                  : "🎉 997 Freeze Order Active! Reporting stop-payment result to Mum..."}
+                  ? "997 跨行止付令已生效！正在向 Mum 通报拦截结果..."
+                  : "997 Freeze Order Active! Reporting stop-payment result to Mum..."}
               </span>
             </div>
             <span className="font-mono text-[11px] bg-white/[0.04] px-2.5 py-0.5 rounded-full border border-white/10 text-[#8cc7ad]">
@@ -1731,16 +1733,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                         {item.sender === "mum" && (
                           <button
                             onClick={() => handleReplayVoice(item.text)}
-                            className="ml-1 inline-flex items-center space-x-1 rounded bg-black/30 border border-white/10 px-1.5 py-0.5 text-[9px] text-gray-300 hover:text-[#00a884] hover:border-[#00a884]/40 transition cursor-pointer"
+                            className="ml-1 inline-flex items-center space-x-1 rounded bg-black/30 border border-white/10 px-2 py-1.5 text-[11px] text-gray-300 hover:text-[#00a884] hover:border-[#00a884]/40 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
                             title="Replay speech"
                           >
-                            <Volume2 className="h-2.5 w-2.5" />
+                            <Volume2 className="h-3 w-3" />
                             <span>{language === "chinese" ? "重播" : "Replay"}</span>
                           </button>
                         )}
                       </div>
                       <div
-                        className={`max-w-[85%] rounded-2xl p-2.5 text-xs leading-relaxed shadow-sm ${
+                        className={`max-w-[85%] break-words rounded-2xl p-2.5 text-[13px] leading-relaxed shadow-sm ${
                           item.sender === "user"
                             ? "rounded-tr-xs bg-[#005c4b] text-white"
                             : "rounded-tl-xs bg-[#202c33] text-gray-100 border border-white/5"
@@ -1757,12 +1759,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     </div>
                   );
                 })}
-                {isLoading && (
-                  <div className="flex items-center space-x-1.5 text-[11px] text-[#00a884] italic py-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#00a884] animate-pulse" />
-                    <span>{language === "chinese" ? "Mum 正在回应..." : "Mum is responding..."}</span>
-                  </div>
-                )}
+                <div className="flex min-h-6 items-center space-x-1.5 text-[11px] text-[#00a884]">
+                  {isLoading && (
+                    <>
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#00a884]" />
+                      <span>{language === "chinese" ? "Mum 正在回应..." : "Mum is responding..."}</span>
+                    </>
+                  )}
+                </div>
                 <div ref={transcriptEndRef} />
               </div>
 
@@ -1792,7 +1796,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     )}
                     {callMode === "callback_mum" && (
                       <div className="mt-1 w-full py-1 px-2 bg-white/[0.04] text-[#8cc7ad] font-bold rounded-lg text-[11px] text-center border border-white/10">
-                        <span>{language === "chinese" ? "✓ 跨行止付令生效中 • 资金已成功截流" : "✓ Inter-bank Freeze Active • Funds Secured"}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Check className="h-3.5 w-3.5 shrink-0" />
+                          {language === "chinese" ? "跨行止付令生效中 • 资金已成功截流" : "Inter-bank Freeze Active • Funds Secured"}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1800,7 +1807,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
                 {/* Live Speech Recognition Banner in Drawer */}
                 {isListening && (
-                  <div className="flex items-center space-x-2 bg-white/[0.04] border border-white/10 rounded-lg p-2 text-xs text-[#8cc7ad] animate-pulse">
+                  <div className="flex items-center space-x-2 bg-white/[0.04] border border-white/10 rounded-lg p-2 text-xs text-[#8cc7ad]">
                     <Mic className="h-3.5 w-3.5 text-[#8cc7ad] shrink-0" />
                     <span className="font-semibold shrink-0">{language === "chinese" ? "实时识别:" : "Live:"}</span>
                     <span className="text-white italic truncate flex-1">
@@ -1816,6 +1823,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 )}
 
                 {/* Text and Voice Input */}
+                {isSpeechUnsupported && (
+                  <p className="text-[10px] text-[#e2a0a0]">Voice input is not available in this browser.</p>
+                )}
                 <div className="flex items-center space-x-2 pt-1">
                   <input
                     ref={inputRef}
@@ -1843,11 +1853,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   <button
                     onClick={toggleSpeechRecognition}
                     disabled={isLoading || suggestHangup}
+                    aria-label="Hands-free mic"
+                    aria-pressed={isContinuousVoice}
                     className={`p-2 rounded-xl border transition cursor-pointer shrink-0 ${
                       !isContinuousVoice
                         ? "border-white/10 bg-white/[0.04] text-[#e2a0a0]"
                         : isListening
-                        ? "border-white/10 bg-white/[0.04] text-[#8cc7ad] animate-pulse"
+                        ? "border-white/10 bg-white/[0.04] text-[#8cc7ad]"
                         : "border-white/10 bg-[#111b21] text-gray-300 hover:text-white"
                     }`}
                     title={
