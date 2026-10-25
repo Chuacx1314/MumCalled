@@ -229,14 +229,15 @@ describe("PastCallsModal", () => {
       expect(trends[0].className).not.toMatch(/emerald|rose|red|green/);
     });
 
-    it("shows a minus sign for a drop and 'same as previous' for no change", () => {
+    it("shows a minus sign for a drop and nothing for no change", () => {
       renderWith([
         makeCall("c", 50, "2026-10-24T13:00:00.000Z", "01:00"),
         makeCall("b", 50, "2026-10-24T12:00:00.000Z", "01:00"),
         makeCall("a", 75, "2026-10-24T10:00:00.000Z", "01:00"),
       ]);
       const texts = screen.getAllByTestId("score-trend").map((el) => el.textContent);
-      expect(texts).toEqual(["same as previous", "−25% vs previous"]);
+      expect(texts).toEqual(["−25% vs previous"]);
+      expect(screen.queryByText(/same as previous/)).toBeNull();
     });
 
     it("compares only with the previous call of the same scenario", () => {
