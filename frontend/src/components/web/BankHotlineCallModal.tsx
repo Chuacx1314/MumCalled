@@ -334,7 +334,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         {/* Top Header Bar */}
         <div className="px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400">
+            <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
               <Landmark size={16} />
             </div>
             <div>
