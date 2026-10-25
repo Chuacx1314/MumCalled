@@ -99,13 +99,13 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         >
           <div className="flex items-center space-x-2.5">
             <span className="flex h-3 w-3 items-center justify-center rounded-full bg-[#25D366] text-black shadow">
-              <PhoneCall className="h-2 w-2 animate-pulse" />
+              <PhoneCall className="h-2 w-2" />
             </span>
             <div className="flex items-center space-x-1.5">
               <span>
                 {isCallRinging
                   ? "Incoming WhatsApp Audio Call from Mum..."
-                  : "Ongoing WhatsApp Audio Call in Progress"}
+                  : "Ongoing WhatsApp Audio Call"}
               </span>
               <span className="font-mono text-emerald-300 font-medium opacity-90">
                 • {isCallActive ? callDuration : "Ringing..."}
@@ -131,27 +131,28 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           {onBackToChats && (
             <button
               onClick={onBackToChats}
-              className="md:hidden text-[#aebac1] hover:text-white p-1"
+              className="md:hidden flex h-11 w-11 items-center justify-center rounded-full text-[#aebac1] hover:bg-white/5 hover:text-white transition"
               title="Back to chats"
+              aria-label="Back to chats"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
           {/* Avatar (40px) */}
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1e293b] text-gray-300 ring-1 ring-white/10 shadow-sm overflow-hidden shrink-0 cursor-pointer">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1e293b] text-gray-300 ring-1 ring-white/10 shadow-sm overflow-hidden shrink-0">
             <WdsPersonFilled size={24} className="text-gray-300" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center space-x-1.5">
-              <h3 className="font-semibold text-[15px] text-[#e9edef] truncate flex items-center space-x-1 cursor-pointer">
+              <h3 className="font-semibold text-[15px] text-[#e9edef] truncate flex items-center space-x-1">
                 <span>Mum</span>
-                <Heart className="h-3.5 w-3.5 fill-[#ea4335] text-[#ea4335] shrink-0 inline ml-1" />
+                <Heart className="h-3.5 w-3.5 fill-[#8696a0] text-[#8696a0] shrink-0 inline ml-1" />
               </h3>
               <span className="text-[11px] text-[#8696a0] font-mono hidden sm:inline">+60 12-883 4912</span>
             </div>
             <p className="text-[12px] leading-tight">
               {isTyping ? (
-                <span className="text-[#21c063] font-medium animate-pulse">typing…</span>
+                <span className="text-[#21c063] font-medium">typing…</span>
               ) : (
                 <span className="text-[#25D366]">online</span>
               )}
@@ -166,15 +167,26 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             onClick={onStartCall}
             className="p-2 rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer"
             title="Voice call"
+            aria-label="Voice call"
           >
             <Phone size={20} />
           </button>
           {/* Video Call */}
-          <button title="Video call" className="p-2 rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer">
+          <button
+            disabled
+            title="Not available"
+            aria-label="Video call"
+            className="p-2 rounded-full text-[#8696a0]/50 cursor-default"
+          >
             <WdsVideoCam size={20} />
           </button>
           {/* Search */}
-          <button title="Search" className="p-2 rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer">
+          <button
+            disabled
+            title="Not available"
+            aria-label="Search in chat"
+            className="p-2 rounded-full text-[#8696a0]/50 cursor-default"
+          >
             <WdsSearch size={20} />
           </button>
           {/* Menu */}
