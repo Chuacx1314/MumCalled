@@ -22,6 +22,51 @@ ALLOWED_TOOLS = {
 }
 
 
+def fill_step_queries(steps: List[ExpertStep], scenario: Any) -> List[ExpertStep]:
+    if not scenario:
+        return steps
+
+    evidence_list = getattr(scenario, "evidence", None)
+    if evidence_list is None and isinstance(scenario, dict):
+        evidence_list = scenario.get("evidence", [])
+    evidence_list = evidence_list or []
+
+    tool_queries: Dict[str, str] = {}
+    for ev in evidence_list:
+        tool_truth = getattr(ev, "tool_truth", None)
+        if tool_truth is None and isinstance(ev, dict):
+            tool_truth = ev.get("tool_truth", {})
+        tool_truth = tool_truth or {}
+
+        if "semak_mule" in tool_truth and "semak_mule" not in tool_queries:
+            truth = tool_truth["semak_mule"]
+            acc = truth.get("account") if isinstance(truth, dict) else getattr(truth, "account", None)
+            if acc is not None:
+                tool_queries["semak_mule"] = str(acc)
+
+        if "domain_lookup" in tool_truth and "domain_lookup" not in tool_queries:
+            truth = tool_truth["domain_lookup"]
+            dom = truth.get("domain") if isinstance(truth, dict) else getattr(truth, "domain", None)
+            if dom is not None:
+                tool_queries["domain_lookup"] = str(dom)
+
+        if "file_scan" in tool_truth and "file_scan" not in tool_queries:
+            truth = tool_truth["file_scan"]
+            fn = truth.get("filename") if isinstance(truth, dict) else getattr(truth, "filename", None)
+            if fn is not None:
+                tool_queries["file_scan"] = str(fn)
+
+    for step in steps:
+        tool = getattr(step, "tool", None) if not isinstance(step, dict) else step.get("tool")
+        if tool and tool in tool_queries:
+            if isinstance(step, dict):
+                step["query"] = tool_queries[tool]
+            else:
+                step.query = tool_queries[tool]
+
+    return steps
+
+
 class ExpertScriptService:
     def _get_fallback_script(self, scenario_id: str) -> ExpertScriptResponse:
         if scenario_id == "pos_laju_fpx":
@@ -117,6 +162,8 @@ class ExpertScriptService:
                     caption="Reject recovery scams",
                 ),
             ]
+        scenario = scenario_service.get_scenario(scenario_id)
+        steps = fill_step_queries(steps, scenario)
         return ExpertScriptResponse(steps=steps)
 
     async def generate_expert_script(
@@ -234,11 +281,14 @@ class ExpertScriptService:
                 logger.warning("No valid parsed steps. Using fallback.")
                 return self._get_fallback_script(scenario.id)
 
+            parsed_steps = fill_step_queries(parsed_steps, scenario)
             return ExpertScriptResponse(steps=parsed_steps)
 
         except Exception as e:
             logger.warning(f"Failed to generate LLM expert script: {e}. Falling back to scripted response.")
             return self._get_fallback_script(scenario.id)
+
+    fill_step_queries = staticmethod(fill_step_queries)
 
 
 expert_script_service = ExpertScriptService()

@@ -90,6 +90,7 @@ class ExpertStep(BaseModel):
     tool: Optional[Literal["semak_mule", "domain_lookup", "file_scan"]] = None
     spot: Optional[str] = None
     caption: Optional[str] = None
+    query: Optional[str] = None
 
 class ExpertScriptRequest(BaseModel):
     scenario_id: str

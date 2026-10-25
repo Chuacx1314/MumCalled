@@ -902,3 +902,39 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:15] [Builder / t39e] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/debrief.py`:
+    - Added `query: Optional[str] = None` to `ExpertStep`.
+  - `backend/app/services/expert_script_service.py`:
+    - Implemented `fill_step_queries(steps: List[ExpertStep], scenario: Any) -> List[ExpertStep]` to populate `query` for tool-based expert steps using the scenario's first `tool_truth` entry (`semak_mule` -> `str(account)`, `domain_lookup` -> `domain`, `file_scan` -> `filename`).
+    - Exposed `fill_step_queries` at module level and on `ExpertScriptService`.
+    - Applied `fill_step_queries` to both the generated LLM expert script and the fallback scripted responses before returning.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 39e (part of parent Ticket 39 expert takeover): Allows expert demo steps to carry the exact value to type into the investigation tool (from ground truth evidence), rather than relying on LLM hallucination or missing values.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `fill_step_queries(steps, scenario)`:
+    ```python
+    steps = fill_step_queries([ExpertStep(say="Check account", tool="semak_mule")], scenario)
+    assert steps[0].query == "7012984123"
+    ```
+  - When requesting `POST /api/debrief/expert-script`, each step in `steps` that contains a `tool` will carry `query`:
+    ```json
+    {
+      "say": "Submit the attachment to the File Scanner...",
+      "tool": "file_scan",
+      "spot": "scan-detections",
+      "caption": "63/70 security vendors detect malware",
+      "query": "Saman_PDRM_WXX8839.zip"
+    }
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - The frontend expert takeover view (`ExpertDemoView` / `GhostCursor`) will receive `query` on tool steps to simulate realistic typing into tool inputs (`semak-input`, `whois-input`, `scan-input`).
+- **5. Verification & Tests (测试状态)**:
+  - `python -m pytest -q backend/tests/test_expert_step_query.py`: 3/3 passed (100%).
+  - `python -m pytest -q backend/tests/test_expert_script.py`: 5/5 passed (100%).
+  - `cd backend && python -m pytest -q tests`: 330 passed, 2 warnings (all backend tests passed).
+  - `git diff --check`: 0 whitespace/LF warnings.
