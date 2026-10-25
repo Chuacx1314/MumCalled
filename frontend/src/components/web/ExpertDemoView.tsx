@@ -19,7 +19,7 @@ import { SpotlightOverlay } from "./SpotlightOverlay";
 
 export interface ExpertDemoViewProps {
   scenarioId: string;
-  helperTimeline: CallEventItem[];
+  helperTimeline?: CallEventItem[];
   onClose: () => void;
 }
 
@@ -59,7 +59,7 @@ function getEventLabel(item: CallEventItem): string {
 
 export function ExpertDemoView({
   scenarioId,
-  helperTimeline = [],
+  helperTimeline,
   onClose,
 }: ExpertDemoViewProps) {
   const [state, dispatch] = useReducer(
@@ -67,6 +67,9 @@ export function ExpertDemoView({
     [],
     initialExpertPlayer
   );
+
+  const helperTimelineRef = useRef<CallEventItem[] | undefined>(helperTimeline);
+  helperTimelineRef.current = helperTimeline;
 
   const queueRef = useRef<SpeechQueue | null>(null);
   if (!queueRef.current) {
@@ -83,7 +86,7 @@ export function ExpertDemoView({
   // Fetch expert script on mount
   useEffect(() => {
     let active = true;
-    fetchExpertScript(scenarioId, helperTimeline)
+    fetchExpertScript(scenarioId, helperTimelineRef.current)
       .then((data) => {
         if (active && data?.steps) {
           dispatch({ type: "load", steps: data.steps });
@@ -95,7 +98,7 @@ export function ExpertDemoView({
     return () => {
       active = false;
     };
-  }, [scenarioId, helperTimeline]);
+  }, [scenarioId]);
 
   // Speech: speak current step whenever index changes and status is "playing"
   useEffect(() => {
@@ -147,7 +150,7 @@ export function ExpertDemoView({
 
   useExpertInterrupt({
     scenarioId,
-    helperTimeline,
+    helperTimeline: helperTimeline ?? [],
     status: state.status,
     currentStep,
     queue: queueRef.current,
