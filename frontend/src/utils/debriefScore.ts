@@ -9,9 +9,27 @@ export interface DebriefMilestoneScoreInput {
   details?: string | null;
 }
 
+export interface DebriefTimelineEventInput {
+  actor?: string;
+  type?: string;
+  payload?: {
+    reason?: string;
+    [key: string]: any;
+  } | null;
+  [key: string]: any;
+}
+
 export interface DebriefScoreInput {
   milestones?: DebriefMilestoneScoreInput[];
   harmful_advice?: string[];
+  timeline?: DebriefTimelineEventInput[];
+}
+
+export function tierFromScore(score: number): "S" | "A" | "B" | "C" {
+  if (score >= 90) return "S";
+  if (score >= 75) return "A";
+  if (score >= 40) return "B";
+  return "C";
 }
 
 export function computeDebriefScore(d: DebriefScoreInput): number {
@@ -29,7 +47,16 @@ export function computeDebriefScore(d: DebriefScoreInput): number {
 
   const rawScore = Math.round((100 * (reached + 0.5 * late)) / total);
   const harmfulPenalty = 10 * (d?.harmful_advice?.length ?? 0);
-  return Math.max(0, rawScore - harmfulPenalty);
+  const hasRudeHangup = Boolean(
+    d?.timeline?.some(
+      (e) =>
+        (e.actor === "victim" || e.actor === "mum") &&
+        e.type === "call_ended" &&
+        e.payload?.reason === "rude"
+    )
+  );
+  const rudePenalty = hasRudeHangup ? 10 : 0;
+  return Math.max(0, rawScore - harmfulPenalty - rudePenalty);
 }
 
 export function momentToBeat(

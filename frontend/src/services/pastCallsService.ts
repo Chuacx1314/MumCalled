@@ -1,5 +1,6 @@
 import type { DebriefEvaluationResponse, PastCallSummaryPayload } from "./api";
 import { readJson, writeJson, removeItem } from "./safeStorage";
+import { computeDebriefScore } from "../utils/debriefScore";
 
 export type { PastCallSummaryPayload };
 
@@ -46,8 +47,7 @@ export function clearPastCalls(): void {
 }
 
 export function computeCallScore(debrief: DebriefEvaluationResponse): number {
-  if (!debrief || !debrief.total_milestones) return 100;
-  return Math.round((debrief.reached_count / debrief.total_milestones) * 100);
+  return computeDebriefScore(debrief);
 }
 
 // Score change in percentage points against the previous call of the SAME scenario (by date).

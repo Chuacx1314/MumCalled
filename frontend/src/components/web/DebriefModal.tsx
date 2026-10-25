@@ -30,7 +30,7 @@ import {
   extractKeyMilestoneTime,
   getPastSummaries,
 } from "../../services/pastCallsService";
-import { computeDebriefScore, momentToBeat } from "../../utils/debriefScore";
+import { computeDebriefScore, momentToBeat, tierFromScore } from "../../utils/debriefScore";
 
 interface DebriefModalProps {
   isOpen: boolean;
@@ -65,15 +65,6 @@ const TIMELINE_ACTOR_LABELS: Record<string, string> = {
   mum: "Mum",
   helper: "Helper",
   system: "System",
-};
-
-const tierFromDebrief = (debrief: DebriefEvaluationResponse | null): string => {
-  if (!debrief || !debrief.total_milestones) return "—";
-  const score = computeCallScore(debrief);
-  if (score >= 100) return "S";
-  if (score >= 80) return "A";
-  if (score >= 40) return "B";
-  return "C";
 };
 
 // The backend adds "Repeated mistake:" and "..., repeated from a previous call." around each item.
@@ -326,10 +317,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   // Score count-up animation
   const computedScore = React.useMemo(() => {
     if (!debriefEval) return 0;
-    return computeDebriefScore({
-      milestones: debriefEval.milestones,
-      harmful_advice: debriefEval.harmful_advice,
-    });
+    return computeDebriefScore(debriefEval);
   }, [debriefEval]);
 
   const [displayScore, setDisplayScore] = React.useState<number>(0);
@@ -370,7 +358,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
   if (!isOpen) return null;
 
-  const tier = data?.tier_rank || tierFromDebrief(debriefEval);
+  const tier = data?.tier_rank || tierFromScore(computedScore);
   // Hang-up time from the timeline (same clock as the timeline), else the call timer.
   const hangUpEvent = [...(debriefEval?.timeline ?? [])].reverse().find((t) => t.type === "call_ended");
   const heroDuration = hangUpEvent?.time_formatted || callDuration;
@@ -1078,7 +1066,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 </button>
                 <button
                   onClick={onRetry}
-                  aria-label="Try again"
                   className="flex min-h-11 items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" />
