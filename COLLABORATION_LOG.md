@@ -500,3 +500,24 @@
   - `npx vitest run` (all 39 files excluding unbuilt ticket 27): 275/275 passed.
   - `npm run build`: built in 280ms, 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 19:15] [Builder / t31] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/utils/speechQueue.ts` (new): Created speech queue utility exporting `createSpeechQueue(speak: SpeakFn): SpeechQueue` with `enqueue(text, options, onStart?, onEnd?)` and `clear()`. Lines are spoken immediately if idle, or queued until current line's `onEnd`. `clear()` drops waiting items and invalidates current continuation.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Created `speechQueueRef` around `audioManager.speak`.
+    - Routed Mum's reply speech (helper-turn replies and pressure replies) through `speechQueueRef.current.enqueue`.
+    - Called `speechQueueRef.current.clear()` on barge-in, helper hang-up, Mum hang-up, unmount, status hidden, and voice toggle off.
+    - Preserved `hangUpAfterMumSpeaks` direct `audioManager.speak` timing behavior intact.
+- **2. Purpose & Why**:
+  - Ticket 31: Prevents helper-turn replies from cutting off Mum's pressure replies mid-sentence by queuing speech turns sequentially while keeping barge-in and hang-up cancellations immediate.
+- **3. How to Use / Usage**:
+  - `const queue = createSpeechQueue((text, options, onStart, onEnd) => audioManager.speak(text, options, onStart, onEnd));`
+  - `queue.enqueue("text", options, onStart, onEnd);`
+  - `queue.clear();`
+- **4. Impact on the other side**:
+  - Frontend-only change. Zero backend schema or API modifications.
+- **5. Verification & Tests**:
+  - `npx vitest run src/utils/speechQueue.test.ts src/components/web/MumHangupTiming.test.tsx src/components/web/PressureRace.test.tsx src/utils/bargeIn.test.ts`: 15 passed (100%).
+  - `npm run build`: built in 314ms, 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
