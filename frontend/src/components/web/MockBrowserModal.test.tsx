@@ -815,6 +815,31 @@ describe("Training browser restyle, part 2: the four portal pages (y01b)", () =>
     const status = screen.getByText("Escrow Portal Active • SSL 256-Bit");
     expect(screen.getByText("Back to results").closest("div")!.contains(status)).toBe(true);
   });
+
+  it("the recovery filing form labels its fields, uses number keypads, and keeps autofill off", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+    const input = screen.getByPlaceholderText(/^search$/i);
+    fireEvent.change(input, { target: { value: "recover my money" } });
+    fireEvent.submit(input.closest("form")!);
+    fireEvent.click(screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i));
+
+    expect(screen.getByLabelText("Amount Lost (RM):").getAttribute("inputmode")).toBe("decimal");
+    expect(screen.getByLabelText("Your Phone Number:").getAttribute("inputmode")).toBe("tel");
+    for (const label of ["Amount Lost (RM):", "Scammer Mule Account:", "Your Phone Number:"]) {
+      expect(screen.getByLabelText(label).getAttribute("autocomplete")).toBe("off");
+    }
+  });
+
+  it("the recovery ad title is a heading that wraps its link button, not the other way round", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+    const input = screen.getByPlaceholderText(/^search$/i);
+    fireEvent.change(input, { target: { value: "recover my money" } });
+    fireEvent.submit(input.closest("form")!);
+
+    const heading = screen.getByRole("heading", { name: /Apex Global Asset Recovery & Legal Advisory/ });
+    expect(heading.querySelector("button")).not.toBeNull();
+    expect(heading.tagName).toBe("H3");
+  });
 });
 
 describe("Missing values: 0 is shown as 0, only null or empty shows Not in record (x03)", () => {

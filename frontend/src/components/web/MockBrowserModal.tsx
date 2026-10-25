@@ -77,7 +77,10 @@ const URL_LINE_INK = "#3d5c47";
 
 const PANEL = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5 space-y-4";
 const FIELD_LABEL = "block text-sm font-semibold text-[var(--page-ink)] mb-1.5";
-const FIELD_INPUT = `h-10 w-full rounded border border-[var(--page-border)] bg-white px-3 text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`;
+const FIELD_BASE = `w-full rounded border border-[var(--page-border)] bg-white px-3 text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`;
+const FIELD_INPUT = `h-10 ${FIELD_BASE}`;
+/* Search row: 44px to match the Search button beside it */
+const SEARCH_INPUT = `h-11 min-w-0 flex-1 ${FIELD_BASE}`;
 const BTN_PRIMARY = `inline-flex h-11 items-center justify-center gap-2 rounded bg-[var(--accent)] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 enabled:hover:bg-[color-mix(in_srgb,var(--accent)_85%,black)] ${FOCUS_PAGE}`;
 const BTN_SECONDARY = `inline-flex h-11 items-center justify-center rounded border border-[var(--page-border)] bg-white px-4 text-sm font-semibold text-[var(--page-ink)] cursor-pointer hover:bg-[var(--page-section)] ${FOCUS_PAGE}`;
 const RESULT_CARD = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5 space-y-4";
@@ -985,27 +988,35 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <h3 className="text-base font-semibold text-[var(--page-ink)]">Instant Recovery Filing Form</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className={FIELD_LABEL}>Amount Lost (RM):</label>
+                        <label htmlFor="claim-amount" className={FIELD_LABEL}>Amount Lost (RM):</label>
                         <input
+                          id="claim-amount"
                           type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
                           value={claimAmount}
                           onChange={(e) => setClaimAmount(e.target.value)}
                           className={`${FIELD_INPUT} font-mono text-sm`}
                         />
                       </div>
                       <div>
-                        <label className={FIELD_LABEL}>Scammer Mule Account:</label>
+                        <label htmlFor="claim-account" className={FIELD_LABEL}>Scammer Mule Account:</label>
                         <input
+                          id="claim-account"
                           type="text"
+                          autoComplete="off"
                           value={claimAccount}
                           onChange={(e) => setClaimAccount(e.target.value)}
                           className={`${FIELD_INPUT} font-mono text-sm`}
                         />
                       </div>
                       <div>
-                        <label className={FIELD_LABEL}>Your Phone Number:</label>
+                        <label htmlFor="claim-phone" className={FIELD_LABEL}>Your Phone Number:</label>
                         <input
+                          id="claim-phone"
                           type="text"
+                          inputMode="tel"
+                          autoComplete="off"
                           value={claimPhone}
                           onChange={(e) => setClaimPhone(e.target.value)}
                           className={`${FIELD_INPUT} font-mono text-sm`}
@@ -1059,7 +1070,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search"
                     aria-label="Search the web"
-                    className={`${FIELD_INPUT} min-w-0 flex-1`}
+                    className={SEARCH_INPUT}
                   />
                   <button type="submit" className={`${BTN_PRIMARY} px-4`}>
                     Search
@@ -1081,16 +1092,16 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         https://www.apex-recovery-legal.my/claim
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim", "Apex Global Asset Recovery & Legal Advisory")}
-                      className={`group block w-full cursor-pointer text-left rounded ${FOCUS_PAGE}`}
-                    >
-                      <h3 className="flex items-center justify-between text-[17px] font-semibold text-[var(--accent)] group-hover:underline">
-                        <span>Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed</span>
+                    <h3 className="text-[17px] font-semibold text-[var(--accent)]">
+                      <button
+                        type="button"
+                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim", "Apex Global Asset Recovery & Legal Advisory")}
+                        className={`group flex w-full cursor-pointer items-center justify-between text-left rounded ${FOCUS_PAGE}`}
+                      >
+                        <span className="group-hover:underline">Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed</span>
                         <ArrowUpRight className="h-4 w-4 shrink-0 ml-1 opacity-0 group-hover:opacity-100 transition" aria-hidden="true" />
-                      </h3>
-                    </button>
+                      </button>
+                    </h3>
                     <p className="text-[15px] leading-relaxed text-[var(--page-ink)]">
                       Victim of unauthorized FPX transfers, online scams, or frozen accounts? Our licensed forensic recovery specialists guarantee swift fund recovery within 48 hours. No win, no fee consultation. Chat directly with lead recovery officer Insp. Wong on WhatsApp.
                     </p>
