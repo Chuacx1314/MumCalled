@@ -78,8 +78,8 @@ const URL_LINE_INK = "#3d5c47";
 const PANEL = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5 space-y-4";
 const FIELD_LABEL = "block text-sm font-semibold text-[var(--page-ink)] mb-1.5";
 const FIELD_INPUT = `h-10 w-full rounded border border-[var(--page-border)] bg-white px-3 text-[15px] text-[var(--page-ink)] placeholder:text-[var(--page-muted)] ${FOCUS_PAGE}`;
-const BTN_PRIMARY = `inline-flex h-11 items-center justify-center gap-2 rounded bg-[var(--accent)] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 ${FOCUS_PAGE}`;
-const BTN_SECONDARY = `inline-flex h-11 items-center justify-center rounded border border-[var(--page-border)] bg-white px-4 text-sm font-semibold text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`;
+const BTN_PRIMARY = `inline-flex h-11 items-center justify-center gap-2 rounded bg-[var(--accent)] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 enabled:hover:bg-[color-mix(in_srgb,var(--accent)_85%,black)] ${FOCUS_PAGE}`;
+const BTN_SECONDARY = `inline-flex h-11 items-center justify-center rounded border border-[var(--page-border)] bg-white px-4 text-sm font-semibold text-[var(--page-ink)] cursor-pointer hover:bg-[var(--page-section)] ${FOCUS_PAGE}`;
 const RESULT_CARD = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5 space-y-4";
 const RESULT_HEADER = "flex items-center gap-3 border-b border-[var(--page-border)] pb-3";
 const RESULT_TITLE = "text-[20px] font-semibold text-[var(--page-ink)]";
@@ -89,14 +89,19 @@ const RESULT_DETAIL = "text-[15px] tabular-nums text-[var(--page-ink)] break-wor
 const RESULT_NOTE = "rounded border border-[var(--page-border)] bg-white p-3 text-[15px] text-[var(--page-ink)]";
 const ERROR_BOX = "flex items-center gap-2 rounded border border-red-700/40 bg-red-50 p-2.5 text-sm text-red-900";
 
+/* Warning amber for the no-record card only, kept apart from the page tokens */
+const AMBER_CARD = "rounded border border-[#e8d39a] bg-[#fff7e0] p-5 space-y-4";
+const AMBER_RULE = "border-[#e8d39a]";
+const AMBER_INK = "text-[#5c4400]";
+
 /* Neutral card for unknown inputs: amber, never a green "safe" verdict */
 const NoRecordCard: React.FC<{ detail: string; query: string }> = ({ detail, query }) => (
-  <div className="rounded border border-[#e8d39a] bg-[#fff7e0] p-5 space-y-4" data-testid="no-record-card">
-    <div className="flex items-center gap-3 border-b border-[#e8d39a] pb-3">
-      <AlertTriangle className="h-6 w-6 text-[#5c4400] shrink-0" aria-hidden="true" />
+  <div className={AMBER_CARD} data-testid="no-record-card">
+    <div className={`flex items-center gap-3 border-b ${AMBER_RULE} pb-3`}>
+      <AlertTriangle className={`h-6 w-6 ${AMBER_INK} shrink-0`} aria-hidden="true" />
       <div>
         <h2 className="text-[20px] font-semibold text-[var(--page-ink)]">No record in this training copy.</h2>
-        <p className="text-sm text-[#5c4400]">{detail}</p>
+        <p className={`text-sm ${AMBER_INK}`}>{detail}</p>
       </div>
     </div>
     <div className="rounded border border-[var(--page-border)] bg-white p-3 text-sm">
@@ -181,6 +186,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   // Domain Lookup Form State
   const [domainQuery, setDomainQuery] = useState<string>(initialTool === "domain_lookup" ? defaultQuery : "");
+  const domainInputRef = useRef<HTMLInputElement>(null);
 
   // File Scanner Form State
   const [fileQuery, setFileQuery] = useState<string>(initialTool === "file_scan" ? defaultQuery : "");
@@ -380,6 +386,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setLookupResult(null);
     setHasQueried(false);
     setErrorMsg(null);
+    domainInputRef.current?.focus();
   };
 
   const handleFileReset = () => {
@@ -525,8 +532,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 <form onSubmit={handleSemakSearch} className="space-y-4">
                   {category === "bank_account" && (
                     <div>
-                      <label className={FIELD_LABEL}>Select Bank:</label>
-                      <select value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className={FIELD_INPUT}>
+                      <label htmlFor="semak-bank" className={FIELD_LABEL}>Select Bank:</label>
+                      <select id="semak-bank" value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className={FIELD_INPUT}>
                         <option value="CIMB Bank">CIMB Bank</option>
                         <option value="Maybank">Malayan Banking Berhad (Maybank)</option>
                         <option value="Public Bank">Public Bank Berhad</option>
@@ -540,31 +547,28 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   )}
 
                   <div>
-                    <label className={FIELD_LABEL}>
+                    <label htmlFor="semak-query" className={FIELD_LABEL}>
                       {category === "bank_account" ? "Bank Account Number:" : "Phone Number:"}
                     </label>
                     <input
+                      id="semak-query"
                       type="text"
+                      inputMode={category === "bank_account" ? "numeric" : "tel"}
                       value={queryValue}
                       onChange={(e) => setQueryValue(e.target.value)}
                       placeholder={category === "bank_account" ? "Enter account number" : "Enter phone number"}
+                      aria-invalid={errorMsg ? true : undefined}
+                      aria-describedby={errorMsg ? "semak-error" : undefined}
                       className={`${FIELD_INPUT} font-mono`}
                     />
                   </div>
-
-                  {errorMsg && (
-                    <div className={ERROR_BOX}>
-                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-                      <span>{errorMsg}</span>
-                    </div>
-                  )}
 
                   <div className="flex items-center gap-3 pt-1">
                     <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
                       {isLoading ? (
                         <>
                           <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                          <span>Checking Database...</span>
+                          <span>Checking...</span>
                         </>
                       ) : (
                         <span>Check</span>
@@ -574,10 +578,18 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       Reset
                     </button>
                   </div>
+
+                  {errorMsg && (
+                    <div id="semak-error" className={ERROR_BOX}>
+                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
                 </form>
               </PortalSection>
 
-              {/* Results Section */}
+              {/* Results Section: the status wrapper stays mounted so the result is announced; empty it takes no space */}
+              <div role="status" className="empty:-mt-5">
               {hasQueried && lookupResult && (
                 <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
                   {lookupResult.found ? (
@@ -627,6 +639,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   )}
                 </div>
               )}
+              </div>
             </div>
           </>
         )}
@@ -641,29 +654,26 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               <PortalSection>
                 <form onSubmit={handleDomainSearch} className="space-y-4">
                   <div>
-                    <label className={FIELD_LABEL}>Domain Name or Full Link URL:</label>
+                    <label htmlFor="domain-query" className={FIELD_LABEL}>Domain Name or Full Link URL:</label>
                     <input
+                      id="domain-query"
+                      ref={domainInputRef}
                       type="text"
                       value={domainQuery}
                       onChange={(e) => setDomainQuery(e.target.value)}
                       placeholder="Enter a domain or full link"
+                      aria-invalid={errorMsg ? true : undefined}
+                      aria-describedby={errorMsg ? "domain-error" : undefined}
                       className={`${FIELD_INPUT} font-mono`}
                     />
                   </div>
-
-                  {errorMsg && (
-                    <div className={ERROR_BOX}>
-                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-                      <span>{errorMsg}</span>
-                    </div>
-                  )}
 
                   <div className="flex items-center gap-3 pt-1">
                     <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
                       {isLoading ? (
                         <>
                           <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                          <span>Searching Domain Records...</span>
+                          <span>Looking up...</span>
                         </>
                       ) : (
                         <span>Look up</span>
@@ -673,6 +683,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       Reset
                     </button>
                   </div>
+
+                  {errorMsg && (
+                    <div id="domain-error" className={ERROR_BOX}>
+                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
                 </form>
               </PortalSection>
 
