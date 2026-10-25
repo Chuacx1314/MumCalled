@@ -902,3 +902,23 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 23:17] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - Updated `getEventLabel` to display event content and readable labels instead of raw event type strings:
+      - `message` and `hotline_message` events format as `'You: <text>'` for helper/player and `'Mum: <text>'` for mum/victim.
+      - `dial` and phone events format as `'Dialled <number>'`.
+      - `tool_used`, `tool_opened`, and `tool_query` events format as `'Checked <Tool name>'` with tool names mapped cleanly (`semak_mule` -> `Semak Mule`, `domain_lookup` -> `Domain WHOIS`, `file_scan` -> `File Scanner`, `search` -> `Search`).
+      - Other types format as readable capitalized words (`'Call started'`, `'Evidence sent'`, etc.).
+- **2. Purpose & Why**:
+  - Resolves Ticket 40: Player reported helper timeline rows read 'message' on every row. `getEventLabel` now surfaces readable content for messages, dials, tool lookups, and actions.
+- **3. How to Use / Usage**:
+  - `<ExpertDemoView helperTimeline={...} ... />` helper timeline items display human-readable labels automatically.
+- **4. Impact on the other side**:
+  - Frontend internal presentation improvement only. No changes to component props or backend schema.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx`: 1/1 passed (100%).
+  - `npx vitest run src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx src/components/web/ExpertTimelineLabels.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.

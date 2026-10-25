@@ -48,13 +48,65 @@ function formatTime(t_ms?: number): string {
 
 function getEventLabel(item: CallEventItem): string {
   if (!item) return "Event";
+
+  // Message events: You: <text> (actor helper) / Mum: <text> (actor mum or victim)
+  if (item.type === "message" || item.type === "hotline_message" || (!item.type && item.payload?.text)) {
+    let speaker = "You";
+    const actor = item.actor ? item.actor.toLowerCase() : "";
+    if (actor === "mum" || actor === "victim") {
+      speaker = "Mum";
+    } else if (actor === "helper" || actor === "player") {
+      speaker = "You";
+    } else if (actor === "nsrc") {
+      speaker = "NSRC";
+    } else if (actor === "bank") {
+      speaker = "Bank";
+    } else if (item.actor) {
+      speaker = item.actor.charAt(0).toUpperCase() + item.actor.slice(1);
+    }
+
+    const text = item.payload?.text ?? item.payload?.message ?? item.payload?.content ?? "";
+    return text ? `${speaker}: ${text}` : speaker;
+  }
+
+  // Dial events: Dialled <number>
+  if (item.type === "dial" || (item.payload?.number && (!item.type || item.type === "call_started"))) {
+    return item.payload?.number ? `Dialled ${item.payload.number}` : "Dialled";
+  }
+
+  // Tool events: Checked <Tool name> (Semak Mule, Domain WHOIS, File Scanner, Search)
+  if (
+    (item.type as string) === "tool_used" ||
+    item.type === "tool_opened" ||
+    item.type === "tool_query" ||
+    item.payload?.tool
+  ) {
+    const rawTool = item.payload?.tool || item.payload?.name || "";
+    const key = String(rawTool).toLowerCase().replace(/[- ]/g, "_");
+    let toolName = "";
+    if (key === "semak_mule" || key === "semakmule") {
+      toolName = "Semak Mule";
+    } else if (key === "domain_lookup" || key === "domain_whois" || key === "whois") {
+      toolName = "Domain WHOIS";
+    } else if (key === "file_scan" || key === "file_scanner" || key === "filescan") {
+      toolName = "File Scanner";
+    } else if (key === "search") {
+      toolName = "Search";
+    } else if (rawTool) {
+      toolName = String(rawTool).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    return toolName ? `Checked ${toolName}` : "Checked tool";
+  }
+
   if (item.payload?.label) return String(item.payload.label);
   if (item.payload?.name) return String(item.payload.name);
-  if (item.payload?.tool) return `Tool: ${item.payload.tool}`;
-  if (item.payload?.number) return `Dial ${item.payload.number}`;
+  if (item.payload?.number) return `Dialled ${item.payload.number}`;
+
   if (item.type) {
-    return item.type.replace(/_/g, " ");
+    const words = item.type.replace(/_/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
   }
+
   return "Event";
 }
 
