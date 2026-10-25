@@ -840,6 +840,17 @@ describe("Training browser restyle, part 2: the four portal pages (y01b)", () =>
     expect(heading.querySelector("button")).not.toBeNull();
     expect(heading.tagName).toBe("H3");
   });
+
+  it("each organic result title is a heading that wraps its link button", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+    const input = screen.getByPlaceholderText(/^search$/i);
+    fireEvent.change(input, { target: { value: "weather kuala lumpur" } });
+    fireEvent.submit(input.closest("form")!);
+
+    const heading = screen.getByRole("heading", { name: /Official NSRC 997 Portal/ });
+    expect(heading.querySelector("button")).not.toBeNull();
+    expect(heading.tagName).toBe("H3");
+  });
 });
 
 describe("Missing values: 0 is shown as 0, only null or empty shows Not in record (x03)", () => {
