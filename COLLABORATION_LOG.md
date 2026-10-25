@@ -699,3 +699,22 @@
   - Full vitest suite: 49 test files passed (322/322 tests passed).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF errors.
+
+---
+
+### [2026-10-25 21:12] [Builder / t35] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/call_service.py`:
+    - Updated `record_event` on `call_ended` event to pop the lock only if it is unlocked (`lock is None or not lock.locked()`).
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 35: Prevents popping `self._locks[call_id]` while a turn holds it (e.g. during a pressure turn where Mum hangs up). This guarantees that subsequent callback or resume turns wait on the same lock instead of creating a fresh lock and executing concurrently.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal lock lifecycle management in `CallService`. In-flight turns holding the lock retain it across `record_event(type="call_ended")`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Backend synchronization fix only; no API schema or interface changes for frontend.
+- **5. Verification & Tests (测试状态)**:
+  - `python -m pytest -q backend/tests/test_call_lock_lifetime.py`: 2 passed (100%).
+  - `python -m pytest -q backend/tests/test_review3_cleanup.py`: 2 passed (100%).
+  - `python -m pytest -q backend/tests`: 326 passed (100%).
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF errors.
