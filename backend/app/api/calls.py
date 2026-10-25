@@ -7,6 +7,8 @@ from app.schemas.call import (
     CallTurnRequest,
     CallTurnResponse,
     CallEvent,
+    PressureRequest,
+    PressureResponse,
 )
 from app.services.call_service import call_service
 
@@ -39,6 +41,13 @@ def resume_call(call_id: str):
     if not state:
         raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found")
     return state
+
+@router.post("/{call_id}/pressure", response_model=PressureResponse)
+async def send_pressure_events(call_id: str, request: PressureRequest):
+    try:
+        return await call_service.process_pressure(call_id, t_ms=request.t_ms or 0)
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
 
 @router.post("/{call_id}/message", response_model=CallTurnResponse)
 @router.post("/{call_id}/turn", response_model=CallTurnResponse)

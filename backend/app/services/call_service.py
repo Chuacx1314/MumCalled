@@ -1,9 +1,10 @@
 import re
 import uuid
 from typing import Dict, Optional, List, Any
-from app.schemas.call import CallEvent, CallState, StartCallResponse, CallTurnResponse, PrivacyPreview
+from app.schemas.call import CallEvent, CallState, StartCallResponse, CallTurnResponse, PrivacyPreview, PressureEventOut, PressureResponse
 from app.services.privacy import PrivacyService
 from app.services.scenario_service import scenario_service
+from app.services.pressure_service import write_event_text, fallback_text
 
 class CallService:
     def __init__(self):
@@ -109,6 +110,72 @@ class CallService:
         call_hist.append({"role": "assistant", "content": response.reply})
 
         return response
+
+    async def process_pressure(self, call_id: str, t_ms: int = 0) -> PressureResponse:
+        """
+        Deliver scripted pressure events that are due at t_ms (each exactly once), then run one
+        victim turn so Mum reacts to them out loud.
+        """
+        call_state = self.get_call(call_id)
+        if not call_state:
+            raise ValueError(f"Call '{call_id}' not found")
+        scenario = scenario_service.get_scenario(call_state.scenario_id)
+        if not scenario:
+            raise ValueError(f"Scenario '{call_state.scenario_id}' not found")
+
+        due = [
+            ev for ev in scenario.pressure_events
+            if ev.at_s * 1000 <= t_ms and ev.id not in call_state.delivered_pressure_ids
+        ]
+        if not due:
+            return PressureResponse(events=[], reply=None, state=call_state, events_raw=[])
+
+        history = self._call_histories.setdefault(call_id, [])
+        delivered: List[PressureEventOut] = []
+        for ev in due:
+            call_state.delivered_pressure_ids.append(ev.id)
+            try:
+                text = await write_event_text(ev, scenario, call_state, history)
+            except Exception:
+                text = fallback_text(ev)
+            delivered.append(PressureEventOut(id=ev.id, kind=ev.kind, sender=ev.sender, subject=ev.subject, text=text))
+
+        if call_state.ended:
+            return PressureResponse(events=delivered, reply=None, state=call_state, events_raw=[])
+
+        lines = []
+        for item in delivered:
+            head = f"{item.kind.replace('_', ' ')} from {item.sender}"
+            if item.subject:
+                head += f" (subject: {item.subject})"
+            lines.append(f'- {head}: "{item.text}"')
+        risky = [ev.risk_action_id for ev in due if ev.risk_action_id]
+        risky_line = (
+            f"Action ids you may use with take_action ONLY if your trigger guidance applies: {', '.join(risky)}.\n"
+            if risky else ""
+        )
+        reaction_input = (
+            "[Your phone just received new messages or a call. Your child cannot see them. "
+            "React out loud to your child in character, in one or two short sentences.]\n"
+            + "\n".join(lines) + "\n" + risky_line
+        )
+
+        from app.agents.victim_agent import VictimAgent
+        turn = await VictimAgent.process_call_turn(
+            call_state=call_state,
+            scenario=scenario,
+            user_message=reaction_input,
+            conversation_history=list(history),
+            t_ms=t_ms,
+        )
+        history.append({"role": "user", "content": reaction_input})
+        history.append({"role": "assistant", "content": turn.reply})
+        return PressureResponse(
+            events=delivered,
+            reply=turn.reply,
+            state=call_state,
+            events_raw=turn.events,
+        )
 
     def resume_call(self, call_id: str) -> Optional[CallState]:
         state = self._calls.get(call_id)

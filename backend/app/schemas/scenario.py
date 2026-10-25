@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 from app.schemas.investigate import ForensicBlueprint
 
@@ -21,6 +21,17 @@ class ScenarioAction(BaseModel):
     money_effect: float = 0.0
     sms_alert: Optional[str] = None
     trigger_guidance: Optional[str] = None
+
+class PressureEvent(BaseModel):
+    # One scripted scammer message or call that reaches the victim during the call (timing is fixed per scenario).
+    id: str
+    at_s: float  # seconds from call start
+    kind: Literal["sms", "email", "call_waiting"]
+    sender: str
+    subject: Optional[str] = None  # email only
+    brief: str  # what the scammer wants this message to achieve
+    fallback_text: str  # used when wording generation fails
+    risk_action_id: Optional[str] = None  # id in `actions` Mum may take if she has not been warned
 
 class Milestone(BaseModel):
     id: str
@@ -72,6 +83,7 @@ class ScenarioDetail(ScenarioSummary):
     hidden_facts: List[HiddenFact] = Field(default_factory=list)
     evidence: List[EvidenceItem] = Field(default_factory=list)
     actions: List[ScenarioAction] = Field(default_factory=list)
+    pressure_events: List[PressureEvent] = Field(default_factory=list)
     golden_path: List[Milestone] = Field(default_factory=list)
     recovery_trap: Optional[RecoveryTrap] = None
     rubric_benchmarks: Optional[Dict[str, Any]] = None

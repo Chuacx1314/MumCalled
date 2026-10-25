@@ -591,6 +591,37 @@ export async function sendCallMessage(
   return res.json();
 }
 
+export interface PressureEventItem {
+  id: string;
+  kind: "sms" | "email" | "call_waiting";
+  sender: string;
+  subject?: string | null;
+  text: string;
+}
+
+export interface PressureResponse {
+  events: PressureEventItem[];
+  reply: string | null;
+  state?: CallState;
+  events_raw?: CallEvent[];
+}
+
+// Scripted scammer pressure: returns events due at t_ms (each delivered once) and Mum's reaction.
+export async function fetchPressureEvents(callId: string, t_ms: number = 0): Promise<PressureResponse> {
+  const res = await fetch(`${API_BASE}/api/calls/${callId}/pressure`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ t_ms }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Pressure events failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
 export interface ToolLookupRequest {
   name?: string;
   tool_name?: string;

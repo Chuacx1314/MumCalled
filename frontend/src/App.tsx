@@ -692,6 +692,18 @@ export function App() {
         isOutgoingCall={isOutgoingMumCall}
         hasForwardedFile={hasForwardedFile}
         onForwardFile={handleForwardFile}
+        onPressureItem={(item) => {
+          const forwardTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `${Date.now()}_fwd_${item.id}`,
+              sender: "mum" as const,
+              text: `Forwarded: ${item.sender}: ${item.text}`,
+              time: forwardTime,
+            },
+          ]);
+        }}
         onAccept={() => setCallStatus("active")}
         onDecline={() => setCallStatus("hidden")}
         onEndCall={(duration, fullTranscript, eventLog) => {

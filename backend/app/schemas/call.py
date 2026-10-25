@@ -19,6 +19,7 @@ class CallState(BaseModel):
     frozen: bool = False
     ended: bool = False
     events: List[CallEvent] = Field(default_factory=list)
+    delivered_pressure_ids: List[str] = Field(default_factory=list)  # scripted pressure events already delivered
 
 class StartCallRequest(BaseModel):
     scenario_id: str
@@ -50,3 +51,20 @@ class CallTurnResponse(BaseModel):
     events: List[CallEvent] = Field(default_factory=list)
     state: CallState
     privacy_preview: Optional[PrivacyPreview] = None
+
+class PressureRequest(BaseModel):
+    t_ms: int = 0  # call time in milliseconds
+
+class PressureEventOut(BaseModel):
+    # One scripted scammer message or call delivered to the victim's phone, with its wording.
+    id: str
+    kind: Literal["sms", "email", "call_waiting"]
+    sender: str
+    subject: Optional[str] = None
+    text: str
+
+class PressureResponse(BaseModel):
+    events: List[PressureEventOut] = Field(default_factory=list)
+    reply: Optional[str] = None  # Mum's reaction to the new events, if any
+    state: CallState
+    events_raw: List[CallEvent] = Field(default_factory=list)  # CallEvents from Mum's reaction turn
