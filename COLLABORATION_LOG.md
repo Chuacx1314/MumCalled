@@ -860,3 +860,28 @@
   - Full vitest run across all 56 test files: 56 passed (345/345 passed).
   - `npm --prefix frontend run build`: passed (0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 22:58] [Builder / t37a] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/call.py`:
+    - Added `"victim"` to `CallActor = Literal["helper", "mum", "nsrc", "bank", "system", "victim"]` to keep it in sync with frontend's `EventActor`.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 37a (BUG-MUM-1): When Mum hangs up, the frontend logs the event with actor `"victim"`. Previously, `CallActor` in `backend/app/schemas/call.py` omitted `"victim"`, causing `POST /api/calls/{call_id}/events` to fail with HTTP 422 Unprocessable Entity and losing the hang-up event.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/events` now accepts payloads with `"actor": "victim"`, e.g.:
+    ```json
+    {
+      "type": "call_ended",
+      "actor": "victim",
+      "payload": { "reason": "told_to_act" },
+      "t_ms": 5000
+    }
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Aligns backend schema with frontend's existing `EventActor` definition (`export type EventActor = "helper" | "mum" | "nsrc" | "bank" | "system" | "victim"` in `frontend/src/services/api.ts`). Frontend `recordCallEnded` and `endSession` events sent with `actor: "victim"` are now accepted with HTTP 200 instead of 422.
+- **5. Verification & Tests (测试状态)**:
+  - `python -m pytest backend/tests/test_victim_actor_event.py`: 1 passed (100%).
+  - `cd backend && python -m pytest -q tests > ../pytest.log`: 327 passed, 2 warnings (all backend tests passed).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
