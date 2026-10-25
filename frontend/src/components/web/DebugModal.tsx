@@ -8,11 +8,11 @@ import {
   Cpu,
   Award,
   Settings,
-  Clock,
+  Route,
   MessageSquare,
   FileText,
   RefreshCw,
-  CheckCircle2,
+  Plus,
   Minimize2,
   Grid3x3,
   Target,
@@ -42,6 +42,16 @@ interface DebugModalProps {
   onToggleForwardedFile?: () => void;
   onResetAll: () => void;
 }
+
+const StatusLine: React.FC<{ label: string; active: boolean }> = ({ label, active }) => (
+  <div className="flex items-center gap-1.5 text-[11px] text-[#8696a0]">
+    <span
+      className={`h-1.5 w-1.5 rounded-full ${active ? "bg-[#8cc7ad]" : "bg-[#8696a0]"}`}
+      aria-hidden="true"
+    />
+    <span>Status: {label}</span>
+  </div>
+);
 
 export const DebugModal: React.FC<DebugModalProps> = ({
   isOpen,
@@ -95,7 +105,7 @@ export const DebugModal: React.FC<DebugModalProps> = ({
           <div>
             <div className="flex items-center space-x-2 mb-3">
               <Phone className="h-4 w-4 text-[#25D366]" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#00a884]">
+              <h3 className="text-xs font-bold text-[#00a884]">
                 1. Voice & Phone Call Interfaces
               </h3>
             </div>
@@ -201,7 +211,7 @@ export const DebugModal: React.FC<DebugModalProps> = ({
           <div>
             <div className="flex items-center space-x-2 mb-3">
               <Cpu className="h-4 w-4 text-cyan-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+              <h3 className="text-xs font-bold text-cyan-400">
                 2. Analysis, Sandbox & Tactical Modals
               </h3>
             </div>
@@ -243,9 +253,9 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onOpenDebrief();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-amber-400/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
                   <Award className="h-4 w-4" />
                 </div>
                 <div>
@@ -259,14 +269,14 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onOpenSettings();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-blue-400/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-blue-500/20 text-blue-400 group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
                   <Settings className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">Simulator Settings</div>
-                  <div className="text-[11px] text-[#8696a0]">TTS Voices & AI Config</div>
+                  <div className="text-[11px] text-[#8696a0]">AI model, masking and voice</div>
                 </div>
               </button>
 
@@ -275,14 +285,14 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onOpenJudgeTour();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-purple-400/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-purple-500/20 text-purple-400 group-hover:scale-105 transition">
-                  <Clock className="h-4 w-4" />
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
+                  <Route className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">1-Minute Judge Tour</div>
-                  <div className="text-[11px] text-[#8696a0]">Guided Architecture Walkthrough</div>
+                  <div className="text-[11px] text-[#8696a0]">Scam training walkthrough</div>
                 </div>
               </button>
             </div>
@@ -292,55 +302,51 @@ export const DebugModal: React.FC<DebugModalProps> = ({
           <div>
             <div className="flex items-center space-x-2 mb-3">
               <MessageSquare className="h-4 w-4 text-emerald-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              <h3 className="text-xs font-bold text-emerald-400">
                 3. Chat Preview & Real-Time Sync Testing
               </h3>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               <button
                 onClick={onToggleTyping}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#21c063]/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#8cc7ad]/40 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-[#21c063]/20 text-[#21c063] group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#8cc7ad]/15 text-[#8cc7ad] group-hover:scale-105 transition">
                   <MessageSquare className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">
-                    {isTyping ? "Stop Typing" : "Trigger typing…"}
+                    {isTyping ? "Stop typing" : "Start typing"}
                   </div>
-                  <div className="text-[11px] text-[#8696a0]">
-                    Status: {isTyping ? "🟢 Active" : "⚪ Idle"}
-                  </div>
+                  <StatusLine active={isTyping} label={isTyping ? "Active" : "Idle"} />
                 </div>
               </button>
 
               <button
                 onClick={onInjectMumMessage}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-emerald-500/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#8cc7ad]/40 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:scale-105 transition">
-                  <CheckCircle2 className="h-4 w-4" />
+                <div className="p-2 rounded-lg bg-[#8cc7ad]/15 text-[#8cc7ad] group-hover:scale-105 transition">
+                  <Plus className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">Inject Mum Message</div>
-                  <div className="text-[11px] text-[#8696a0]">Verify Sidebar Sync</div>
+                  <div className="text-[11px] text-[#8696a0]">Adds one Mum message to the chat</div>
                 </div>
               </button>
 
               <button
                 onClick={onToggleForwardedFile}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#25D366]/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#8cc7ad]/40 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-emerald-500/20 text-[#25D366] group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#8cc7ad]/15 text-[#8cc7ad] group-hover:scale-105 transition">
                   <FileText className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">
-                    {hasForwardedFile ? "Hide Forwarded File" : "Forward File from Mum"}
+                    {hasForwardedFile ? "Hide forwarded file" : "Forward file from Mum"}
                   </div>
-                  <div className="text-[11px] text-[#8696a0]">
-                    Status: {hasForwardedFile ? "🟢 Received" : "⚪ Not Sent"}
-                  </div>
+                  <StatusLine active={hasForwardedFile} label={hasForwardedFile ? "Received" : "Not sent"} />
                 </div>
               </button>
 
@@ -348,28 +354,17 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                 onClick={onResetAll}
                 className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-red-500/40 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-red-500/20 text-red-400 group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
                   <RefreshCw className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">Reset All States</div>
-                  <div className="text-[11px] text-[#8696a0]">Clean Default Setup</div>
+                  <div className="text-[11px] text-[#8696a0]">Closes dialogs and clears call state</div>
                 </div>
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-3 border-t border-[#222d34] bg-[#1d272d] flex items-center justify-end text-xs text-[#8696a0]">
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[#202c33] hover:bg-[#2a3942] text-white font-medium transition cursor-pointer"
-          >
-            Done
-          </button>
-        </div>
-      </div>
+        </div>      </div>
     </div>
   );
 };
