@@ -16,6 +16,12 @@ export interface CameraTransform {
   y: number;
 }
 
+export const IDENTITY_CAMERA_TRANSFORM: CameraTransform = Object.freeze({
+  scale: 1,
+  x: 0,
+  y: 0,
+});
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
@@ -28,12 +34,12 @@ function clamp(value: number, min: number, max: number): number {
  * Used with transform-origin 0 0: translate(x, y) scale(scale).
  */
 export function cameraTransform(
-  view: ViewBox,
-  target: TargetBox | null,
+  view: ViewBox | null | undefined,
+  target: TargetBox | null | undefined,
   maxScale: number = 2.2
 ): CameraTransform {
-  if (!target) {
-    return { scale: 1, x: 0, y: 0 };
+  if (!view || !target) {
+    return IDENTITY_CAMERA_TRANSFORM;
   }
 
   const { width: w, height: h } = view;
@@ -48,19 +54,19 @@ export function cameraTransform(
     !Number.isFinite(th) ||
     !Number.isFinite(maxScale)
   ) {
-    return { scale: 1, x: 0, y: 0 };
+    return IDENTITY_CAMERA_TRANSFORM;
   }
 
   if (w <= 0 || h <= 0 || tw <= 0 || th <= 0) {
-    return { scale: 1, x: 0, y: 0 };
+    return IDENTITY_CAMERA_TRANSFORM;
   }
 
   const effectiveMaxScale = Math.max(1, maxScale);
   const rawScale = Math.min((0.6 * w) / tw, (0.6 * h) / th);
   const scale = clamp(rawScale, 1, effectiveMaxScale);
 
-  const x = w / 2 - (tx + tw / 2) * scale;
-  const y = h / 2 - (ty + th / 2) * scale;
+  const x = (w / 2 - (tx + tw / 2) * scale) || 0;
+  const y = (h / 2 - (ty + th / 2) * scale) || 0;
 
   return { scale, x, y };
 }
