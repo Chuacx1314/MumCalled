@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Phone, Delete, X, PhoneCall } from "lucide-react";
+import { Phone, Delete, X } from "lucide-react";
 import { audioManager } from "../../utils/audioEffects";
 import { globalEventLogger } from "../../services/eventLogger";
 
@@ -36,6 +36,9 @@ const KNOWN_BANK_NUMBERS = [
   "0376268899", // Hong Leong Bank
   "0392068118", // RHB Bank
 ];
+
+// Shown in the status line (not an error) while a bank call connects.
+const CONNECTING_TEXT = "Connecting to Bank Fraud Hotline...";
 
 export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
   isOpen,
@@ -95,7 +98,7 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
       if (onCallBank) {
         onCallBank(cleanNumber);
       } else {
-        setErrorMessage("Connecting to Bank Fraud Hotline...");
+        setErrorMessage(CONNECTING_TEXT);
       }
       return;
     }
@@ -139,7 +142,7 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
         {/* Close Button / Return */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-full hover:bg-slate-800/60 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 p-3 text-slate-400 hover:text-white rounded-full hover:bg-slate-800/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
           title="Close dialer"
           aria-label="Close dialer"
         >
@@ -147,43 +150,39 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
         </button>
 
         {/* Header Bar */}
-        <div className="w-full flex items-center justify-center gap-2 mb-4 px-3 py-1.5 text-center">
-          <PhoneCall className="w-4 h-4 text-slate-400 shrink-0" />
-          <span className="text-xs text-slate-300 font-semibold tracking-wide">
-            Phone Keypad
-          </span>
-        </div>
+        <h2 className="w-full mb-4 px-3 py-1.5 text-center text-xs text-slate-300 font-semibold tracking-wide">
+          Phone Keypad
+        </h2>
 
         {/* Number Display Screen */}
-        <div className="w-full h-16 flex items-center justify-center relative mb-2 px-4">
-          <span className="font-mono text-3xl font-bold tracking-widest text-slate-100 truncate">
+        <div className="w-full h-16 flex items-center justify-center relative mb-2 px-12">
+          <span className="font-mono text-2xl font-bold tracking-widest text-slate-100 truncate">
             {dialed || (
-              <span className="text-slate-600 text-2xl font-light">
+              <span className="text-slate-400 font-light tracking-normal">
                 Enter number
               </span>
             )}
           </span>
-          {dialed && (
-            <button
-              onClick={handleBackspace}
-              className="absolute right-2 p-2 text-slate-400 hover:text-white active:scale-90 transition-transform cursor-pointer"
-              title="Backspace"
-              aria-label="Backspace"
-            >
-              <Delete size={22} />
-            </button>
-          )}
+          <button
+            onClick={handleBackspace}
+            disabled={!dialed}
+            className="absolute right-2 p-3 text-slate-400 enabled:hover:text-white enabled:active:scale-95 disabled:opacity-40 transition-transform cursor-pointer disabled:cursor-default"
+            title="Backspace"
+            aria-label="Backspace"
+          >
+            <Delete size={22} />
+          </button>
         </div>
 
         {/* Message / Not-in-service status */}
-        <div className="h-6 mb-3 flex items-center justify-center text-center">
-          {errorMessage ? (
-            <span className="text-xs text-red-400 font-medium px-2 animate-fade-in">
+        <div role="status" aria-live="polite" className="h-6 mb-3 flex items-center justify-center text-center">
+          {errorMessage && (
+            <span
+              className={`text-xs font-medium px-2 animate-fade-in ${
+                errorMessage === CONNECTING_TEXT ? "text-slate-300" : "text-[#e2a0a0]"
+              }`}
+            >
               {errorMessage}
-            </span>
-          ) : (
-            <span className="text-[11px] text-slate-500">
-              Use keypad or keyboard to dial
             </span>
           )}
         </div>
@@ -194,13 +193,12 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
             <button
               key={k.digit}
               onClick={() => handlePressDigit(k.digit)}
-              className="w-18 h-18 mx-auto flex flex-col items-center justify-center rounded-full bg-slate-800/80 hover:bg-slate-700/80 active:bg-slate-600 border border-slate-700/60 text-slate-100 transition-all active:scale-95 select-none shadow-md cursor-pointer"
-              style={{ width: "70px", height: "70px" }}
+              className="w-[70px] h-[70px] mx-auto flex flex-col items-center justify-center rounded-full bg-slate-800/80 hover:bg-slate-700/80 active:bg-slate-600 border border-slate-700/60 text-slate-100 transition-all active:scale-95 select-none shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
               aria-label={`Digit ${k.digit}`}
             >
               <span className="text-2xl font-semibold leading-none">{k.digit}</span>
               {k.letters && (
-                <span className="text-[9px] text-slate-400 font-bold tracking-wider mt-0.5">
+                <span className="text-[11px] text-slate-400 font-bold tracking-wider mt-0.5">
                   {k.letters}
                 </span>
               )}
@@ -212,8 +210,10 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
         <div className="w-full flex items-center justify-center">
           <button
             onClick={handleCall}
-            className="w-18 h-18 rounded-full flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/40 shadow-xl active:scale-90 cursor-pointer transition-all"
-            style={{ width: "70px", height: "70px" }}
+            aria-disabled={!dialed}
+            className={`w-[70px] h-[70px] rounded-full flex items-center justify-center bg-[#00a884] hover:brightness-90 text-white shadow-md active:scale-90 cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 ${
+              dialed ? "" : "opacity-50"
+            }`}
             title="Call"
             aria-label="Call"
           >

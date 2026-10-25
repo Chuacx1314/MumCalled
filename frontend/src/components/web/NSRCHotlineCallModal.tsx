@@ -375,18 +375,22 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                       <span className="text-xs font-bold text-white block">
                         PayNet Inter-Bank Stop-Payment Dispatched
                       </span>
-                      <span className="text-[11px] font-mono text-emerald-300">
-                        {freezeResult.reference_id || "NSRC-2026-997812"}
-                      </span>
+                      {freezeResult.reference_id && (
+                        <span className="text-[11px] font-mono text-emerald-300">
+                          {freezeResult.reference_id}
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <button
-                    onClick={handleCopyRef}
-                    className="p-1.5 text-slate-400 hover:text-white rounded bg-slate-800/80 transition cursor-pointer"
-                    title="Copy Reference Number"
-                  >
-                    {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-                  </button>
+                  {freezeResult.reference_id && (
+                    <button
+                      onClick={handleCopyRef}
+                      className="p-1.5 text-slate-400 hover:text-white rounded bg-slate-800/80 transition cursor-pointer"
+                      title="Copy Reference Number"
+                    >
+                      {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                    </button>
+                  )}
                 </div>
 
                 <button
