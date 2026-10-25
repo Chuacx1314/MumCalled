@@ -826,6 +826,7 @@ export interface ExpertStep {
   tool?: ExpertToolType | null;
   spot?: ExpertSpotType | string | null;
   caption?: string | null;
+  query?: string | null;
 }
 
 export interface ExpertScriptResponse {

@@ -902,3 +902,32 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:13] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/services/api.ts`:
+    - Added optional `query?: string | null` to `ExpertStep` interface.
+  - `frontend/src/utils/expertActions.ts`:
+    - Created pure utility function `actionsForStep(step?: ExpertStep | null): ExpertAction[]` deriving concrete interaction actions (`click`, `type`, `zoom`) for expert steps based on tool recipes (`semak_mule`, `domain_lookup`, `file_scan`).
+    - Handled fallback rules: steps without tools produce `[]`, steps without query only zoom, steps with query produce click-type-click-zoom sequences.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 39c: Deconstructs high-level expert demonstration steps into concrete cursor interaction recipes so the player sees the expert actively taking over the screen (clicking inputs, typing queries, submitting searches, and zooming on results) rather than just static text ("showing, not telling").
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `actionsForStep({ say: "Check mule", tool: "semak_mule", query: "5641 2290 8812", spot: "semak-reports" })` returns:
+    ```ts
+    [
+      { kind: "click", spot: "semak-input" },
+      { kind: "type", spot: "semak-input", text: "5641 2290 8812" },
+      { kind: "click", spot: "semak-submit" },
+      { kind: "zoom", spot: "semak-reports" },
+    ]
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Types in `api.ts` align with backend `ExpertStep` which returns `query?: string | null` (from ticket 39e).
+  - No breaking changes to existing components or backend endpoints.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
