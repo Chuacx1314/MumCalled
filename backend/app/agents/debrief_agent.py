@@ -432,9 +432,20 @@ class DebriefAgent:
             past_data = [s.model_dump() if hasattr(s, "model_dump") else (s.dict() if hasattr(s, "dict") else s) for s in past_summaries]
             past_context = f"\nPast call summaries for this helper:\n{json.dumps(past_data, indent=2)}\nIf any mistake was repeated from a past call, explicitly mention it under 'repeated_mistakes' and note 'Repeated mistake from previous call:' in the critique item description.\n"
 
+        mum_hangups = [
+            (ev.get("payload") or {}).get("reason", "unknown")
+            for ev in events
+            if ev.get("type") == "call_ended" and ev.get("actor") in ("mum", "victim")
+        ]
+        mum_hung_up_line = (
+            f"Mum hung up on the helper herself (reason: {mum_hangups[0]}). Mention this in the critique.\n"
+            if mum_hangups else ""
+        )
+
         initial_user_message = (
             f"Review this call for scenario '{scenario.id}' ({scenario.title}).\n"
             f"Event count: {len(events)}.\n"
+            f"{mum_hung_up_line}"
             f"{past_context}"
             f"Please inspect the events and golden path milestones. If any training tool was skipped (such as Semak Mule or domain lookup), "
             f"call run_tool to find out what it would have shown, then return the 2-3 biggest mistakes, any harmful advice, and any repeated mistakes."
