@@ -1,0 +1,340 @@
+import { useEffect, useReducer, useRef } from "react";
+import { X, Play, Pause, SkipBack, SkipForward } from "lucide-react";
+import {
+  fetchExpertScript,
+  type CallEventItem,
+  type ExpertStep,
+} from "../../services/api";
+import { audioManager } from "../../utils/audioEffects";
+import { createSpeechQueue, type SpeechQueue } from "../../utils/speechQueue";
+import {
+  initialExpertPlayer,
+  expertPlayerReducer,
+  type ExpertPlayerState,
+  type ExpertPlayerAction,
+} from "../../utils/expertPlayer";
+import { MockBrowserView } from "./MockBrowserModal";
+import { SpotlightOverlay } from "./SpotlightOverlay";
+
+export interface ExpertDemoViewProps {
+  scenarioId: string;
+  helperTimeline: CallEventItem[];
+  onClose: () => void;
+}
+
+type Action =
+  | ExpertPlayerAction
+  | { type: "load"; steps: ExpertStep[] };
+
+function playerReducer(
+  state: ExpertPlayerState<ExpertStep>,
+  action: Action
+): ExpertPlayerState<ExpertStep> {
+  if (action.type === "load") {
+    return initialExpertPlayer(action.steps);
+  }
+  return expertPlayerReducer(state, action);
+}
+
+function formatTime(t_ms?: number): string {
+  if (typeof t_ms !== "number" || isNaN(t_ms)) return "00:00";
+  const totalSeconds = Math.max(0, Math.floor(t_ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function getEventLabel(item: CallEventItem): string {
+  if (!item) return "Event";
+  if (item.payload?.label) return String(item.payload.label);
+  if (item.payload?.name) return String(item.payload.name);
+  if (item.payload?.tool) return `Tool: ${item.payload.tool}`;
+  if (item.payload?.number) return `Dial ${item.payload.number}`;
+  if (item.type) {
+    return item.type.replace(/_/g, " ");
+  }
+  return "Event";
+}
+
+export function ExpertDemoView({
+  scenarioId,
+  helperTimeline = [],
+  onClose,
+}: ExpertDemoViewProps) {
+  const [state, dispatch] = useReducer(
+    playerReducer,
+    [],
+    initialExpertPlayer
+  );
+
+  const queueRef = useRef<SpeechQueue | null>(null);
+  if (!queueRef.current) {
+    queueRef.current = createSpeechQueue((text, options, onStart, onEnd) => {
+      audioManager.speak(
+        text,
+        { role: "expert", ...options },
+        onStart,
+        onEnd
+      );
+    });
+  }
+
+  // Fetch expert script on mount
+  useEffect(() => {
+    let active = true;
+    fetchExpertScript(scenarioId, helperTimeline)
+      .then((data) => {
+        if (active && data?.steps) {
+          dispatch({ type: "load", steps: data.steps });
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to fetch expert script:", err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [scenarioId, helperTimeline]);
+
+  // Speech: speak current step whenever index changes and status is "playing"
+  useEffect(() => {
+    if (state.status !== "playing" || state.steps.length === 0) {
+      return;
+    }
+    const currentStep = state.steps[state.index];
+    if (!currentStep) return;
+
+    queueRef.current?.clear();
+    audioManager.stopSpeaking();
+    queueRef.current?.enqueue(
+      currentStep.say,
+      { role: "expert" },
+      undefined,
+      () => {
+        dispatch({ type: "lineEnded" });
+      }
+    );
+  }, [state.index, state.status, state.steps]);
+
+  // Pause speech handling
+  useEffect(() => {
+    if (state.status === "paused") {
+      queueRef.current?.clear();
+      audioManager.stopSpeaking();
+    }
+  }, [state.status]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      queueRef.current?.clear();
+      audioManager.stopSpeaking();
+    };
+  }, []);
+
+  const handleTogglePlay = () => {
+    if (state.status === "playing") {
+      queueRef.current?.clear();
+      audioManager.stopSpeaking();
+      dispatch({ type: "pause" });
+    } else {
+      dispatch({ type: "resume" });
+    }
+  };
+
+  const currentStep: ExpertStep | undefined = state.steps[state.index];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Expert Demo View"
+      className="fixed inset-0 z-50 flex flex-col bg-[#0b1014] text-white select-text"
+    >
+      {/* Header Bar */}
+      <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-6 bg-[#111b21]">
+        <div className="flex items-center space-x-3">
+          <div className="h-3 w-3 rounded-full bg-[#00a884] animate-pulse" />
+          <div>
+            <h2 className="text-base font-semibold text-gray-100">
+              Expert Golden Path Walkthrough
+            </h2>
+            <p className="text-xs text-gray-400">
+              Scenario: <span className="font-mono text-gray-300">{scenarioId}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Controls */}
+        <div className="flex items-center space-x-2">
+          <button
+            type="button"
+            aria-label="Previous step"
+            onClick={() => dispatch({ type: "prev" })}
+            className="flex h-10 px-3 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
+          >
+            <span aria-hidden="true" className="mr-1">⏮</span>
+            <SkipBack className="h-4 w-4 hidden" />
+          </button>
+
+          {state.status === "playing" ? (
+            <button
+              type="button"
+              aria-label="Pause"
+              onClick={handleTogglePlay}
+              className="flex h-10 px-4 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
+            >
+              <span aria-hidden="true" className="mr-1">⏸</span>
+              <Pause className="h-4 w-4 hidden" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Play"
+              onClick={handleTogglePlay}
+              className="flex h-10 px-4 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
+            >
+              <span aria-hidden="true" className="mr-1">▶</span>
+              <Play className="h-4 w-4 hidden" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            aria-label="Next step"
+            onClick={() => dispatch({ type: "next" })}
+            className="flex h-10 px-3 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
+          >
+            <span aria-hidden="true" className="mr-1">⏭</span>
+            <SkipForward className="h-4 w-4 hidden" />
+          </button>
+
+          <div className="h-6 w-px bg-white/10 mx-2" />
+
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="flex h-10 items-center space-x-1.5 rounded-xl border border-white/20 bg-white/5 px-4 text-xs font-bold text-gray-200 hover:bg-white/10 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+            <span>Close</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Container: Left / Main Area + Side Column */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* Left / Main Workspace Area */}
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-black/40">
+          {currentStep ? (
+            currentStep.tool ? (
+              <div className="relative flex-1 h-full min-h-0 overflow-hidden">
+                <MockBrowserView
+                  key={`expert-browser-${currentStep.tool}`}
+                  scenarioId={scenarioId}
+                  initialTool={currentStep.tool as any}
+                />
+                <SpotlightOverlay
+                  spot={currentStep.spot ?? null}
+                  caption={currentStep.caption ?? ""}
+                />
+                {!currentStep.spot && currentStep.caption && (
+                  <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-slate-900/95 text-slate-100 border border-slate-700/80 shadow-2xl text-sm font-medium">
+                    {currentStep.caption}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-900/40 rounded-2xl border border-white/10 m-6">
+                {currentStep.caption && (
+                  <div className="text-2xl font-bold text-white max-w-lg mb-4 tracking-tight leading-snug">
+                    {currentStep.caption}
+                  </div>
+                )}
+                <div className="text-base text-gray-300 max-w-xl leading-relaxed">
+                  {currentStep.say}
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="flex-1 flex items-center justify-center p-8 text-gray-400">
+              Loading expert walkthrough...
+            </div>
+          )}
+        </main>
+
+        {/* Side Column: Expert Steps + Helper Timeline */}
+        <aside className="w-80 lg:w-96 shrink-0 flex flex-col border-l border-white/10 bg-[#0d1418] p-5 space-y-6 overflow-y-auto">
+          {/* Expert Steps Section */}
+          <div data-testid="expert-steps" className="flex flex-col space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                Expert Steps
+              </h3>
+              {state.steps.length > 0 && (
+                <span className="text-[11px] font-mono text-gray-400">
+                  {state.index + 1} / {state.steps.length}
+                </span>
+              )}
+            </div>
+            <div className="space-y-2">
+              {state.steps.map((step, idx) => {
+                const isCurrent = idx === state.index;
+                return (
+                  <div
+                    key={idx}
+                    data-current={isCurrent ? "true" : "false"}
+                    className={`p-3 rounded-xl border text-xs transition leading-relaxed ${
+                      isCurrent
+                        ? "border-[#00a884] bg-[#00a884]/15 text-white font-medium shadow-sm ring-1 ring-[#00a884]/40"
+                        : "border-white/10 bg-white/[0.03] text-gray-400"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-semibold mb-1">
+                      <span className={isCurrent ? "text-[#00a884]" : "text-gray-400"}>
+                        Step {idx + 1}
+                      </span>
+                      {isCurrent && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-[#00a884]/20 text-[#00a884] font-bold">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="break-words">{step.say}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Helper Timeline Section */}
+          <div data-testid="helper-timeline" className="flex flex-col space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              Helper Timeline
+            </h3>
+            <div className="space-y-2">
+              {helperTimeline && helperTimeline.length > 0 ? (
+                helperTimeline.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/5 text-xs text-gray-300"
+                  >
+                    <span className="font-mono text-[#00a884] shrink-0 font-semibold text-[11px]">
+                      {formatTime(item.t_ms)}
+                    </span>
+                    <span className="truncate">{getEventLabel(item)}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="text-xs text-gray-500 italic p-2">
+                  No events recorded
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
