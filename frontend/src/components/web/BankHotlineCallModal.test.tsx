@@ -304,3 +304,33 @@ describe("BankHotlineCallModal bank number (x05 rework)", () => {
     expect(document.body.textContent).not.toContain("03-5891 4744");
   }, 10000);
 });
+
+describe("BankHotlineCallModal training copy (polish r1)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows the Training copy label and no Malay subtitle", async () => {
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 });
+
+    expect(screen.getByText("Training copy")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Pusat Respons Penipuan");
+  }, 10000);
+
+  it("does not claim a freeze while the officer is still replying", async () => {
+    vi.mocked(sendHotlineTurn).mockReturnValueOnce(new Promise(() => {}) as any);
+
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    fireEvent.click(await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 }));
+    const input = await waitFor(() => screen.getByPlaceholderText("Speak to Bank Officer..."), { timeout: 4000 });
+    fireEvent.change(input, { target: { value: "I need help" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    const status = await waitFor(() => screen.getByRole("status"));
+    expect(status.textContent).toBe("Officer Sarah is replying...");
+    expect(document.body.textContent).not.toMatch(/executing emergency account freeze/i);
+  }, 10000);
+});

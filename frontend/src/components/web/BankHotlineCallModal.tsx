@@ -295,6 +295,17 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
     }
   };
 
+  // Header pill, X and footer hang-up all leave the line for Mum's call.
+  const handleReturnToMum = () => {
+    audioManager.stopOutgoingRingtone();
+    audioManager.stopSpeaking();
+    if (onReturnToMum) {
+      onReturnToMum();
+    } else {
+      onClose();
+    }
+  };
+
   const handleCopyRef = () => {
     if (freezeResult?.reference_id) {
       navigator.clipboard.writeText(freezeResult.reference_id);
@@ -323,7 +334,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         {/* Top Header Bar */}
         <div className="px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400">
+            <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
               <Landmark size={16} />
             </div>
             <div>
@@ -331,49 +342,32 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                 <span className="font-bold text-white text-sm tracking-wide">
                   {displayBank} Fraud Hotline
                 </span>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  24/7 Response
-                </span>
               </div>
-              <span className="text-[11px] text-slate-400 flex items-center gap-1">
+              <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
                 <span>{bankNumber ?? "Your bank's fraud line"}</span>
+                <span className="text-[10px] text-slate-300 border border-slate-700 px-1.5 py-px rounded">Training copy</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => {
-                audioManager.stopOutgoingRingtone();
-                audioManager.stopSpeaking();
-                if (onReturnToMum) {
-                  onReturnToMum();
-                } else {
-                  onClose();
-                }
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-medium transition cursor-pointer"
+              onClick={handleReturnToMum}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700 text-xs font-medium transition cursor-pointer"
               title="Return to Mum's Call"
-              aria-label="Return to Mum's Call"
+              aria-label="Return to Mum"
             >
-              <PhoneCall size={12} className="text-emerald-400" />
+              <PhoneCall size={12} className="text-slate-400" />
               <span>Return to Mum</span>
             </button>
             <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
               {stage === "dialing" ? "Calling..." : formatTimer(callSeconds)}
             </span>
             <button
-              onClick={() => {
-                audioManager.stopOutgoingRingtone();
-                audioManager.stopSpeaking();
-                if (onReturnToMum) {
-                  onReturnToMum();
-                } else {
-                  onClose();
-                }
-              }}
-              className="p-1.5 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition cursor-pointer"
+              onClick={handleReturnToMum}
+              className="flex items-center justify-center w-11 h-11 -mr-2 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition cursor-pointer"
               title="Close and Return to Mum"
+              aria-label="Close and Return to Mum"
             >
               <X size={18} />
             </button>
@@ -385,10 +379,10 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
           <div className="flex-1 flex flex-col items-center justify-between p-8 text-center animate-fade-in">
             <div className="pt-8 flex flex-col items-center">
               <div className="relative flex items-center justify-center mb-6">
-                <div className="absolute w-36 h-36 rounded-full bg-amber-500/10 animate-ping" />
-                <div className="absolute w-28 h-28 rounded-full bg-amber-500/20 animate-pulse" />
-                <div className="relative w-20 h-20 rounded-full bg-gradient-to-tr from-amber-600 to-yellow-500 flex items-center justify-center shadow-xl ring-4 ring-amber-500/30">
-                  <Landmark className="w-10 h-10 text-white" />
+                <div className="absolute w-36 h-36 rounded-full border border-slate-800" />
+                <div className="absolute w-28 h-28 rounded-full border border-slate-700" />
+                <div className="relative w-20 h-20 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center">
+                  <Landmark className="w-10 h-10 text-slate-200" />
                 </div>
               </div>
 
@@ -396,12 +390,9 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
               <p className="text-sm font-medium text-amber-400 mt-1">
                 {displayBank} 24/7 Fraud Response Centre
               </p>
-              <p className="text-xs text-slate-400 mt-0.5 font-mono">
-                Pusat Respons Penipuan Bank 24 Jam
-              </p>
 
-              <div className="mt-6 flex items-center space-x-2 text-xs text-amber-400 font-semibold bg-amber-500/10 border border-amber-500/20 px-3.5 py-1 rounded-full animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+              <div className="mt-6 flex items-center space-x-2 text-xs text-slate-300 font-semibold bg-slate-800/60 border border-slate-700 px-3.5 py-1 rounded-full">
+                <span className="w-2 h-2 rounded-full bg-slate-400" />
                 <span>Connecting to Bank Automated System...</span>
               </div>
             </div>
@@ -412,12 +403,13 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                   audioManager.stopOutgoingRingtone();
                   onClose();
                 }}
-                className="w-14 h-14 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-lg transition active:scale-95 cursor-pointer"
+                className="w-14 h-14 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                 title="Cancel Call"
+                aria-label="Cancel call"
               >
                 <PhoneOff size={24} />
               </button>
-              <span className="text-[11px] text-slate-400 font-medium block mt-1.5">Cancel</span>
+              <span className="text-xs text-slate-400 font-medium block mt-1.5">Cancel</span>
             </div>
           </div>
         )}
@@ -426,7 +418,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         {stage === "menu" && (
           <div className="flex-1 flex flex-col p-5 animate-fade-in overflow-y-auto">
             <div className="text-center mb-4">
-              <div className="inline-flex p-2.5 rounded-2xl bg-amber-500/20 text-amber-400 mb-2 border border-amber-500/30">
+              <div className="inline-flex p-2.5 rounded-2xl bg-slate-800 text-slate-300 mb-2 border border-slate-700">
                 <Headphones size={24} />
               </div>
               <h3 className="text-base font-bold text-white">
@@ -437,18 +429,21 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
               </p>
             </div>
 
-            {menuNotice && (
-              <div className="mb-3 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-200 text-xs animate-fade-in">
-                {menuNotice}
-              </div>
-            )}
+            {/* Fixed-height slot so the options do not move when the notice appears */}
+            <div className="mb-3 min-h-[2.375rem]">
+              {menuNotice && (
+                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-200 text-xs animate-fade-in">
+                  {menuNotice}
+                </div>
+              )}
+            </div>
 
-            <div className="space-y-2.5 flex-1 flex flex-col justify-center">
+            <div role="group" aria-label={`${displayBank} Automated Voice Menu`} className="space-y-2.5">
               {menuOptions.map((opt) => (
                 <button
                   key={opt.digit}
                   onClick={() => handleSelectMenuOption(opt)}
-                  className="w-full p-3.5 rounded-2xl border text-left transition-all active:scale-98 flex items-center gap-3.5 cursor-pointer shadow-md bg-slate-900/70 border-slate-800 hover:border-slate-700 text-slate-300"
+                  className="w-full p-3.5 rounded-2xl border text-left transition-all active:scale-98 flex items-center gap-3.5 cursor-pointer shadow-md bg-slate-900/70 border-slate-800 hover:bg-slate-800/60 hover:border-slate-700 text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                 >
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center font-mono font-bold text-base shrink-0 bg-slate-800 text-slate-300 border border-slate-700">
                     {opt.digit}
@@ -489,20 +484,24 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
             {/* Conversation Messages with Person */}
             <div
               ref={chatScrollRef}
-              className="flex-1 overflow-y-auto space-y-2.5 p-2 bg-slate-900/60 rounded-2xl border border-slate-800/80 mb-2"
+              className="flex-1 overflow-y-auto space-y-2.5 p-2 bg-slate-900/60 rounded-2xl border border-slate-800/80 mb-2 select-text"
             >
               {messages.map((m, idx) => {
                 const isOfficer = m.role === "officer";
+                // Label the sender once per run of messages from the same side.
+                const showLabel = idx === 0 || messages[idx - 1].role !== m.role;
                 return (
                   <div
                     key={idx}
                     className={`flex flex-col ${isOfficer ? "items-start" : "items-end"}`}
                   >
-                    <span className="text-[10px] text-slate-400 mb-0.5 px-1">
-                      {isOfficer ? `Officer Sarah (${displayBank})` : "You"}
-                    </span>
+                    {showLabel && (
+                      <span className="text-[10px] text-slate-400 mb-0.5 px-1">
+                        {isOfficer ? `Officer Sarah (${displayBank})` : "You"}
+                      </span>
+                    )}
                     <div
-                      className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed shadow-sm ${
+                      className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm ${
                         isOfficer
                           ? "bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-xs"
                           : "bg-amber-600 text-white rounded-tr-xs"
@@ -515,9 +514,9 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
               })}
 
               {isLoading && (
-                <div className="flex items-center gap-2 text-xs text-amber-300 italic p-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-                  <span>Verifying details and executing emergency account freeze...</span>
+                <div role="status" className="flex items-center gap-2 text-xs text-slate-400 p-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                  <span>Officer Sarah is replying...</span>
                 </div>
               )}
             </div>
@@ -577,13 +576,8 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                 </button>
                 <button
                   onClick={() => {
-                    audioManager.stopSpeaking();
                     audioManager.playDisconnectTone();
-                    if (onReturnToMum) {
-                      onReturnToMum();
-                    } else {
-                      onClose();
-                    }
+                    handleReturnToMum();
                   }}
                   className="p-2 rounded-xl bg-red-600 hover:bg-red-500 text-white transition active:scale-95 cursor-pointer"
                   title="Hang Up and Return to Mum"
