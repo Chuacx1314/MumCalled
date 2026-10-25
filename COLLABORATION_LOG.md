@@ -817,3 +817,23 @@
   - Full vitest run across all 53 test suites: 53 passed (333/333 passed).
   - `npm --prefix frontend run build`: passed (0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 22:13] [Builder / t14a] [Scope: Frontend]
+- **1. What was changed (修改内容)**:
+  - Created `frontend/src/utils/goldenStages.ts`:
+    - Defined `GoldenStageId` and `GoldenStage` interfaces.
+    - Exported `GOLDEN_STAGES` constant with 4 stages (`call_997`, `call_bank`, `money_moving`, `report_anyway`) with plain English labels, start times (0, 300, 2400, 3600), and official citations.
+    - Exported `TRAINING_CLOCK_NOTE` clarifying the 60-minute clock is for training while official guidance is 24 hours.
+    - Exported `goldenStageAt(countdownSeconds)` returning the active stage based on remaining countdown.
+    - Exported `goldenStageAtDial(events, phase)` calculating the golden stage when 997 was dialled relative to first `action_taken` (or call start if `phase === "post_incident"`).
+- **2. Purpose & Why (修改原因与目的)**:
+  - Resolves Tickets 14a and 14c: Provides verified data and helper calculations for the 60-minute training golden window stages and detection of the golden stage reached when 997 was dialed.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Import `GOLDEN_STAGES`, `TRAINING_CLOCK_NOTE`, `goldenStageAt`, `goldenStageAtDial` from `src/utils/goldenStages`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only utility module. No backend changes.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/goldenStages.test.ts src/utils/goldenStageAtDial.test.ts`: 8/8 passed (100%).
+  - Full vitest run: 55 test files passed (342 tests passed), exactly 1 test file (`EmergencyAlertBannerStages.test.tsx`) remains red for ticket 14b as expected.
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
