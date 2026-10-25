@@ -97,7 +97,12 @@ type PressureCard = PressureEventItem & { key: string; collapsed: boolean };
 const PRESSURE_CARD_COLLAPSE_MS = 8000;
 const PRESSURE_POLL_MS = 5000;
 // Longest wait after Mum's final reply before she hangs up, if her speech does not report ending.
+// Fallback when Mum's speech never starts. Once speech starts, it is allowed to finish.
 const MUM_HANGUP_MAX_WAIT_MS = 3000;
+// Reading time for a line that ends without being heard (speaker off).
+const MUM_HANGUP_MS_PER_CHAR = 60;
+const MUM_HANGUP_READ_MIN_MS = 2500;
+const MUM_HANGUP_READ_MAX_MS = 6000;
 
 export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   status,
@@ -310,12 +315,25 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   };
 
   const transcriptRef = React.useRef(transcript);
+  // Every transcript append goes through here: the ref and the state move together, so an
+  // append from a pressure tick and one from a helper turn never overwrite each other.
+  // Returns the full transcript after the append.
+  const appendTranscript = (entries: TranscriptEntry[]): TranscriptEntry[] => {
+    const next = [...transcriptRef.current, ...entries];
+    transcriptRef.current = next;
+    setTranscript(next);
+    return next;
+  };
   const transcriptEndRef = React.useRef<HTMLDivElement>(null);
   const isEndingCallRef = React.useRef(false);
   const hangupTimerRef = React.useRef<any>(null);
   // Set once Mum has hung up herself; guards against a second end (helper or speech callback).
   const mumHungUpRef = React.useRef(false);
   const mumHangUpTimerRef = React.useRef<any>(null);
+  // Reason from Mum's call_ended event, used when the call is logged as ended by the victim.
+  const mumEndReasonRef = React.useRef<string>("hangup");
+  // Resolves when the in-flight pressure tick finishes; a helper turn waits on it before sending.
+  const pressureTickPromiseRef = React.useRef<Promise<void> | null>(null);
 
   React.useEffect(() => () => {
     if (mumHangUpTimerRef.current) {
@@ -635,12 +653,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             const callbackGreeting = "Hello? Boy, you called back! What should mummy do now?";
             if (isSameScenarioCallback) {
               const callbackTime = formatTimer(seconds || 1);
-              const updatedTranscript: TranscriptEntry[] = [
-                ...transcriptRef.current,
-                { sender: "mum" as const, text: callbackGreeting, time: callbackTime },
-              ];
-              transcriptRef.current = updatedTranscript;
-              setTranscript(updatedTranscript);
+              appendTranscript([{ sender: "mum" as const, text: callbackGreeting, time: callbackTime }]);
               globalEventLogger.recordMessage("mum", callbackGreeting, seconds * 1000);
             }
 
@@ -776,6 +789,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   };
 
   // Mum hung up on her own (backend call_ended). Logged as the victim, never as the helper.
+  // Reads secondsRef: it is called from timers that may hold an older render's closure.
   const endCallByMum = () => {
     if (mumHungUpRef.current) return;
     mumHungUpRef.current = true;
@@ -783,23 +797,65 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       clearTimeout(mumHangUpTimerRef.current);
       mumHangUpTimerRef.current = null;
     }
+    const nowSeconds = secondsRef.current;
     clearAllCallTimers();
     stopListening();
     audioManager.stopOutgoingRingtone();
     audioManager.playDisconnectTone();
     audioManager.stopSpeaking();
-    globalEventLogger.endSession("hangup", "victim");
+    globalEventLogger.endSession(mumEndReasonRef.current, "victim");
     const eventLog = globalEventLogger.getEvents();
-    const withDivider: TranscriptEntry[] = [
-      ...transcriptRef.current,
-      { sender: "system", text: "Mum hung up", time: formatTimer(seconds) },
-    ];
-    transcriptRef.current = withDivider;
-    setTranscript(withDivider);
+    const withDivider = appendTranscript([
+      { sender: "system", text: "Mum hung up", time: formatTimer(nowSeconds) },
+    ]);
     const persisted = withDivider.filter(
       (t): t is TranscriptEntry & { sender: "mum" | "user" | "bank" | "system" } => t.sender !== "scam"
     );
-    onEndCall(formatTimer(seconds), persisted, eventLog);
+    onEndCall(formatTimer(nowSeconds), persisted, eventLog);
+  };
+
+  // Mum's last line is spoken, then the call ends. Speech that starts gets to finish: the 3 s
+  // fallback only fires when speech never starts. Speech that ends without starting (speaker
+  // off, or a failed voice) gets reading time, because nothing was actually played.
+  const hangUpAfterMumSpeaks = (text: string, emotion: string) => {
+    const clearHangUpTimer = () => {
+      if (mumHangUpTimerRef.current) {
+        clearTimeout(mumHangUpTimerRef.current);
+        mumHangUpTimerRef.current = null;
+      }
+    };
+    clearHangUpTimer();
+    let started = false;
+    mumHangUpTimerRef.current = window.setTimeout(() => {
+      mumHangUpTimerRef.current = null;
+      endCallByMum();
+    }, MUM_HANGUP_MAX_WAIT_MS);
+    audioManager.speak(
+      text,
+      { emotionalState: emotion, isMuted: !isSpeakerOn },
+      () => {
+        started = true;
+        clearHangUpTimer();
+        setIsSpeaking(true);
+        isSpeakingRef.current = true;
+        stopListening();
+        setTtsEngine(audioManager.getActiveEngine());
+      },
+      () => {
+        setIsSpeaking(false);
+        isSpeakingRef.current = false;
+        if (started) {
+          endCallByMum();
+          return;
+        }
+        clearHangUpTimer();
+        const readingMs = Math.min(MUM_HANGUP_READ_MAX_MS, Math.max(MUM_HANGUP_READ_MIN_MS, text.length * MUM_HANGUP_MS_PER_CHAR));
+        mumHangUpTimerRef.current = window.setTimeout(() => {
+          mumHangUpTimerRef.current = null;
+          endCallByMum();
+        }, readingMs);
+      }
+    );
   };
 
   const handleReplayVoice = (text: string) => {
@@ -855,6 +911,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     let sawCallEnded = false;
     if (events && events.length > 0) {
       for (const ev of events) {
+        if (ev.type === "call_ended") {
+          // Logged once, by endCallByMum as the victim (avoids a second call_ended from mum).
+          sawCallEnded = true;
+          if (typeof ev.payload?.reason === "string" && ev.payload.reason) {
+            mumEndReasonRef.current = ev.payload.reason;
+          }
+          continue;
+        }
         globalEventLogger.record("mum", ev.type as any, ev.payload, seconds * 1000);
         if (ev.type === "fact_revealed" && ev.payload?.fact_id) {
           setDisclosedFacts((prev) => [...new Set([...prev, ev.payload.fact_id])]);
@@ -909,8 +973,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           if (smsAlert) {
             setBankSmsAlert(smsAlert);
             const smsTime = formatTimer(seconds + 1);
-            setTranscript((prev) => [
-              ...prev,
+            appendTranscript([
               {
                 sender: "bank",
                 text: smsAlert,
@@ -942,8 +1005,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const runPressureTick = async () => {
     const id = callId;
     if (!id || pressureInFlightRef.current || isSendingRef.current || isLoadingRef.current) return;
+    // Mum is still talking (a helper reply or an earlier pressure reply): do not start a tick
+    // now, or its reply would cut hers off. The next tick picks the events up.
+    if (isSpeakingRef.current) return;
     if (statusRef.current !== "active" && statusRef.current !== "minimized") return;
     pressureInFlightRef.current = true;
+    let resolveTick: () => void = () => {};
+    pressureTickPromiseRef.current = new Promise<void>((resolve) => { resolveTick = resolve; });
     try {
       const res = await fetchPressureEvents(id, secondsRef.current * 1000);
       const events = res?.events ?? [];
@@ -967,9 +1035,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           text: ev.text,
           time: nowTime,
         }));
-        const withScam = [...transcriptRef.current, ...scamEntries];
-        transcriptRef.current = withScam;
-        setTranscript(withScam);
+        appendTranscript(scamEntries);
         if (onPressureItem) {
           for (const ev of events) {
             if (ev.kind === "sms" || ev.kind === "email") onPressureItem(ev);
@@ -979,43 +1045,45 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
       if (res?.reply) {
         globalEventLogger.recordMessage("mum", res.reply, secondsRef.current * 1000);
-        const withMum: TranscriptEntry[] = [
-          ...transcriptRef.current,
-          { sender: "mum", text: res.reply, time: nowTime },
-        ];
-        transcriptRef.current = withMum;
-        setTranscript(withMum);
-        if (isSpeakerOn) {
-          audioManager.speak(
-            res.reply,
-            { emotionalState, isMuted: false },
-            () => {
-              setIsSpeaking(true);
-              isSpeakingRef.current = true;
-              stopListening();
-              setTtsEngine(audioManager.getActiveEngine());
-            },
-            () => {
-              setIsSpeaking(false);
-              isSpeakingRef.current = false;
-              if (continuousVoiceRef.current && !suggestHangupRef.current) {
-                safeSetTimeout(() => {
-                  startContinuousListening();
-                }, 300);
-              }
-            }
-          );
-        }
+        appendTranscript([{ sender: "mum", text: res.reply, time: nowTime }]);
       }
 
       const applied = applyCallEvents(res?.events_raw, res?.state);
-      if (applied.sawCallEnded || res?.state?.ended) {
+      const mumEnded = applied.sawCallEnded || Boolean(res?.state?.ended);
+      if (mumEnded) {
+        // Same hang-up path as a helper turn: her reply plays, then the call ends.
         setSuggestHangup(true);
+        if (res?.reply) {
+          hangUpAfterMumSpeaks(res.reply, emotionalState);
+        } else {
+          endCallByMum();
+        }
+      } else if (res?.reply && isSpeakerOn) {
+        audioManager.speak(
+          res.reply,
+          { emotionalState, isMuted: false },
+          () => {
+            setIsSpeaking(true);
+            isSpeakingRef.current = true;
+            stopListening();
+            setTtsEngine(audioManager.getActiveEngine());
+          },
+          () => {
+            setIsSpeaking(false);
+            isSpeakingRef.current = false;
+            if (continuousVoiceRef.current && !suggestHangupRef.current) {
+              safeSetTimeout(() => {
+                startContinuousListening();
+              }, 300);
+            }
+          }
+        );
       }
     } catch {
       // Best effort: the next tick retries.
     } finally {
       pressureInFlightRef.current = false;
+      resolveTick();
     }
   };
 
@@ -1064,9 +1132,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       text: text,
       time: currentDuration,
     };
-    const updatedTranscript = [...transcript, userEntry];
-    transcriptRef.current = updatedTranscript;
-    setTranscript(updatedTranscript);
+    // Show the helper's line at once, then wait for any pressure tick already running so the
+    // two never reach the backend or the transcript at the same time.
+    const updatedTranscript = appendTranscript([userEntry]);
+    const userIndex = updatedTranscript.length - 1;
+    if (pressureInFlightRef.current && pressureTickPromiseRef.current) {
+      await pressureTickPromiseRef.current;
+    }
 
     if (onAdviceSent) {
       onAdviceSent(text);
@@ -1092,7 +1164,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         replyContent = res.reply;
         if (res.privacy_preview && res.privacy_preview.masked_text !== text) {
           setPrivacyPreview({
-            index: updatedTranscript.length - 1,
+            index: userIndex,
             typed: text,
             masked_text: res.privacy_preview.masked_text,
             masked_by: res.privacy_preview.masked_by,
@@ -1158,12 +1230,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
       const replyTime = formatTimer(seconds + 1);
       globalEventLogger.recordMessage("mum", replyContent, (seconds + 1) * 1000);
-      const withMumReply = [
-        ...updatedTranscript,
-        { sender: "mum" as const, text: replyContent, time: replyTime },
-      ];
-      transcriptRef.current = withMumReply;
-      setTranscript(withMumReply);
+      appendTranscript([{ sender: "mum" as const, text: replyContent, time: replyTime }]);
 
       setEmotionalState(emotionalStateVal);
       setTurnCount((prev) => prev + 1);
@@ -1177,28 +1244,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
 
       if (mumEnded && !mumHungUpRef.current) {
-        // Mum hangs up herself: end the call once her reply has played, or after 3 s at most.
+        // Mum hangs up herself: her reply plays, then the call ends.
         setSuggestHangup(true);
-        if (mumHangUpTimerRef.current) clearTimeout(mumHangUpTimerRef.current);
-        mumHangUpTimerRef.current = window.setTimeout(() => {
-          mumHangUpTimerRef.current = null;
-          endCallByMum();
-        }, MUM_HANGUP_MAX_WAIT_MS);
-        audioManager.speak(
-          replyContent,
-          { emotionalState: emotionalStateVal, isMuted: !isSpeakerOn },
-          () => {
-            setIsSpeaking(true);
-            isSpeakingRef.current = true;
-            stopListening();
-            setTtsEngine(audioManager.getActiveEngine());
-          },
-          () => {
-            setIsSpeaking(false);
-            isSpeakingRef.current = false;
-            endCallByMum();
-          }
-        );
+        hangUpAfterMumSpeaks(replyContent, emotionalStateVal);
       } else if (suggestHangupVal || callMode === "callback_mum") {
         // Backend-driven hangup suggestion
         setSuggestHangup(true);

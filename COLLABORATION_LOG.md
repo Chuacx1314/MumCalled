@@ -437,3 +437,20 @@
 - **5. Verification & Tests (测试状态)**:
   - `python -m pytest -q backend/tests`: 312 passed. `frontend/src/utils/audioTags.test.ts`: passes. `npm run build`: passes.
   - Frontend full suite: remaining failures are in other tickets (CallbackOpener/21, DebriefPanels/11, debriefScore and useCrisisFlash suites, which are missing modules).
+
+### [2026-10-25] [fix(24,25): hang-up timing and pressure concurrency] [Scope: Frontend + Backend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`: Mum's hang-up waits for her line. Speech that starts is allowed to finish; the 3 s fallback only fires if speech never starts. Speech that ends without starting (speaker off) gets reading time (60 ms/char, 2.5-6 s). Pressure call_ended uses the same path. One `call_ended` log entry (victim). `endCallByMum` reads `secondsRef`. A pressure tick does not start while Mum is speaking. Every transcript append goes through one helper. A helper turn waits for an in-flight pressure tick before sending.
+  - `backend/app/services/call_service.py`: per-call `asyncio.Lock` shared by `process_turn` and `process_pressure`. An ended call returns before any pressure event is marked delivered. Header key/provider/model passed through to the LLM. The `except` narrowed to `(ValueError, RuntimeError)`.
+  - `backend/app/services/pressure_service.py`: `write_event_text` takes the header key/provider/model.
+  - `backend/app/api/calls.py`: `/pressure` accepts the same five headers as `/message`.
+  - `backend/app/agents/victim_agent.py`: `end_call` description matches the hang-up rules.
+- **2. Purpose & Why (改动用处)**:
+  - Mum's last line was cut off or never heard before the call ended. Scripted pressure raced helper turns and dropped the helper's key.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - No new API. `/api/calls/{id}/pressure` now takes the same `X-Gemini-Key` / `X-Model-Provider` / `X-Model-Name` headers as `/message`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Pressure ticks are skipped while Mum is speaking, so scripted events can arrive up to one poll (5 s) later.
+- **5. Verification & Tests (测试状态)**:
+  - `MumHangupTiming.test.tsx`, `PressureRace.test.tsx`, `backend/tests/test_review2_fixes.py`: pass.
+  - Full `npx vitest run`: only `DebriefConsistency.test.tsx` (ticket 26) fails. `npm run build`: passes. `python -m pytest -q backend/tests`: 315 passed.

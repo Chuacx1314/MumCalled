@@ -2,7 +2,7 @@
 Scripted scammer pressure: timing and kind of each event come from the scenario (deterministic).
 Only the wording is generated, once per event, by one LLM call. Any failure uses the scripted fallback.
 """
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from app.schemas.scenario import ScenarioDetail, PressureEvent
 from app.schemas.call import CallState
 from app.services.llm_client import LLMClient
@@ -31,6 +31,9 @@ async def write_event_text(
     scenario: ScenarioDetail,
     call_state: CallState,
     history: List[Dict[str, str]],
+    header_api_key: Optional[str] = None,
+    header_provider: Optional[str] = None,
+    header_model: Optional[str] = None,
 ) -> str:
     """Return the wording for one event. Raises on LLM failure; the caller falls back."""
     escalate = bool(call_state.disclosed_facts)
@@ -57,6 +60,9 @@ async def write_event_text(
         system_instruction=WORDING_SYSTEM,
         temperature=0.8,
         max_output_tokens=160,
+        header_api_key=header_api_key,
+        header_provider=header_provider,
+        header_model=header_model,
     )
     text = _clean(raw)
     if not text:

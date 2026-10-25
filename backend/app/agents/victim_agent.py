@@ -45,7 +45,7 @@ MUM_TOOLS = [
         "type": "function",
         "function": {
             "name": "end_call",
-            "description": "Hang up the phone when the call is resolved or Mum needs to take immediate action off the phone.",
+            "description": "Hang up only under the hang-up rules: reason 'rude' when the child is rude to Mum again after one warning, or reason 'told_to_act' when the child tells Mum to hang up and go do something off the phone (call the bank, go to the bank). Never hang up for any other reason.",
             "parameters": {
                 "type": "object",
                 "properties": {

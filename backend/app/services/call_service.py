@@ -1,3 +1,4 @@
+import asyncio
 import re
 import uuid
 from typing import Dict, Optional, List, Any
@@ -10,6 +11,11 @@ class CallService:
     def __init__(self):
         self._calls: Dict[str, CallState] = {}
         self._call_histories: Dict[str, List[Dict[str, str]]] = {}
+        # One lock per call: helper turns and pressure turns for the same call run one at a time.
+        self._locks: Dict[str, asyncio.Lock] = {}
+
+    def _call_lock(self, call_id: str) -> asyncio.Lock:
+        return self._locks.setdefault(call_id, asyncio.Lock())
 
     def parse_initial_loss(self, loss_str: str) -> float:
         if not loss_str:
@@ -75,6 +81,23 @@ class CallService:
         header_model: Optional[str] = None,
         interrupted_text: Optional[str] = None,
     ) -> CallTurnResponse:
+        async with self._call_lock(call_id):
+            return await self._process_turn_locked(
+                call_id, user_message, t_ms, conversation_history,
+                header_api_key, header_provider, header_model, interrupted_text,
+            )
+
+    async def _process_turn_locked(
+        self,
+        call_id: str,
+        user_message: str,
+        t_ms: int,
+        conversation_history: Optional[List[Dict[str, Any]]],
+        header_api_key: Optional[str],
+        header_provider: Optional[str],
+        header_model: Optional[str],
+        interrupted_text: Optional[str],
+    ) -> CallTurnResponse:
         call_state = self.get_call(call_id)
         if not call_state:
             raise ValueError(f"Call '{call_id}' not found")
@@ -119,17 +142,40 @@ class CallService:
 
         return response
 
-    async def process_pressure(self, call_id: str, t_ms: int = 0) -> PressureResponse:
+    async def process_pressure(
+        self,
+        call_id: str,
+        t_ms: int = 0,
+        header_api_key: Optional[str] = None,
+        header_provider: Optional[str] = None,
+        header_model: Optional[str] = None,
+    ) -> PressureResponse:
         """
         Deliver scripted pressure events that are due at t_ms (each exactly once), then run one
         victim turn so Mum reacts to them out loud.
         """
+        async with self._call_lock(call_id):
+            return await self._process_pressure_locked(
+                call_id, t_ms, header_api_key, header_provider, header_model,
+            )
+
+    async def _process_pressure_locked(
+        self,
+        call_id: str,
+        t_ms: int,
+        header_api_key: Optional[str],
+        header_provider: Optional[str],
+        header_model: Optional[str],
+    ) -> PressureResponse:
         call_state = self.get_call(call_id)
         if not call_state:
             raise ValueError(f"Call '{call_id}' not found")
         scenario = scenario_service.get_scenario(call_state.scenario_id)
         if not scenario:
             raise ValueError(f"Scenario '{call_state.scenario_id}' not found")
+        # Ended calls get no pressure, and the events stay due in case the call is resumed.
+        if call_state.ended:
+            return PressureResponse(events=[], reply=None, state=call_state, events_raw=[])
 
         due = [
             ev for ev in scenario.pressure_events
@@ -143,8 +189,14 @@ class CallService:
         for ev in due:
             call_state.delivered_pressure_ids.append(ev.id)
             try:
-                text = await write_event_text(ev, scenario, call_state, history)
-            except Exception:
+                text = await write_event_text(
+                    ev, scenario, call_state, history,
+                    header_api_key=header_api_key,
+                    header_provider=header_provider,
+                    header_model=header_model,
+                )
+            except (ValueError, RuntimeError):
+                # LLMClient raises RuntimeError on API failure and ValueError on empty output.
                 text = fallback_text(ev)
             delivered.append(PressureEventOut(id=ev.id, kind=ev.kind, sender=ev.sender, subject=ev.subject, text=text))
 
@@ -175,6 +227,9 @@ class CallService:
             user_message=reaction_input,
             conversation_history=list(history),
             t_ms=t_ms,
+            header_api_key=header_api_key,
+            header_provider=header_provider,
+            header_model=header_model,
         )
         history.append({"role": "user", "content": reaction_input})
         history.append({"role": "assistant", "content": turn.reply})
@@ -195,5 +250,6 @@ class CallService:
     def reset_calls(self):
         self._calls.clear()
         self._call_histories.clear()
+        self._locks.clear()
 
 call_service = CallService()

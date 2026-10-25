@@ -43,9 +43,24 @@ def resume_call(call_id: str):
     return state
 
 @router.post("/{call_id}/pressure", response_model=PressureResponse)
-async def send_pressure_events(call_id: str, request: PressureRequest):
+async def send_pressure_events(
+    call_id: str,
+    request: PressureRequest,
+    x_api_key: Optional[str] = Header(None, alias="X-Api-Key"),
+    x_gemini_key: Optional[str] = Header(None, alias="X-Gemini-Key"),
+    x_openai_key: Optional[str] = Header(None, alias="X-OpenAI-Key"),
+    x_model_provider: Optional[str] = Header(None, alias="X-Model-Provider"),
+    x_model_name: Optional[str] = Header(None, alias="X-Model-Name"),
+):
+    # Same key and provider mapping as /message, so scripted pressure uses the helper's own key.
     try:
-        return await call_service.process_pressure(call_id, t_ms=request.t_ms or 0)
+        return await call_service.process_pressure(
+            call_id,
+            t_ms=request.t_ms or 0,
+            header_api_key=x_gemini_key or x_openai_key or x_api_key,
+            header_provider=x_model_provider or ("gemini" if x_gemini_key else "openai" if x_openai_key else None),
+            header_model=x_model_name,
+        )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 
