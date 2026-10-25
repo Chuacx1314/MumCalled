@@ -4,16 +4,23 @@ export interface ViewBox {
 }
 
 export interface TargetBox {
-  x: number;
-  y: number;
+  x?: number;
+  y?: number;
+  left?: number;
+  top?: number;
   width: number;
   height: number;
 }
 
 export interface CameraTransform {
-  scale: number;
-  x: number;
-  y: number;
+  readonly scale: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface CameraTransformStyle {
+  readonly transform: string;
+  readonly transformOrigin: "0 0";
 }
 
 export const IDENTITY_CAMERA_TRANSFORM: CameraTransform = Object.freeze({
@@ -43,9 +50,13 @@ export function cameraTransform(
   }
 
   const { width: w, height: h } = view;
-  const { x: tx, y: ty, width: tw, height: th } = target;
+  const { width: tw, height: th } = target;
+  const tx = target.x ?? target.left;
+  const ty = target.y ?? target.top;
 
   if (
+    tx === undefined ||
+    ty === undefined ||
     !Number.isFinite(w) ||
     !Number.isFinite(h) ||
     !Number.isFinite(tx) ||
@@ -68,5 +79,23 @@ export function cameraTransform(
   const x = (w / 2 - (tx + tw / 2) * scale) || 0;
   const y = (h / 2 - (ty + th / 2) * scale) || 0;
 
-  return { scale, x, y };
+  if (scale === 1 && x === 0 && y === 0) {
+    return IDENTITY_CAMERA_TRANSFORM;
+  }
+
+  return Object.freeze({ scale, x, y });
+}
+
+/**
+ * Converts a CameraTransform into a CSS inline style object suitable for
+ * applying directly to a container element with the expected transform-origin.
+ */
+export function toCameraTransformStyle(
+  transform: CameraTransform = IDENTITY_CAMERA_TRANSFORM
+): CameraTransformStyle {
+  const t = transform ?? IDENTITY_CAMERA_TRANSFORM;
+  return Object.freeze({
+    transform: `translate(${t.x}px, ${t.y}px) scale(${t.scale})`,
+    transformOrigin: "0 0" as const,
+  });
 }

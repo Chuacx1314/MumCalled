@@ -964,3 +964,25 @@
   - `cd frontend && npx vitest run`: 57 test files passed, 348 tests passed (all failures belong to red test suites for unbuilt tickets 37c, 38a, 38b, 39d, 40; no regressions).
   - `cd frontend && npm run build`: passed (0 errors).
   - `git diff --check`: 0 warnings, LF line endings preserved.
+
+---
+
+### [2026-10-25 23:36] [Builder / t39b] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/utils/cameraTransform.ts`:
+    - S1: Marked `CameraTransform` properties as `readonly`, checked for computed identity (`scale === 1 && x === 0 && y === 0`) to return singleton `IDENTITY_CAMERA_TRANSFORM`, and returned `Object.freeze({ scale, x, y })` for non-identity results.
+    - S2: Extended `TargetBox` with optional `left?: number; top?: number;` and added coordinate resolution fallback (`target.x ?? target.left; target.y ?? target.top;`) for DOMRect/CSSOM compatibility.
+    - S3: Exported `toCameraTransformStyle` helper producing `{ readonly transform: string; readonly transformOrigin: "0 0" }` to prevent unitless CSS errors and misaligned origins.
+- **2. Purpose & Why**:
+  - Addresses critique round 3 (S1, S2, S3): enforces consistent immutability across all code paths and preserves referential equality during neutral camera framing, enables interoperability with DOMRect/CSSOM elements in ticket 39 expert takeover, and standardizes CSS inline style generation with length units and origin.
+- **3. How to Use / Usage**:
+  - `import { cameraTransform, toCameraTransformStyle, IDENTITY_CAMERA_TRANSFORM } from "./utils/cameraTransform";`
+  - Pass DOMRects or `{ left, top, width, height }` objects directly as `TargetBox`.
+  - Apply `style={toCameraTransformStyle(transform)}` directly onto the zoom container element.
+- **4. Impact on the other side**:
+  - Frontend-only utility refinement. No backend changes.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npx vitest run`: 57 test files passed, 348 tests passed (all failures belong to red test suites for unbuilt tickets 37c, 38a, 38b, 39d, 40; no regressions).
+  - `cd frontend && npm run build`: passed (0 errors).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
