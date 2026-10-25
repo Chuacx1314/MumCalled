@@ -5,7 +5,6 @@ import {
   PhoneCall,
   PhoneForwarded,
   ShieldAlert,
-  Smartphone,
   Cpu,
   Award,
   Settings,
@@ -13,8 +12,10 @@ import {
   MessageSquare,
   FileText,
   RefreshCw,
-  Sparkles,
   CheckCircle2,
+  Minimize2,
+  Grid3x3,
+  Target,
 } from "lucide-react";
 
 interface DebugModalProps {
@@ -70,28 +71,19 @@ export const DebugModal: React.FC<DebugModalProps> = ({
       <div className="relative w-full max-w-2xl rounded-2xl border border-white/10 bg-[#111b21] text-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#222d34] bg-[#1d272d]">
-          <div className="flex items-center space-x-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00a884]/20 text-[#00a884] ring-1 ring-[#00a884]/40">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-base font-bold text-white tracking-wide">
-                  Developer Debug & Test Center
-                </h2>
-                <span className="rounded-full bg-[#00a884]/20 border border-[#00a884]/40 px-2 py-0.5 text-[10px] font-semibold text-[#00a884]">
-                  Easter Egg Activated
-                </span>
-              </div>
-              <p className="text-xs text-[#8696a0] mt-0.5">
-                1-Click Inspection of All Modals, Crisis Flows & Simulation States
-              </p>
-            </div>
+          <div>
+            <h2 className="text-base font-bold text-white tracking-wide">
+              Developer Debug & Test Center
+            </h2>
+            <p className="text-xs text-[#8696a0] mt-0.5">
+              Open screens and set test states
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="text-[#8696a0] hover:text-white transition p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"
-            title="Close Debug Modal (Esc)"
+            className="text-[#8696a0] hover:text-white transition p-2 rounded-lg hover:bg-[#2a3942] cursor-pointer"
+            title="Close"
+            aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
@@ -113,14 +105,14 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onTriggerRinging();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#25D366]/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-[#25D366]/20 text-[#25D366] group-hover:scale-105 transition">
-                  <PhoneCall className="h-4 w-4 animate-bounce" />
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
+                  <PhoneCall className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">Incoming Ringing</div>
-                  <div className="text-[11px] text-[#8696a0]">1:1 Native WhatsApp Call</div>
+                  <div className="text-[11px] text-[#8696a0]">Incoming call</div>
                 </div>
               </button>
 
@@ -129,14 +121,13 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onTriggerActiveCall();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#25D366]/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
                   <Phone className="h-4 w-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-white">Active Call Window</div>
-                  <div className="text-[11px] text-[#8696a0]">Live Multi-Agent Voice</div>
+                  <div className="text-xs font-semibold text-white">Active call</div>
                 </div>
               </button>
 
@@ -145,14 +136,14 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onTriggerMinimizedCall();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#25D366]/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-cyan-500/20 text-cyan-400 group-hover:scale-105 transition">
-                  <Smartphone className="h-4 w-4" />
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
+                  <Minimize2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-white">Minimized Call Pill</div>
-                  <div className="text-[11px] text-[#8696a0]">Floating Overlay Pill</div>
+                  <div className="text-xs font-semibold text-white">Minimized call</div>
+                  <div className="text-[11px] text-[#8696a0]">Collapsed call</div>
                 </div>
               </button>
 
@@ -161,14 +152,14 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onTriggerPhoneDialer();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-amber-500/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-105 transition">
-                  <Smartphone className="h-4 w-4" />
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
+                  <Grid3x3 className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">997 Phone Dialer</div>
-                  <div className="text-[11px] text-[#8696a0]">Manual Keypad Entry</div>
+                  <div className="text-[11px] text-[#8696a0]">Type a number</div>
                 </div>
               </button>
 
@@ -177,9 +168,9 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onTriggerNSRCHotline();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-red-500/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-red-500/20 text-red-400 group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
                   <ShieldAlert className="h-4 w-4" />
                 </div>
                 <div>
@@ -193,9 +184,9 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onTriggerCallbackBanner();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-emerald-500/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:scale-105 transition">
+                <div className="p-2 rounded-lg bg-[#2a3942] text-[#8696a0] group-hover:scale-105 transition">
                   <PhoneForwarded className="h-4 w-4" />
                 </div>
                 <div>
@@ -220,14 +211,14 @@ export const DebugModal: React.FC<DebugModalProps> = ({
                   onClose();
                   onOpenMissionHub();
                 }}
-                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-[#00a884]/40 transition text-left cursor-pointer group"
+                className="flex items-center space-x-3 p-3 rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-white/5 hover:border-white/15 transition text-left cursor-pointer group"
               >
                 <div className="p-2 rounded-lg bg-[#00a884]/20 text-[#00a884] group-hover:scale-105 transition">
-                  <Award className="h-4 w-4" />
+                  <Target className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">Mission Briefing Hub</div>
-                  <div className="text-[11px] text-[#8696a0]">Scenarios & Objectives</div>
+                  <div className="text-[11px] text-[#8696a0]">Scenarios</div>
                 </div>
               </button>
 
