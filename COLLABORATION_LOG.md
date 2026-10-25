@@ -837,3 +837,26 @@
   - Full vitest run: 55 test files passed (342 tests passed), exactly 1 test file (`EmergencyAlertBannerStages.test.tsx`) remains red for ticket 14b as expected.
   - `npm --prefix frontend run build`: passed (0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 22:20] [Builder / t14b] [Scope: Frontend]
+- **1. What was changed (修改内容)**:
+  - `frontend/src/components/web/EmergencyAlertBanner.tsx`:
+    - Imported `GOLDEN_STAGES`, `goldenStageAt`, and `TRAINING_CLOCK_NOTE` from `../../utils/goldenStages`.
+    - Rendered `data-testid="alert-stage"` showing `goldenStageAt(countdownSeconds).label` with `title` set to that stage's `source`.
+    - Added a row of golden window stage markers, one per entry in `GOLDEN_STAGES`, each with `data-testid="golden-stage-marker"`, `aria-label` containing the stage label, and `aria-current="step"` set only on the active stage.
+    - Added small line of text displaying exactly `TRAINING_CLOCK_NOTE`.
+    - Maintained existing `alert-loss`, `alert-countdown`, urgency attributes, and styling hierarchy.
+- **2. Purpose & Why (修改原因与目的)**:
+  - Resolves Ticket 14b: Displays the 60-minute training golden window stages within the emergency crisis alert banner, giving players situational awareness of urgency phases and official citations.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `<EmergencyAlertBanner loss={lossAmount} countdownSeconds={countdownSeconds} />`
+  - Current stage label and step marker row render automatically based on `countdownSeconds`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend component UI update only. No changes to props contract or backend APIs.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed (100%).
+  - Full vitest run across all 56 test files: 56 passed (345/345 passed).
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
