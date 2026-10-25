@@ -56,16 +56,25 @@ function getEventLabel(item: CallEventItem): string {
     (!item.type && (typeof item.payload === "string" || item.payload?.text || item.payload?.say))
   ) {
     let speaker = "You";
-    const rawActor = item.actor || item.payload?.role || item.payload?.sender || "";
+    const rawActor =
+      item.actor ||
+      item.payload?.role ||
+      item.payload?.sender ||
+      item.payload?.from ||
+      "";
     const actor = String(rawActor).toLowerCase();
     if (actor === "mum" || actor === "victim") {
       speaker = "Mum";
-    } else if (actor === "helper" || actor === "player") {
+    } else if (actor === "helper" || actor === "player" || actor === "user") {
       speaker = "You";
     } else if (actor === "nsrc") {
       speaker = "NSRC";
     } else if (actor === "bank") {
       speaker = "Bank";
+    } else if (actor === "pdrm") {
+      speaker = "PDRM";
+    } else if (actor === "bnm") {
+      speaker = "BNM";
     } else if (rawActor) {
       speaker = String(rawActor).charAt(0).toUpperCase() + String(rawActor).slice(1);
     }
@@ -86,8 +95,26 @@ function getEventLabel(item: CallEventItem): string {
   }
 
   // Dial events: Dialled <number>
-  if (item.type === "dial" || (item.payload?.number && (!item.type || item.type === "call_started"))) {
-    return item.payload?.number ? `Dialled ${item.payload.number}` : "Dialled";
+  if (item.type === "dial" || ((item.payload?.number || item.payload?.target) && (!item.type || item.type === "call_started"))) {
+    const dest = item.payload?.number || item.payload?.target;
+    return dest ? `Dialled ${dest}` : "Dialled";
+  }
+
+  // Call ended events
+  if (item.type === "call_ended") {
+    const rawActor = item.actor || item.payload?.by || "";
+    const actor = String(rawActor).toLowerCase();
+    const reason = item.payload?.reason ? String(item.payload.reason).toLowerCase() : "";
+
+    if (actor === "mum" || actor === "victim") {
+      if (reason === "rude") return "Mum hung up (upset)";
+      if (reason === "told_to_act") return "Mum hung up (acting on advice)";
+      return "Mum hung up";
+    }
+    if (actor === "helper" || actor === "player" || actor === "user") {
+      return "You hung up";
+    }
+    return "Call ended";
   }
 
   // Tool events: Checked <Tool name> (Semak Mule, Domain WHOIS, File Scanner, Search)
@@ -126,6 +153,24 @@ function getEventLabel(item: CallEventItem): string {
     }
 
     return toolName ? `Checked ${toolName}` : "Checked tool";
+  }
+
+  if (item.type === "tool_rejected") {
+    const rawTool = item.payload?.tool || item.payload?.tool_name || item.payload?.name || "";
+    const key = String(rawTool).toLowerCase().replace(/[- ]/g, "_");
+    let toolName = "";
+    if (key === "semak_mule" || key === "semakmule") {
+      toolName = "Semak Mule";
+    } else if (key === "domain_lookup" || key === "domain_whois" || key === "whois") {
+      toolName = "Domain WHOIS";
+    } else if (key === "file_scan" || key === "file_scanner" || key === "filescan") {
+      toolName = "File Scanner";
+    } else if (key === "search") {
+      toolName = "Search";
+    } else if (rawTool) {
+      toolName = String(rawTool).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    return toolName ? `Tool rejected: ${toolName}` : "Tool rejected";
   }
 
   if (item.type === "link_clicked") {

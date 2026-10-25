@@ -958,3 +958,22 @@
   - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 03:30] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - In `getEventLabel`:
+      - S1: Mapped `actor: "user"` to `"You"`, inspected `payload.from`, and preserved standard acronym casing for regulatory/enforcement agencies (`PDRM`, `BNM`).
+      - S2: Added narrative-aware labels for `call_ended` events distinguishing caller hang-ups (`"Mum hung up"`, `"Mum hung up (upset)"`, `"Mum hung up (acting on advice)"`) from helper hang-ups (`"You hung up"`).
+      - S3: Supported `payload.target` in dial event labels (`"Dialled <target>"`) and added formatted `tool_rejected` event labels (`"Tool rejected: <Tool Name>"`).
+- **2. Purpose & Why**:
+  - Refinements from critique round 3 for Ticket 40: ensures player messages are consistently attributed to "You", handles sender identities under `payload.from`, displays agency acronyms accurately, clarifies call termination outcomes, and formats tool rejections cleanly.
+- **3. How to Use / Usage**:
+  - Unchanged; `getEventLabel` automatically handles label generation for timeline rows rendered in `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None. Internal presentation refinement.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx`: 1/1 passed (100%).
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
