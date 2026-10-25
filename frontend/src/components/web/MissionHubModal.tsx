@@ -80,12 +80,12 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
         }
         if (res.is_existing) {
           setCrawlNotice({
-            text: "Threat already in library. Scenario selected.",
+            text: "Already in library.",
             isDuplicate: true,
           });
         } else {
           setCrawlNotice({
-            text: "Live threat crawled & scenario authored! Scenario selected.",
+            text: "Added to library.",
             isDuplicate: false,
           });
         }
@@ -104,7 +104,6 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
   const callNumber = (s: ScenarioSummary) => (phaseOf(s) === "post_incident" ? 1 : 2);
   const situationLabel = (s: ScenarioSummary) =>
     phaseOf(s) === "post_incident" ? "Mum already paid" : "Mum has not opened it yet";
-  const selectedScenarioObj = scenarios.find((s) => s.id === selectedId) || filteredScenarios[0] || scenarios[0];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-5 backdrop-blur-sm select-none animate-in fade-in">
@@ -190,7 +189,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                 {isGenerating ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00a884]" />
-                    <span>Crawling...</span>
+                    <span>Fetching...</span>
                   </>
                 ) : cooldownLeft > 0 ? (
                   <>
@@ -219,10 +218,11 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
 
           {/* Dismissible Toast Notification */}
           {crawlNotice && (
-            <div className="flex items-center justify-between rounded-lg px-3 py-2 text-xs bg-[#202c33] border border-[#00a884]/40 text-[#e9edef] animate-in fade-in">
+            <div role="status" className="flex items-center justify-between rounded-lg px-3 py-2 text-xs bg-[#202c33] border border-[#26353d] text-[#e9edef] animate-in fade-in">
               <span className="truncate">{crawlNotice.text}</span>
               <button
                 onClick={() => setCrawlNotice(null)}
+                aria-label="Dismiss"
                 className="ml-2 text-[#8696a0] hover:text-[#e9edef] shrink-0 p-0.5"
               >
                 <X className="h-3.5 w-3.5" />
@@ -231,17 +231,26 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
           )}
         </div>
 
-        {/* Spacious 2-Column Card Grid */}
+        {/* Single-column scenario list */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div role="radiogroup" className="flex flex-col gap-3">
             {filteredScenarios.map((scen) => {
               const isSelected = scen.id === selectedId;
 
               return (
                 <div
                   key={scen.id}
+                  role="radio"
+                  aria-checked={isSelected}
+                  tabIndex={0}
                   onClick={() => setSelectedId(scen.id)}
-                  className={`group relative flex flex-col justify-between rounded-xl border p-4 transition duration-150 cursor-pointer select-none ${
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedId(scen.id);
+                    }
+                  }}
+                  className={`group relative flex flex-col justify-between rounded-xl border p-4 transition duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 ${
                     isSelected
                       ? "border-[#00a884] bg-[#202c33] shadow-sm"
                       : "border-[#26353d] bg-[#1c272e] hover:border-[#2a3942] hover:bg-[#202c33]"
@@ -276,52 +285,35 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                       {situationLabel(scen)}
                     </p>
                   </div>
-
-                  {/* Card Bottom Meta: Mum snippet only (no news source, it hints at the scam type) */}
-                  <div className="mt-3 pt-2.5 border-t border-[#26353d] flex items-center justify-between text-xs text-[#8696a0]">
-                    <span className="truncate max-w-[200px]">
-                      {scen.victim_name}: "{scen.preview_message}"
-                    </span>
-                  </div>
                 </div>
               );
             })}
           </div>
 
           {filteredScenarios.length === 0 && (
-            <div className="py-16 text-center text-[#8696a0] space-y-1">
+            <div className="py-8 text-center text-[#8696a0]">
               <p className="text-sm">No scenarios in this category yet.</p>
-              <p className="text-xs">Click "Fetch Live Threat" above to author new ones from breaking news.</p>
             </div>
           )}
         </div>
 
         {/* Modal Footer - Refined & High-End */}
-        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-[#26353d] bg-[#202c33] px-6 py-4 gap-3">
-          <div className="flex items-center space-x-2 text-xs text-[#8696a0]">
-            <span className="h-2 w-2 rounded-full bg-[#00a884] shrink-0" />
-            <span className="text-[#8696a0]">Selected:</span>
-            <strong className="text-[#e9edef] font-medium truncate max-w-[320px] sm:max-w-[420px]">
-              {selectedScenarioObj
-                ? `Call ${callNumber(selectedScenarioObj)} of 2 - ${situationLabel(selectedScenarioObj)}`
-                : "Scenario Ready"}
-            </strong>
-          </div>
-
+        <div className="flex flex-col sm:flex-row items-center justify-end border-t border-[#26353d] bg-[#202c33] px-6 py-4 gap-3">
           <div className="flex items-center space-x-3 w-full sm:w-auto justify-end">
             <button
               onClick={onClose}
-              className="rounded-full px-4 py-2 text-xs font-medium text-[#8696a0] hover:text-[#e9edef] hover:bg-[#2a3942] transition cursor-pointer"
+              className="rounded-full px-4 py-2.5 text-xs font-medium text-[#8696a0] hover:text-[#e9edef] hover:bg-[#2a3942] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
             >
               Cancel
             </button>
 
             <button
               onClick={() => onConfirmLaunch(selectedId)}
-              className="flex items-center justify-center space-x-2 rounded-full bg-[#00a884] hover:bg-[#02906f] px-6 py-2.5 text-xs font-semibold text-[#111b21] transition active:scale-95 shadow-sm cursor-pointer w-full sm:w-auto"
+              disabled={isGenerating}
+              className="flex items-center justify-center space-x-2 rounded-full bg-[#00a884] hover:bg-[#02906f] px-6 py-2.5 text-xs font-semibold text-[#111b21] transition active:scale-95 shadow-sm cursor-pointer w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
             >
               <Phone className="h-3.5 w-3.5 fill-[#111b21]" />
-              <span>Confirm & Start Call</span>
+              <span>Start call</span>
             </button>
           </div>
         </div>
