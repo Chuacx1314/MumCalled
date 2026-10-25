@@ -879,3 +879,57 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     expect(document.body.textContent).not.toMatch(/[\u4e00-\u9fff]/);
   });
 });
+
+describe("Failed debrief fetch and selectable text (polish r1 deb-a)", () => {
+  it("shows the error and Retry instead of the no-records message, and Retry recovers", async () => {
+    vi.mocked(fetchDebriefEvaluation).mockRejectedValueOnce(new Error("Network down"));
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        callId="call-failed"
+      />
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("We could not review this call. Try again.");
+    expect(screen.queryByText("No Call Records Yet")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => {
+      expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the debrief text selectable", async () => {
+    render(
+      <DebriefModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRestart={vi.fn()}
+        callDuration="01:30"
+        scenarioId="pos_laju_fpx"
+        conversationHistory={[]}
+        preloadedDebrief={{
+          scenario_id: "pos_laju_fpx",
+          milestones: [],
+          timeline: [],
+          critique: [],
+          harmful_advice: [],
+          total_milestones: 0,
+          reached_count: 0,
+          late_count: 0,
+          missed_count: 0,
+        }}
+      />
+    );
+
+    const title = await screen.findByText("Incident Response Debrief");
+    expect(title.closest(".select-text")).not.toBeNull();
+  });
+});

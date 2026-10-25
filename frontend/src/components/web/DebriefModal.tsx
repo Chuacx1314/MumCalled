@@ -189,6 +189,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
       });
     } catch (evalErr: any) {
       console.warn("Failed to fetch debrief evaluation:", evalErr);
+      setError("We could not review this call. Try again.");
     }
 
     setIsLoading(false);
@@ -216,51 +217,18 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const hasCertDuration = !!heroDuration && heroDuration !== "00:00";
   const certSituation = scenarioTitle ? `the "${scenarioTitle}" training call` : "this training call";
 
-  // Tier theme colors
+  // Tier theme colors: S and A are the green status, B amber, C red, no tier neutral.
   const getTierTheme = (t: string) => {
     switch (t) {
       case "—":
-        return {
-          glow: "border-white/15 bg-white/5 text-gray-300",
-          badgeColor: "bg-gray-500 text-white font-bold",
-          titleColor: "text-gray-300",
-        };
-      case "SSS":
-        return {
-          glow: "border-white/10 bg-white/[0.03] text-[#d8bd86]",
-          badgeColor: "bg-[#c9a35f] text-black font-extrabold shadow-lg",
-          titleColor: "text-[#d8bd86]",
-        };
-      case "SS":
-        return {
-          glow: "border-white/10 bg-white/[0.04] text-[#8cc7ad]",
-          badgeColor: "bg-[#00a884] text-black font-extrabold shadow-lg",
-          titleColor: "text-[#8cc7ad]",
-        };
+        return { titleColor: "text-gray-300" };
       case "S":
-        return {
-          glow: "border-white/10 bg-white/[0.04] text-[#8cc7ad]",
-          badgeColor: "bg-[#5fae8c] text-black font-bold",
-          titleColor: "text-[#8cc7ad]",
-        };
       case "A":
-        return {
-          glow: "border-white/10 bg-white/[0.04] text-[#a8bccb]",
-          badgeColor: "bg-[#7f9bb0] text-black font-bold",
-          titleColor: "text-[#a8bccb]",
-        };
+        return { titleColor: "text-[#8cc7ad]" };
       case "B":
-        return {
-          glow: "border-white/10 bg-white/[0.04] text-[#d8bd86]",
-          badgeColor: "bg-[#c9a35f] text-black font-bold",
-          titleColor: "text-[#d8bd86]",
-        };
+        return { titleColor: "text-[#d8bd86]" };
       default:
-        return {
-          glow: "border-white/10 bg-white/[0.04] text-[#e2a0a0]",
-          badgeColor: "bg-[#c97575] text-white font-bold",
-          titleColor: "text-[#e2a0a0]",
-        };
+        return { titleColor: "text-[#e2a0a0]" };
     }
   };
 
@@ -275,27 +243,28 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
-      <div className="relative flex flex-col max-h-[92vh] w-full max-w-xl rounded-3xl border border-white/10 bg-[#121b22] text-white shadow-2xl overflow-hidden">
+      <div className="relative flex flex-col max-h-[92vh] w-full max-w-xl rounded-3xl border border-white/10 bg-[#121b22] text-white shadow-2xl overflow-hidden select-text">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-white/10 px-6 pt-5 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg font-semibold text-gray-100">
-                Incident Response Debrief
-              </h3>
-              {phase === "pre_incident" && (
-                <span className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-gray-300">
-                  Pre-Incident Defense
-                </span>
-              )}
-            </div>
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold text-gray-100">
+              Incident Response Debrief
+            </h3>
             <p className="mt-0.5 text-sm text-gray-400">
+              {phase === "pre_incident" && (
+                <>
+                  <span>Pre-Incident Defense</span>
+                  {" · "}
+                </>
+              )}
+              {scenarioTitle && `${scenarioTitle} · `}
               Call review (training)
             </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-full p-1.5 text-gray-400 hover:bg-white/10 hover:text-white transition"
+            aria-label="Close"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-400 hover:bg-white/10 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
           >
             <X className="h-5 w-5" />
           </button>
@@ -304,13 +273,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-7">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-16 space-y-3">
+            <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-16 space-y-3">
               <Loader2 className="h-8 w-8 animate-spin text-[#00a884]" />
-              <p className="text-xs text-gray-400">
+              <p className="text-sm text-gray-300">
                 Reviewing your call...
               </p>
             </div>
-          ) : (!conversationHistory || conversationHistory.length === 0) && !data && !debriefEval ? (
+          ) : (!conversationHistory || conversationHistory.length === 0) && !data && !debriefEval && !error ? (
             <div className="rounded-2xl border border-white/10 bg-[#182229] p-8 text-center space-y-3">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a884]/20 text-[#00a884]">
                 <ShieldCheck className="h-6 w-6" />
@@ -325,13 +294,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           ) : error && !data && !debriefEval ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-center">
               <AlertTriangle className="h-6 w-6 text-[#e2a0a0] mx-auto mb-2" />
-              <p className="text-xs text-[#e2a0a0] font-semibold mb-2">{error}</p>
+              <p role="alert" className="text-xs text-[#e2a0a0] font-semibold mb-2">{error}</p>
               <button
                 onClick={loadDebrief}
-                className="inline-flex items-center space-x-1.5 rounded-lg bg-white/[0.04] px-3 py-1.5 text-xs text-[#e2a0a0] hover:bg-white/[0.04] transition"
+                className="inline-flex h-11 items-center space-x-1.5 rounded-lg bg-[#00a884] px-4 text-xs font-bold text-black hover:bg-[#06cf9c] transition"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span>Retry Evaluation</span>
+                <span>Retry</span>
               </button>
             </div>
           ) : (
@@ -345,7 +314,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   </span>
 
                   {/* The only heading in the hero: the outcome in plain words */}
-                  <div className="pb-1">
+                  <div className="min-w-0 break-words pb-1">
                     <h4 data-testid="hero-outcome" className="text-xl font-semibold text-gray-100">
                       {(data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
                     </h4>

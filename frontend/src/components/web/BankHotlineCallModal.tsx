@@ -63,9 +63,11 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
   const [callSeconds, setCallSeconds] = useState(0);
   const [freezeResult, setFreezeResult] = useState<HotlineTurnResponse | null>(null);
   const [copied, setCopied] = useState(false);
+  const [systemNotice, setSystemNotice] = useState("");
   const [_isSpeaking, setIsSpeaking] = useState(false);
 
   const chatScrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<number | null>(null);
   const dialTimeoutRef = useRef<any>(null);
   const speakTimeoutRef = useRef<any>(null);
@@ -83,6 +85,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
       setCallSeconds(0);
       setFreezeResult(null);
       setMenuNotice("");
+      setSystemNotice("");
       menuShownRef.current = false;
       greetedRef.current = false;
 
@@ -187,6 +190,11 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
     }
   }, [messages, isLoading]);
 
+  // Focus the reply box once the officer connects, so the helper can type at once.
+  useEffect(() => {
+    if (isOpen && stage === "connected") inputRef.current?.focus();
+  }, [isOpen, stage]);
+
   // Handle IVR Menu Selection
   const handleSelectMenuOption = (option: HotlineMenuOption) => {
     audioManager.playDTMFTone(option.digit);
@@ -245,6 +253,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
 
     audioManager.stopSpeaking();
     setInputText("");
+    setSystemNotice("");
     const newHistory = [...messages, { role: "user" as const, content: msg, timestamp: "Just now" }];
     setMessages(newHistory);
     setIsLoading(true);
@@ -284,12 +293,12 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
         setStage("freeze_success");
       }
     } catch (err) {
-      // Failed turn: no freeze is recorded. The line is neutral so the user retries for real.
+      // Failed turn: no freeze is recorded. The unsent message goes back into the box, and the
+      // neutral line sits outside the transcript so it is never read as the officer's words.
       console.error("Bank call turn error:", err);
-      setMessages((prev) => [
-        ...prev,
-        { role: "officer", content: HOTLINE_BUSY_LINE, timestamp: "Just now" },
-      ]);
+      setMessages(messages);
+      setInputText((current) => current || msg);
+      setSystemNotice(HOTLINE_BUSY_LINE);
     } finally {
       setIsLoading(false);
     }
@@ -484,6 +493,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
             {/* Conversation Messages with Person */}
             <div
               ref={chatScrollRef}
+              aria-live="polite"
               className="flex-1 overflow-y-auto space-y-2.5 p-2 bg-slate-900/60 rounded-2xl border border-slate-800/80 mb-2 select-text"
             >
               {messages.map((m, idx) => {
@@ -519,20 +529,24 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                   <span>Officer Sarah is replying...</span>
                 </div>
               )}
+
+              {systemNotice && (
+                <p className="text-center text-xs text-slate-400 px-2 py-1">{systemNotice}</p>
+              )}
             </div>
 
             {/* Stage 4: Freeze Confirmed Order Card */}
             {stage === "freeze_success" && freezeResult ? (
-              <div className="bg-emerald-950/70 border border-emerald-500/50 rounded-2xl p-3.5 flex flex-col gap-2.5 animate-fade-in shadow-xl">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-3.5 flex flex-col gap-2.5 animate-fade-in shadow-xl">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                    <ShieldCheck className="w-5 h-5 text-[#8cc7ad] shrink-0" />
                     <div>
                       <span className="text-xs font-bold text-white block">
                         Emergency Kill Switch & Account Freeze Activated
                       </span>
                       {freezeResult.reference_id && (
-                        <span className="text-[11px] font-mono text-emerald-300">
+                        <span className="text-[11px] font-mono text-[#8cc7ad] select-text">
                           {freezeResult.reference_id}
                         </span>
                       )}
@@ -540,37 +554,42 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                   </div>
                   <button
                     onClick={handleCopyRef}
-                    className="p-1.5 text-slate-400 hover:text-white rounded bg-slate-800/80 transition cursor-pointer"
+                    className="flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-xs text-slate-300 hover:text-white bg-slate-800/80 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
                     title="Copy Reference Number"
+                    aria-label="Copy reference number"
                   >
-                    {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                    {copied ? <Check size={14} className="text-[#8cc7ad]" /> : <Copy size={14} />}
+                    {copied && <span>Copied</span>}
                   </button>
                 </div>
 
                 <button
                   onClick={handleFinishAndCallback}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-[#25D366] hover:from-emerald-400 hover:to-[#22bf5b] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-[#00a884] hover:bg-[#019474] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
                 >
                   <PhoneCall size={14} className="fill-current" />
-                  <span>Hang Up & Return to Mum's Call</span>
+                  <span>Hang up and return to Mum</span>
                 </button>
               </div>
             ) : (
               /* Text Input & Mic bar */
               <div className="flex items-center gap-2">
                 <input
+                  ref={inputRef}
                   type="text"
+                  aria-label="Message to Bank Officer"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
                   placeholder="Speak to Bank Officer..."
-                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition"
+                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition"
                 />
                 <button
                   onClick={() => handleSendMessage()}
                   disabled={!inputText.trim() || isLoading}
-                  className="p-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white transition active:scale-95 cursor-pointer"
+                  className="flex items-center justify-center h-11 w-11 rounded-xl bg-amber-600 enabled:hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-400 text-white transition active:scale-95 cursor-pointer"
                   title="Send"
+                  aria-label="Send message"
                 >
                   <Send size={15} />
                 </button>
@@ -579,7 +598,7 @@ export const BankHotlineCallModal: React.FC<BankHotlineCallModalProps> = ({
                     audioManager.playDisconnectTone();
                     handleReturnToMum();
                   }}
-                  className="p-2 rounded-xl bg-red-600 hover:bg-red-500 text-white transition active:scale-95 cursor-pointer"
+                  className="flex items-center justify-center h-11 w-11 ml-2 rounded-xl bg-red-600 hover:bg-red-500 text-white transition active:scale-95 cursor-pointer"
                   title="Hang Up and Return to Mum"
                 >
                   <PhoneOff size={15} />
