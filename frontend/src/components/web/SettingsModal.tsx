@@ -179,13 +179,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#1f2c34] text-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+        className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#1f2c34] text-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#2a3942] px-6 pt-5 pb-4">
-          <h2 className="text-lg font-semibold text-gray-100">Simulator Settings & AI Brain</h2>
+          <h2 id="settings-modal-title" className="text-lg font-semibold text-gray-100">Simulator Settings & AI Brain</h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white cursor-pointer"
+            aria-label="Close settings"
+            className="rounded-lg p-2.5 text-gray-400 hover:bg-white/10 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -238,7 +244,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {activeBaseUrl && (
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-400">Gateway Endpoint</span>
-                  <span className="text-[10px] font-mono text-gray-300 truncate max-w-[220px]" title={activeBaseUrl}>
+                  <span className="text-xs font-mono text-gray-300 break-all text-right" title={activeBaseUrl}>
                     {activeBaseUrl}
                   </span>
                 </div>
@@ -262,43 +268,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* Test Connection Button & Result */}
             <div className="pt-0.5">
-              <button
-                type="button"
-                onClick={handleTestLLM}
-                disabled={testingLLM}
-                className="w-full py-2 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center justify-center space-x-2 transition cursor-pointer disabled:opacity-50"
-              >
-                <span>{testingLLM ? "Pinging Model Gateway..." : "Test Active API Connection"}</span>
-              </button>
-
-              {llmTestResult && (
-                <div
-                  className={`mt-2 p-2.5 rounded-lg border text-xs leading-relaxed animate-in fade-in ${
-                    llmTestResult.success
-                      ? "bg-white/[0.04] border-white/10 text-[#8cc7ad]"
-                      : "bg-white/[0.04] border-white/10 text-[#d8bd86]"
-                  }`}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleTestLLM}
+                  disabled={testingLLM}
+                  className="py-2 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center justify-center space-x-2 transition cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
                 >
-                  <div className="flex items-center space-x-1.5 font-semibold">
-                    {llmTestResult.success ? (
-                      <>
-                        <CheckCircle2 className="h-4 w-4 text-[#8cc7ad] shrink-0" />
-                        <span>Connected to Live Model ({llmTestResult.latency_ms}ms)</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertCircle className="h-4 w-4 text-[#d8bd86] shrink-0" />
-                        <span>API Unavailable • Heuristic Mock Fallback Active</span>
-                      </>
-                    )}
+                  <span>{testingLLM ? "Testing..." : "Test connection"}</span>
+                </button>
+              </div>
+
+              {/* Live region stays mounted so the result is announced when it appears */}
+              <div role="status" aria-live="polite">
+                {llmTestResult && (
+                  <div
+                    className={`mt-2 p-2.5 rounded-lg border text-xs leading-relaxed animate-in fade-in ${
+                      llmTestResult.success
+                        ? "bg-white/[0.04] border-white/10 text-[#8cc7ad]"
+                        : "bg-white/[0.04] border-white/10 text-[#d8bd86]"
+                    }`}
+                  >
+                    <div className="flex items-center space-x-1.5 font-semibold">
+                      {llmTestResult.success ? (
+                        <>
+                          <CheckCircle2 className="h-4 w-4 text-[#8cc7ad] shrink-0" />
+                          <span>Connected to live model</span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle className="h-4 w-4 text-[#d8bd86] shrink-0" />
+                          <span>API Unavailable • Heuristic Mock Fallback Active</span>
+                        </>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] opacity-90 break-all font-mono">
+                      {llmTestResult.success
+                        ? `${llmTestResult.latency_ms} ms · Model response: "${llmTestResult.reply}"`
+                        : `${llmTestResult.error}`}
+                    </p>
                   </div>
-                  <p className="mt-1 text-[11px] opacity-90 break-all font-mono">
-                    {llmTestResult.success
-                      ? `Model response: "${llmTestResult.reply}"`
-                      : `${llmTestResult.error}`}
-                  </p>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {/* Hot-Reload Explanatory Pill */}
@@ -326,26 +337,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* Before / After Demo Box */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-gray-200">
+                <span className="text-sm font-medium text-gray-200">
                   Interactive Masking Demo
-                </label>
+                </span>
                 <button
                   type="button"
                   onClick={handleLoadDemoSample}
-                  className="text-xs text-[#8cc7ad] hover:text-gray-100 underline underline-offset-2 cursor-pointer"
+                  className="rounded text-xs text-[#8cc7ad] hover:text-gray-100 underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
                 >
-                  Load Malaysian Scam Evidence Sample
+                  Load sample
                 </button>
               </div>
 
               {/* Raw Input */}
               <div className="space-y-1">
-                <span className="text-xs text-gray-400">Before (Raw helper input containing PII):</span>
+                <label htmlFor="privacy-raw-input" className="text-xs text-gray-400">Before (text with personal details):</label>
                 <textarea
+                  id="privacy-raw-input"
                   value={privacyInputText}
                   onChange={(e) => setPrivacyInputText(e.target.value)}
-                  rows={2}
-                  placeholder="Type or paste text with phone (012-3456789), IC (850102-14-5566), account (114012345678), email..."
+                  rows={3}
+                  placeholder="Type or paste text to mask"
                   className="w-full rounded-lg border border-white/10 bg-[#202c33] p-2 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884] font-mono resize-none"
                 />
               </div>
