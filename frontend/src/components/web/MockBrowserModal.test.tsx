@@ -426,7 +426,7 @@ describe("Domain and File Scanner use only backend facts (F06-P3)", () => {
     fireEvent.submit(submitForm());
 
     // While the new lookup is in flight, the old verdict must not be visible
-    expect(screen.getByText(/searching domain records/i)).toBeDefined();
+    expect(screen.getByText(/looking up\.\.\./i)).toBeDefined();
     expect(screen.queryByText("Domain record")).toBeNull();
     expect(screen.queryByText(/2 Days Old/i)).toBeNull();
 
@@ -550,7 +550,7 @@ describe("Semak Mule result uses only backend facts (F06-P4)", () => {
     fireEvent.change(screen.getByPlaceholderText("Enter account number"), { target: { value: "9998887776" } });
     fireEvent.submit(submitForm());
 
-    expect(screen.getByText(/checking database/i)).toBeDefined();
+    expect(screen.getByText(/checking\.\.\./i)).toBeDefined();
     expect(screen.queryByText(/14 reports/i)).toBeNull();
     expect(screen.queryByText(/mohd ridzuan bin hassan/i)).toBeNull();
 
@@ -584,6 +584,19 @@ describe("Final-review fixes: no hint leaks, facts-only training tools (R1)", ()
     expect(inputs.some((el) => (el.getAttribute("placeholder") ?? "").includes("7012984123"))).toBe(false);
     expect(screen.getByPlaceholderText("Enter account number")).toBeDefined();
     expect(screen.queryByPlaceholderText(/example:/i)).toBeNull();
+  });
+
+  it("Semak Mule field is named by its label, numeric on touch keyboards, and flags an empty submit on the field", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" />);
+
+    const account = screen.getByLabelText("Bank Account Number:") as HTMLInputElement;
+    expect(account.getAttribute("inputmode")).toBe("numeric");
+
+    fireEvent.submit(screen.getByRole("button", { name: /^check$/i }).closest("form")!);
+
+    expect(account.getAttribute("aria-invalid")).toBe("true");
+    expect(account.getAttribute("aria-describedby")).toBe("semak-error");
+    expect(document.getElementById("semak-error")?.textContent).toMatch(/enter an account number or phone number/i);
   });
 
   it("search result description has no Official database text and uses the training-copy wording", () => {
