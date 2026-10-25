@@ -931,3 +931,23 @@
   - `npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:21] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/expertActions.ts`:
+    - Accepted S1: Sanitized and trimmed `step.query`, treating whitespace-only queries as absent so only zoom actions are emitted, and using trimmed query in type actions.
+    - Accepted S2: Sanitized and trimmed `step.spot` to fall back to `recipe.defaultSpot` if spot is empty or whitespace-only.
+    - Accepted S3: Enforced compile-time exhaustiveness with `TOOL_RECIPES: Record<ExpertToolType, ToolRecipe>` and early recipe validation.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1 feedback for Ticket 39c to prevent malformed DOM selectors, avoid empty search submissions, and enforce type safety.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `actionsForStep({ say: "Check", tool: "semak_mule", query: "   " })` now safely falls back to zooming to `semak-reports` without phantom typing.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero downstream disruption; protects UI interaction executor from null/whitespace element selector errors.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed with 0 errors.
+  - `cd frontend && npx vitest run`: 57 passed, 0 regressions.
+  - `git diff --check`: 0 whitespace/LF warnings.

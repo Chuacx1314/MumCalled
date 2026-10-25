@@ -1,4 +1,4 @@
-import type { ExpertStep } from "../services/api";
+import type { ExpertStep, ExpertToolType } from "../services/api";
 
 export type ExpertActionKind = "click" | "type" | "zoom";
 
@@ -14,7 +14,7 @@ interface ToolRecipe {
   defaultSpot: string;
 }
 
-const TOOL_RECIPES: Record<string, ToolRecipe> = {
+const TOOL_RECIPES: Record<ExpertToolType, ToolRecipe> = {
   semak_mule: {
     input: "semak-input",
     submit: "semak-submit",
@@ -44,20 +44,22 @@ export function actionsForStep(step?: ExpertStep | null): ExpertAction[] {
     return [];
   }
 
-  const recipe = TOOL_RECIPES[step.tool];
-  const zoomSpot = step.spot && step.spot.length > 0 ? step.spot : recipe?.defaultSpot;
-
-  if (!step.query) {
-    return zoomSpot ? [{ kind: "zoom", spot: zoomSpot }] : [];
+  const recipe = TOOL_RECIPES[step.tool as ExpertToolType];
+  if (!recipe) {
+    return [];
   }
 
-  if (!recipe) {
+  const trimmedSpot = step.spot?.trim();
+  const zoomSpot = trimmedSpot && trimmedSpot.length > 0 ? trimmedSpot : recipe.defaultSpot;
+
+  const trimmedQuery = step.query?.trim();
+  if (!trimmedQuery) {
     return zoomSpot ? [{ kind: "zoom", spot: zoomSpot }] : [];
   }
 
   const actions: ExpertAction[] = [
     { kind: "click", spot: recipe.input },
-    { kind: "type", spot: recipe.input, text: step.query },
+    { kind: "type", spot: recipe.input, text: trimmedQuery },
     { kind: "click", spot: recipe.submit },
   ];
 
