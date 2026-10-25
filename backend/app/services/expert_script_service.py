@@ -23,6 +23,10 @@ ALLOWED_TOOLS = {
 
 
 def fill_step_queries(steps: List[ExpertStep], scenario: Any) -> List[ExpertStep]:
+    if not steps:
+        return steps
+    if isinstance(scenario, str):
+        scenario = scenario_service.get_scenario(scenario)
     if not scenario:
         return steps
 
@@ -41,20 +45,20 @@ def fill_step_queries(steps: List[ExpertStep], scenario: Any) -> List[ExpertStep
         if "semak_mule" in tool_truth and "semak_mule" not in tool_queries:
             truth = tool_truth["semak_mule"]
             acc = truth.get("account") if isinstance(truth, dict) else getattr(truth, "account", None)
-            if acc is not None:
-                tool_queries["semak_mule"] = str(acc)
+            if acc is not None and str(acc).strip():
+                tool_queries["semak_mule"] = str(acc).strip()
 
         if "domain_lookup" in tool_truth and "domain_lookup" not in tool_queries:
             truth = tool_truth["domain_lookup"]
             dom = truth.get("domain") if isinstance(truth, dict) else getattr(truth, "domain", None)
-            if dom is not None:
-                tool_queries["domain_lookup"] = str(dom)
+            if dom is not None and str(dom).strip():
+                tool_queries["domain_lookup"] = str(dom).strip()
 
         if "file_scan" in tool_truth and "file_scan" not in tool_queries:
             truth = tool_truth["file_scan"]
             fn = truth.get("filename") if isinstance(truth, dict) else getattr(truth, "filename", None)
-            if fn is not None:
-                tool_queries["file_scan"] = str(fn)
+            if fn is not None and str(fn).strip():
+                tool_queries["file_scan"] = str(fn).strip()
 
     for step in steps:
         tool = getattr(step, "tool", None) if not isinstance(step, dict) else step.get("tool")
@@ -262,7 +266,7 @@ class ExpertScriptService:
                 if tool not in ALLOWED_TOOLS:
                     tool = None
                 spot = item.get("spot")
-                if spot not in ALLOWED_SPOTS:
+                if spot not in ALLOWED_SPOTS or tool is None:
                     spot = None
                 caption = item.get("caption")
                 if not caption or not isinstance(caption, str):

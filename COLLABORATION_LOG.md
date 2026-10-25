@@ -938,3 +938,23 @@
   - `python -m pytest -q backend/tests/test_expert_script.py`: 5/5 passed (100%).
   - `cd backend && python -m pytest -q tests`: 330 passed, 2 warnings (all backend tests passed).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:31] [Builder / t39e] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/expert_script_service.py`:
+    - S1: Validated that extracted `tool_truth` queries are non-empty after stripping whitespace before committing to `tool_queries` (`str(val).strip()`).
+    - S2: Handled scenario ID string inputs in `fill_step_queries` by resolving via `scenario_service.get_scenario(scenario)` if `isinstance(scenario, str)`.
+    - S3: In `generate_expert_script`, reset `spot = None` if `tool is None` or invalid to ensure spotlight anchors are only set on active tool steps.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1: prevents empty/whitespace tool queries from polluting steps or masking valid evidence entries, enables string scenario ID callers in `fill_step_queries`, and ensures spotlight targets cannot be attached to steps without tools.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `fill_step_queries(steps, "pdrm_saman_vbs_zip")` now correctly resolves the scenario and fills queries.
+  - Steps with empty or blank evidence tool truth entries will not store empty strings in `query`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend receives cleanly trimmed query values and will never receive an unattached `spot` on non-tool steps.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest -v tests/test_expert_step_query.py tests/test_expert_script.py`: 8/8 passed (100%).
+  - `cd backend && python -m pytest -q tests`: 330 passed, 2 warnings (all backend tests passed).
+  - `git diff --check`: 0 whitespace/LF warnings.
