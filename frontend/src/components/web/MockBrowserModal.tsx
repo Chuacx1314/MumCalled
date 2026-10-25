@@ -658,6 +658,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     </label>
                     <input
                       id="semak-query"
+                      data-spot="semak-input"
                       type="text"
                       inputMode={category === "bank_account" ? "numeric" : "tel"}
                       value={queryValue}
@@ -672,6 +673,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <div className="flex items-center gap-3 pt-1">
                     <button
                       type="submit"
+                      data-spot="semak-submit"
                       disabled={isLoading}
                       className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[4px] bg-[#0b2c5f] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 hover:bg-[#082046] transition-colors"
                     >
@@ -795,6 +797,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 <div className="flex gap-2 w-full">
                   <input
                     id="domain-query"
+                    data-spot="whois-input"
                     ref={domainInputRef}
                     type="text"
                     value={domainQuery}
@@ -806,6 +809,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   />
                   <button
                     type="submit"
+                    data-spot="whois-submit"
                     disabled={isLoading}
                     className="h-11 px-6 bg-[#0f5f5f] hover:bg-[#0c4c4c] text-white font-semibold rounded-[4px] text-sm cursor-pointer disabled:opacity-50 transition-colors"
                   >
@@ -942,6 +946,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <label htmlFor="file-query" className={FIELD_LABEL}>Attachment File Name:</label>
                     <input
                       id="file-query"
+                      data-spot="scan-input"
                       ref={fileInputRef}
                       type="text"
                       spellCheck={false}
@@ -963,6 +968,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <div className="flex items-center gap-3 pt-1">
                     <button
                       type="submit"
+                      data-spot="scan-submit"
                       disabled={isLoading}
                       className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[4px] bg-[#4a3d8a] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 hover:bg-[#3d3272] transition-colors"
                     >

@@ -902,3 +902,29 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-25 23:14] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added `data-spot="semak-input"` to Semak Mule's query input (`#semak-query`).
+    - Added `data-spot="semak-submit"` to Semak Mule's submit button.
+    - Added `data-spot="whois-input"` to Domain WHOIS's query input (`#domain-query`).
+    - Added `data-spot="whois-submit"` to Domain WHOIS's submit button.
+    - Added `data-spot="scan-input"` to File Scanner's query input (`#file-query`).
+    - Added `data-spot="scan-submit"` to File Scanner's submit button.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39d (expert takeover): Exposes deterministic anchor points (`data-spot`) on the main text inputs and submit buttons of mock tools (Semak Mule, Domain WHOIS, File Scanner) so that automated expert actions can locate, type into, and submit forms during expert takeover animations.
+- **3. How to Use / Usage**:
+  - Mock browser tool views now expose these anchors for query selectors:
+    - Semak Mule: `[data-spot="semak-input"]`, `[data-spot="semak-submit"]`: input accepts typed text, submit is a button.
+    - Domain WHOIS: `[data-spot="whois-input"]`, `[data-spot="whois-submit"]`: input accepts typed text, submit is a button.
+    - File Scanner: `[data-spot="scan-input"]`, `[data-spot="scan-submit"]`: input accepts typed text, submit is a button.
+  - Inputs continue to update via React controlled state and native input event dispatches.
+- **4. Impact on the other side**:
+  - Purely additive attributes (`data-spot`). No visual changes or changes to existing component props/APIs.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/MockToolSpots.test.tsx` in `frontend/`: 3/3 passed (100%).
+  - `npm run build` in `frontend/`: passed (0 errors).
+  - All existing green tests retained.
+  - `git diff --check`: 0 whitespace/LF warnings.
