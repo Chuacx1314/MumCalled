@@ -50,6 +50,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [searchQuery, setSearchQuery] = React.useState("");
   const [activeFilter, setActiveFilter] = React.useState<"all" | "unread" | "favorites" | "groups">("all");
 
+  const unreadChatCount = conversations.filter((c) => (c.unreadCount || 0) > 0).length;
+
   const filteredConversations = conversations.filter((c) => {
     const matchesSearch =
       c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -74,16 +76,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* New Chat Button */}
           <button
             onClick={onStartCall}
-            title="Start Call or New Chat"
-            className="p-2 rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer"
+            title="Start call"
+            aria-label="Start call"
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00a884]"
           >
             <WdsNewChatFilled size={20} />
           </button>
           {/* Menu Button */}
           <button
             onClick={onOpenSettings}
-            title="Menu & Settings"
-            className="p-2 rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer"
+            title="Settings"
+            aria-label="Settings"
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00a884]"
           >
             <WdsMoreVert size={20} />
           </button>
@@ -98,13 +102,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search or start a new chat"
-            className="w-full bg-transparent text-xs text-white placeholder-[#8696a0] outline-none"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setSearchQuery("");
+            }}
+            placeholder="Search"
+            aria-label="Search chats"
+            className="w-full bg-transparent text-[13px] text-white placeholder-[#8696a0] outline-none"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              className="p-0.5 text-[#8696a0] hover:text-white transition cursor-pointer"
+              aria-label="Clear search"
+              className="-my-1.5 -mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#8696a0] hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00a884]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -115,10 +124,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* 3. Official Category Filter Chips (Exact WDS tokens) */}
       <div className="flex items-center space-x-2 px-3 py-1.5 overflow-x-auto no-scrollbar border-b border-[#222d34]/40">
         <button
-          onClick={() => setActiveFilter("all")}
-          className={`rounded-full px-3 py-1 text-[13px] font-medium transition cursor-pointer shrink-0 ${
+          onClick={() => {
+            setActiveFilter("all");
+            setSearchQuery("");
+          }}
+          aria-pressed={activeFilter === "all"}
+          className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
             activeFilter === "all"
-              ? "bg-[#103529] text-[#d9fdd3]"
+              ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
               : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
           }`}
         >
@@ -126,19 +139,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
         <button
           onClick={() => setActiveFilter("unread")}
-          className={`rounded-full px-3 py-1 text-[13px] font-medium transition cursor-pointer shrink-0 ${
+          aria-pressed={activeFilter === "unread"}
+          className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
             activeFilter === "unread"
-              ? "bg-[#103529] text-[#d9fdd3]"
+              ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
               : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
           }`}
         >
-          Unread
+          Unread{unreadChatCount > 0 ? ` ${unreadChatCount}` : ""}
         </button>
         <button
           onClick={() => setActiveFilter("favorites")}
-          className={`rounded-full px-3 py-1 text-[13px] font-medium transition cursor-pointer shrink-0 ${
+          aria-pressed={activeFilter === "favorites"}
+          className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
             activeFilter === "favorites"
-              ? "bg-[#103529] text-[#d9fdd3]"
+              ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
               : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
           }`}
         >
@@ -146,9 +161,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
         <button
           onClick={() => setActiveFilter("groups")}
-          className={`rounded-full px-3 py-1 text-[13px] font-medium transition cursor-pointer shrink-0 ${
+          aria-pressed={activeFilter === "groups"}
+          className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
             activeFilter === "groups"
-              ? "bg-[#103529] text-[#d9fdd3]"
+              ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
               : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
           }`}
         >
@@ -159,7 +175,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* 4. Conversation Cards List */}
       <div className="flex-1 overflow-y-auto px-2 py-1 space-y-1">
         {filteredConversations.length === 0 ? (
-          <div className="p-6 text-center text-xs text-[#8696a0]">No chats found</div>
+          <div className="p-6 text-center text-xs text-[#8696a0]">
+            {activeFilter === "unread" && !searchQuery ? "No unread chats" : "No chats found"}
+          </div>
         ) : (
           filteredConversations.map((conv) => {
             const isSelected = conv.id === activeId;
