@@ -28,7 +28,7 @@ import {
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
-import { sendChatTurn, sendCallMessage, type ChatMessageItem } from "../../services/api";
+import { sendChatTurn, sendCallMessage, resumeCall, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem } from "../../services/api";
 import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
@@ -365,6 +365,32 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       audioManager.stopOutgoingRingtone();
       audioManager.stopRingtone();
       audioManager.stopSpeaking();
+      return;
+    }
+
+    // Calling back in the SAME scenario: preserve state, append divider, resume backend call
+    if (isCallInitiated && !isScenarioChanged && !isCallIdChanged && transcriptRef.current.length > 1) {
+      isEndingCallRef.current = false;
+      clearAllCallTimers();
+      if (hangupTimerRef.current) {
+        clearTimeout(hangupTimerRef.current);
+        hangupTimerRef.current = null;
+      }
+      stopListening();
+
+      // Append a system divider entry marking the gap between calls
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const dividerEntry = { sender: "system" as const, text: `Call ended · ${hh}:${mm}`, time: "" };
+      const updatedTranscript = [...transcriptRef.current, dividerEntry];
+      setTranscript(updatedTranscript);
+      transcriptRef.current = updatedTranscript;
+
+      // Resume the backend call (fire-and-forget; ignore errors)
+      if (callId) {
+        resumeCall(callId).catch(() => {});
+      }
       return;
     }
 
@@ -1631,7 +1657,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               {/* Scrollable Dialogue Stream */}
               <div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
                 {transcript.map((item, idx) => {
-                  if ((item.sender as string) === "bank" || (item.sender as string) === "system") {
+                  if ((item.sender as string) === "system") {
+                    return (
+                      <div key={idx} className="flex items-center gap-2 my-2 px-1">
+                        <div className="flex-1 h-px bg-white/10" />
+                        <span className="text-[10px] text-gray-500 whitespace-nowrap select-none">{item.text}</span>
+                        <div className="flex-1 h-px bg-white/10" />
+                      </div>
+                    );
+                  }
+                  if ((item.sender as string) === "bank") {
                     return (
                       <div key={idx} className="flex flex-col items-center w-full my-1.5 animate-in fade-in">
                         <div className="flex items-center space-x-1.5 text-[10px] text-[#d8bd86] mb-1">

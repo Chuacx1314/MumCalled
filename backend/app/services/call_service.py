@@ -110,6 +110,13 @@ class CallService:
 
         return response
 
+    def resume_call(self, call_id: str) -> Optional[CallState]:
+        state = self._calls.get(call_id)
+        if not state:
+            return None
+        state.ended = False
+        return state
+
     def reset_calls(self):
         self._calls.clear()
         self._call_histories.clear()

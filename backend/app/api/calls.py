@@ -33,6 +33,13 @@ def record_call_event(call_id: str, event: CallEvent):
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 
+@router.post("/{call_id}/resume", response_model=CallState)
+def resume_call(call_id: str):
+    state = call_service.resume_call(call_id)
+    if not state:
+        raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found")
+    return state
+
 @router.post("/{call_id}/message", response_model=CallTurnResponse)
 @router.post("/{call_id}/turn", response_model=CallTurnResponse)
 async def send_call_message(
