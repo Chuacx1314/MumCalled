@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 
 from app.config import settings
-from app.services.elevenlabs_service import elevenlabs_service
+from app.services.elevenlabs_service import elevenlabs_service, get_model_id
 from app.services.security import require_ai_access
 
 router = APIRouter(prefix="/api/tts", tags=["TTS"])
@@ -15,6 +15,7 @@ class SpeakRequest(BaseModel):
     voice_id: Optional[str] = Field(None, description="ElevenLabs voice ID")
     api_key: Optional[str] = Field(None, description="ElevenLabs API Key passed from client")
     emotional_state: Optional[str] = Field(None, description="Current emotional state of speaker (e.g. PANIC_MAX)")
+    role: Optional[str] = Field(None, description="Speaker role; 'expert' uses the expert voice")
 
 @router.get("/status")
 def get_tts_status(
@@ -28,7 +29,7 @@ def get_tts_status(
         "status": "ok",
         "has_elevenlabs_key": has_key,
         "default_voice_id": settings.ELEVENLABS_VOICE_ID,
-        "model_id": "eleven_multilingual_v2",
+        "model_id": get_model_id(),
         "fallback_engine": "web_speech_api"
     }
 
@@ -60,7 +61,8 @@ async def speak(
         text=req.text,
         voice_id=voice_id,
         api_key=key,
-        emotional_state=req.emotional_state
+        emotional_state=req.emotional_state,
+        role=req.role
     )
 
     if audio_bytes:

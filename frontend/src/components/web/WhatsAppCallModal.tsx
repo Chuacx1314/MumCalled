@@ -29,6 +29,7 @@ import {
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
+import { stripAudioTags } from "../../utils/audioTags";
 import { createBargeInDetector, truncateSpoken } from "../../utils/bargeIn";
 import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
@@ -2069,7 +2070,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                             : "rounded-tl-xs bg-[#202c33] text-gray-100 border border-white/5"
                         }`}
                       >
-                        {item.text}
+                        {item.sender === "mum" ? stripAudioTags(item.text) : item.text}
                       </div>
                       {visiblePrivacyPreview && visiblePrivacyPreview.index === idx && (
                         <PrivacyPreviewLine
