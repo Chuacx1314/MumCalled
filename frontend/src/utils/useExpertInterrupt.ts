@@ -37,6 +37,9 @@ export function useExpertInterrupt({
   const pendingQuestionRef = useRef<boolean>(false);
   const isMountedRef = useRef<boolean>(true);
   const requestCounterRef = useRef<number>(0);
+  const lastErrorRef = useRef<string | null>(null);
+  const micDeniedRef = useRef<boolean>(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   statusRef.current = status;
   currentStepRef.current = currentStep;
@@ -194,14 +197,33 @@ export function useExpertInterrupt({
         });
     };
 
-    recognizer.onerror = (_e: any) => {};
+    recognizer.onerror = (event: any) => {
+      const err = event?.error;
+      lastErrorRef.current = err;
+      if (err === "not-allowed" || err === "service-not-allowed") {
+        micDeniedRef.current = true;
+        if (restartTimerRef.current) {
+          clearTimeout(restartTimerRef.current);
+          restartTimerRef.current = null;
+        }
+      }
+    };
 
     recognizer.onend = () => {
-      if (isMountedRef.current) {
-        try {
-          recognizer.start();
-        } catch {}
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = null;
       }
+      if (!isMountedRef.current || micDeniedRef.current) {
+        return;
+      }
+      restartTimerRef.current = setTimeout(() => {
+        if (isMountedRef.current && !micDeniedRef.current) {
+          try {
+            recognizer.start();
+          } catch {}
+        }
+      }, 300);
     };
 
     try {
@@ -212,6 +234,10 @@ export function useExpertInterrupt({
 
     return () => {
       isMountedRef.current = false;
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = null;
+      }
       recognizer.onresult = null;
       recognizer.onspeechstart = null;
       recognizer.onerror = null;
