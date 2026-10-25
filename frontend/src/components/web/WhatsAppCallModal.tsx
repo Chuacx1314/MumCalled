@@ -31,6 +31,7 @@ import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
 import { stripAudioTags } from "../../utils/audioTags";
 import { createBargeInDetector, truncateSpoken } from "../../utils/bargeIn";
+import { createSpeechQueue } from "../../utils/speechQueue";
 import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem, CallEvent, CallState, PressureEventItem } from "../../services/api";
@@ -150,6 +151,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const silenceTimerRef = React.useRef<any>(null);
   const reconnectTimerRef = React.useRef<any>(null);
   const callTimersRef = React.useRef<any[]>([]);
+  const speechQueueRef = React.useRef(
+    createSpeechQueue((text, options, onStart, onEnd) => {
+      audioManager.speak(text, options, onStart, onEnd);
+    })
+  );
   // Ticket 06: the cut-off part of Mum's last line, sent with the helper's next turn.
   const pendingInterruptedRef = React.useRef<string | null>(null);
   const bargeInHandlerRef = React.useRef<() => void>(() => {});
@@ -400,6 +406,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return () => {
       clearAllCallTimers();
       stopListening();
+      speechQueueRef.current.clear();
       audioManager.stopSpeaking();
       audioManager.stopOutgoingRingtone();
       audioManager.stopRingtone();
@@ -437,6 +444,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
       audioManager.stopOutgoingRingtone();
       audioManager.stopRingtone();
+      speechQueueRef.current.clear();
       audioManager.stopSpeaking();
       return;
     }
@@ -752,6 +760,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     } else {
       audioManager.stopRingtone();
       audioManager.stopOutgoingRingtone();
+      speechQueueRef.current.clear();
       audioManager.stopSpeaking();
       stopListening();
       setSeconds(0);
@@ -771,6 +780,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     stopListening();
     audioManager.stopOutgoingRingtone();
     audioManager.playDisconnectTone();
+    speechQueueRef.current.clear();
+    audioManager.stopSpeaking();
     globalEventLogger.endSession("declined", "helper");
     onDecline();
   };
@@ -789,6 +800,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     }
     audioManager.stopOutgoingRingtone();
     audioManager.playDisconnectTone();
+    speechQueueRef.current.clear();
     audioManager.stopSpeaking();
     globalEventLogger.endSession("hangup", "helper");
     const eventLog = globalEventLogger.getEvents();
@@ -812,6 +824,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     stopListening();
     audioManager.stopOutgoingRingtone();
     audioManager.playDisconnectTone();
+    speechQueueRef.current.clear();
     audioManager.stopSpeaking();
     globalEventLogger.endSession(mumEndReasonRef.current, "victim");
     const eventLog = globalEventLogger.getEvents();
@@ -828,6 +841,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // fallback only fires when speech never starts. Speech that ends without starting (speaker
   // off, or a failed voice) gets reading time, because nothing was actually played.
   const hangUpAfterMumSpeaks = (text: string, emotion: string) => {
+    speechQueueRef.current.clear();
     const clearHangUpTimer = () => {
       if (mumHangUpTimerRef.current) {
         clearTimeout(mumHangUpTimerRef.current);
@@ -1065,7 +1079,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           endCallByMum();
         }
       } else if (res?.reply && isSpeakerOn) {
-        audioManager.speak(
+        speechQueueRef.current.enqueue(
           res.reply,
           { emotionalState, isMuted: false },
           () => {
@@ -1258,7 +1272,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         // Backend-driven hangup suggestion
         setSuggestHangup(true);
         // Play reply completely. NEVER auto-hangup the user without their action!
-        audioManager.speak(
+        speechQueueRef.current.enqueue(
           replyContent,
           { emotionalState: emotionalStateVal, isMuted: !isSpeakerOn },
           () => {
@@ -1275,7 +1289,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         );
       } else {
         if (isSpeakerOn) {
-          audioManager.speak(
+          speechQueueRef.current.enqueue(
             replyContent,
             { emotionalState: emotionalStateVal, isMuted: false },
             () => {
@@ -1328,6 +1342,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     // Read progress before stopSpeaking() clears the audio element.
     const rawProgress = audioManager.getSpeechProgress();
     const progress = typeof rawProgress === "number" && Number.isFinite(rawProgress) ? rawProgress : 0;
+    speechQueueRef.current.clear();
     audioManager.stopSpeaking();
     isSpeakingRef.current = false;
     setIsSpeaking(false);
@@ -2029,7 +2044,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   {/* Voice synthesis toggle */}
                   <button
                     onClick={() => {
-                      if (isSpeakerOn) audioManager.stopSpeaking();
+                      if (isSpeakerOn) {
+                        speechQueueRef.current.clear();
+                        audioManager.stopSpeaking();
+                      }
                       setIsSpeakerOn(!isSpeakerOn);
                     }}
                     className={`flex h-8 w-8 items-center justify-center rounded-md border text-[10px] font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#202c33] ${
