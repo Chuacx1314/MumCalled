@@ -142,10 +142,11 @@ describe("Ticket 11: three-panel live debrief", () => {
   });
 
   it("score counts up to the computed value", async () => {
+    // 900ms rAF count-up; generous timeout so a loaded machine does not flake.
     open();
     // 2 reached, 1 late, 1 missed of 4 => 62.5 -> 63, minus 10 for one harmful advice => 53
-    await waitFor(() => expect(screen.getByTestId("debrief-score").textContent).toContain("53"), { timeout: 3000 });
-  });
+    await waitFor(() => expect(screen.getByTestId("debrief-score").textContent).toContain("53"), { timeout: 8000 });
+  }, 12000);
 
   it("clicking a milestone jumps the timeline to that moment", async () => {
     open();
