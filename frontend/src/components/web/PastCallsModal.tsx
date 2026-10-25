@@ -1,7 +1,6 @@
 import React from "react";
 import {
   X,
-  History,
   Clock,
   AlertTriangle,
   ChevronRight,
@@ -31,7 +30,8 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
   const [trends, setTrends] = React.useState<SkillTrend[]>([]);
   const [scoreDeltas, setScoreDeltas] = React.useState<Map<string, number>>(new Map());
 
-  React.useEffect(() => {
+  // Layout effect: records are ready before the first paint, so the empty state never flashes on open.
+  React.useLayoutEffect(() => {
     if (isOpen) {
       const records = getPastCalls();
       setCalls(records);
@@ -70,11 +70,8 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
     return value !== "" && value !== "00:00";
   };
 
-  // Neutral ink only (no red/green): this is a comparison, not a verdict.
-  const formatScoreDelta = (delta: number) => {
-    if (delta === 0) return "same as previous";
-    return `${delta > 0 ? "+" : "−"}${Math.abs(delta)}% vs previous`;
-  };
+  // Neutral ink only (no red/green): this is a comparison, not a verdict. Zero change is not shown.
+  const formatScoreDelta = (delta: number) => `${delta > 0 ? "+" : "−"}${Math.abs(delta)}% vs previous`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6 overflow-y-auto animate-fade-in">
@@ -181,18 +178,15 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
             <h3 className="text-base font-semibold text-[#e9edef] mb-3">Call history</h3>
 
             {calls.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#2a3942] p-8 text-center">
-                <History className="h-8 w-8 text-[#8696a0] mx-auto mb-2 opacity-60" />
+              <div className="rounded-xl border border-[#2a3942] p-8 text-center">
                 <h4 className="text-sm font-semibold text-[#e9edef] mb-1">No past calls yet</h4>
-                <p className="text-xs text-[#8696a0] max-w-sm mx-auto mb-4">
-                  When you complete an incident response practice call with Mum, the timeline, debrief critique, and milestone metrics are stored here.
-                </p>
+                <p className="text-xs text-[#8696a0] max-w-sm mx-auto mb-4">Finished calls appear here.</p>
                 {onStartNewCall && (
                   <button
                     onClick={onStartNewCall}
-                    className="px-4 py-2 bg-[#00a884] hover:bg-[#06cf9c] text-[#0b141a] text-xs font-semibold rounded-xl transition cursor-pointer"
+                    className="px-4 py-2.5 bg-[#00a884] hover:bg-[#06cf9c] text-[#0b141a] text-sm font-semibold rounded-xl transition cursor-pointer"
                   >
-                    Start a Practice Call
+                    Start call
                   </button>
                 )}
               </div>
@@ -219,14 +213,14 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                         </span>
                         {hasRealDuration(call.call_duration) && <span>Duration: {call.call_duration}</span>}
                         <span>Key step: {call.time_to_key_step || "N/A"}</span>
-                        {scoreDeltas.has(call.call_id) && (
+                        {(scoreDeltas.get(call.call_id) ?? 0) !== 0 && (
                           <span data-testid="score-trend">{formatScoreDelta(scoreDeltas.get(call.call_id) ?? 0)}</span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3 text-xs">
-                        <span className="text-[#8cc7ad]">{call.debrief?.reached_count || 0} reached</span>
+                      <div className="flex items-center gap-3 text-xs text-[#8696a0]">
+                        <span>{call.debrief?.reached_count || 0} reached</span>
                         {(call.debrief?.missed_count || 0) > 0 && (
-                          <span className="text-[#e2a0a0]">{call.debrief.missed_count} missed</span>
+                          <span>{call.debrief.missed_count} missed</span>
                         )}
                         {(call.harmful_advice || []).length > 0 && (
                           <span className="text-[#d8bd86] flex items-center gap-1">
@@ -239,7 +233,7 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
 
                     <button
                       onClick={() => onOpenDebrief(call)}
-                      className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-xl border border-white/15 text-[#e9edef] text-xs font-semibold hover:bg-white/5 transition flex items-center gap-1 cursor-pointer"
+                      className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-xl text-[#e9edef] text-xs font-semibold hover:bg-white/5 transition flex items-center gap-1 cursor-pointer"
                     >
                       <span>Open debrief</span>
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -248,18 +242,8 @@ export const PastCallsModal: React.FC<PastCallsModalProps> = ({
                 ))}
               </ul>
             )}
+            <p className="mt-3 text-xs text-[#8696a0]">Saved in this browser only.</p>
           </section>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-3 border-t border-[#2a3942] bg-[#202c33]/50 flex items-center justify-between text-xs text-[#8696a0] shrink-0">
-          <span>Calls are securely kept locally in your browser (no login required).</span>
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg border border-[#2a3942] bg-[#111b21] hover:bg-[#202c33] text-[#e9edef] text-xs font-semibold transition cursor-pointer"
-          >
-            Close
-          </button>
         </div>
       </div>
     </div>
