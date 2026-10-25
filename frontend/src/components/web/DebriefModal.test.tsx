@@ -348,14 +348,14 @@ describe("Defense certificate only after every milestone is reached (F08-P1)", (
     await waitFor(() => {
       expect(screen.getByText(/Golden Path Milestones/i)).toBeDefined();
     });
-    expect(screen.queryByText(/Generate Defense Certificate/i)).toBeNull();
+    expect(screen.queryByText(/Training certificate/i)).toBeNull();
   });
 
   it("shows the certificate button when all 5 of 5 milestones are reached", async () => {
     renderWith(makeDebrief(["reached", "reached", "reached", "reached", "reached"]));
 
     await waitFor(() => {
-      expect(screen.getByText(/Generate Defense Certificate/i)).toBeDefined();
+      expect(screen.getByText(/Training certificate/i)).toBeDefined();
     });
   });
 
@@ -363,9 +363,9 @@ describe("Defense certificate only after every milestone is reached (F08-P1)", (
     renderWith(makeDebrief(["reached", "reached", "reached", "reached", "reached"]));
 
     await waitFor(() => {
-      expect(screen.getByText(/Generate Defense Certificate/i)).toBeDefined();
+      expect(screen.getByText(/Training certificate/i)).toBeDefined();
     });
-    fireEvent.click(screen.getByText(/Generate Defense Certificate/i));
+    fireEvent.click(screen.getByText(/Training certificate/i));
 
     expect(screen.getByText(/Milestones Reached In This Call/i)).toBeDefined();
     expect(screen.getByText(/Certificate ID:/)).toBeDefined();
@@ -417,9 +417,9 @@ describe("Training certificate wording and stable ID (F08-P5)", () => {
 
   const openCertificate = async () => {
     await waitFor(() => {
-      expect(screen.getByText(/Generate Defense Certificate/i)).toBeDefined();
+      expect(screen.getByText(/Training certificate/i)).toBeDefined();
     });
-    fireEvent.click(screen.getByText(/Generate Defense Certificate/i));
+    fireEvent.click(screen.getByText(/Training certificate/i));
   };
 
   it("says it is a training copy, drops official claims, and uses the real call duration", async () => {
@@ -802,7 +802,7 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     missed_count: statuses.filter((s) => s === "missed").length,
   });
 
-  it("failed call: Try this call again is the green primary and calls onRetry, not onRestart", async () => {
+  it("failed call: Try again is the green primary and calls onRetry, not onRestart", async () => {
     const onRetry = vi.fn();
     const onRestart = vi.fn();
     render(
@@ -818,7 +818,7 @@ describe("Footer actions follow the containment outcome (y02)", () => {
       />
     );
 
-    const retry = await screen.findByRole("button", { name: "Try this call again" });
+    const retry = await screen.findByRole("button", { name: "Try again" });
     expect(retry.className).toContain("bg-[#00a884]");
     const choose = screen.getByRole("button", { name: "Choose another scenario" });
     expect(choose.className).not.toContain("bg-[#00a884]");
@@ -851,7 +851,7 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     expect(next.className).toContain("bg-[#00a884]");
     const back = screen.getByRole("button", { name: "Back to chat" });
     expect(back.className).toContain("border-white/20");
-    expect(screen.queryByRole("button", { name: "Try this call again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 
     fireEvent.click(back);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -874,7 +874,7 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     await screen.findByRole("button", { name: "Choose another scenario" });
     expect(document.body.textContent).not.toMatch(/[\u4e00-\u9fff]/);
 
-    fireEvent.click(screen.getByRole("button", { name: "Generate Defense Certificate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Training certificate" }));
     expect(screen.getByTestId("certificate")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/[\u4e00-\u9fff]/);
   });
