@@ -294,7 +294,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 No Call Records Yet
               </h4>
               <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                {"Accept Mum's call and guide her through containment. The system will debrief and grade your crisis management upon hangup!"}
+                No call has been reviewed yet.
               </p>
             </div>
           ) : error && !data && !debriefEval ? (
