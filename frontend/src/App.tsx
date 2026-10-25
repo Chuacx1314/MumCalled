@@ -1,6 +1,6 @@
 import React from "react";
 import { Sidebar, type Conversation } from "./components/web/Sidebar";
-import { ChatArea } from "./components/web/ChatArea";
+import { ChatArea, type ChatMessage } from "./components/web/ChatArea";
 import { WhatsAppCallModal } from "./components/web/WhatsAppCallModal";
 import { DebriefModal } from "./components/web/DebriefModal";
 import { SettingsModal } from "./components/web/SettingsModal";
@@ -10,13 +10,14 @@ import { JudgeTourModal } from "./components/web/JudgeTourModal";
 import { PhoneDialerModal } from "./components/web/PhoneDialerModal";
 import { NSRCHotlineCallModal } from "./components/web/NSRCHotlineCallModal";
 import { BankHotlineCallModal } from "./components/web/BankHotlineCallModal";
-import { MockBrowserModal } from "./components/web/MockBrowserModal";
+import { MockBrowserModal, type BrowserToolType } from "./components/web/MockBrowserModal";
 import { PastCallsModal } from "./components/web/PastCallsModal";
 import type { PastCallRecord } from "./services/pastCallsService";
 import { DebugModal } from "./components/web/DebugModal";
 import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
 import { audioManager } from "./utils/audioEffects";
 import { fraudLineFor } from "./utils/bankFraudNumbers";
+import { forwardTarget } from "./utils/forwardTarget";
 import {
   fetchScenarios,
   fetchScenarioDetail,
@@ -60,6 +61,8 @@ export function App() {
   const [isCallFrozen, setIsCallFrozen] = React.useState(false);
   const [dialedBankNumber, setDialedBankNumber] = React.useState("");
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
+  const [browserInitialTool, setBrowserInitialTool] = React.useState<BrowserToolType>("semak_mule");
+  const [browserDefaultQuery, setBrowserDefaultQuery] = React.useState<string | undefined>(undefined);
   const [isPastCallsOpen, setIsPastCallsOpen] = React.useState(false);
   const [viewingPastDebrief, setViewingPastDebrief] = React.useState<PastCallRecord | null>(null);
   const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | HotlineTurnResponse | null>(null);
@@ -118,9 +121,7 @@ export function App() {
   const [lastCallEventLog, setLastCallEventLog] = React.useState<CallEventItem[]>([]);
 
   // Chat message stream with Mum
-  const [messages, setMessages] = React.useState<
-    { id: string; sender: "mum" | "user"; text: string; time: string }[]
-  >([]);
+  const [messages, setMessages] = React.useState<ChatMessage[]>([]);
 
   // Unread = Mum messages that arrived since the Mum chat was last on screen
   const [readMessageCount, setReadMessageCount] = React.useState(0);
@@ -666,6 +667,11 @@ export function App() {
             onBackToChats={() => setMobileView("chats")}
             language={language}
             hasForwardedFile={hasForwardedFile}
+            onCheckForward={(forward) => {
+              setBrowserInitialTool(forward.tool);
+              setBrowserDefaultQuery(forward.query);
+              setIsBrowserOpen(true);
+            }}
             scamCardData={
               activeScenario?.phishing_artifact
                 ? {
@@ -701,6 +707,7 @@ export function App() {
               sender: "mum" as const,
               text: `Forwarded: ${item.sender}: ${item.text}`,
               time: forwardTime,
+              forward: forwardTarget(item) ?? undefined,
             },
           ]);
         }}
@@ -831,6 +838,7 @@ export function App() {
       {/* Security Threat Sandbox Modal */}
       {/* Removed for ticket 05 - replaced by mock browser training tools in ticket 08-09 */}
       <MockBrowserModal
+        key={`${browserInitialTool}-${browserDefaultQuery ?? ""}`}
         isOpen={isBrowserOpen}
         onClose={() => {
           setIsBrowserOpen(false);
@@ -838,6 +846,8 @@ export function App() {
         }}
         scenarioId={activeScenarioId}
         callId={currentCallId}
+        initialTool={browserInitialTool}
+        defaultQuery={browserDefaultQuery}
       />
 
       {/* Past Calls & Skill Mastery Modal */}

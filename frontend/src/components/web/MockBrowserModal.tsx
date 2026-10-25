@@ -193,7 +193,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<BrowserToolType>(initialTool);
   const [urlInput, setUrlInput] = useState<string>(
-    initialTool === "search" ? SEARCH_HOME_URL : "https://semakmule.training-browser.my/training"
+    initialTool === "search"
+      ? SEARCH_HOME_URL
+      : initialTool === "domain_lookup"
+      ? "https://whois.training-browser.my/training"
+      : initialTool === "file_scan"
+      ? "https://filescan.training-browser.my/training"
+      : "https://semakmule.training-browser.my/training"
   );
 
   // Search Page & Recovery Trap State
@@ -213,7 +219,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   }, [isWhatsAppConnected]);
 
   // Semak Mule Form State
-  const [category, setCategory] = useState<"bank_account" | "phone_number">("bank_account");
+  const [category, setCategory] = useState<"bank_account" | "phone_number">(
+    initialTool === "semak_mule" && defaultQuery && defaultQuery.startsWith("0")
+      ? "phone_number"
+      : "bank_account"
+  );
   const [selectedBank, setSelectedBank] = useState<string>("");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
 
@@ -1489,6 +1499,7 @@ export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
         className="relative flex flex-col h-[94vh] max-h-[850px] w-full max-w-[1100px] rounded-2xl bg-[#1e222d] border border-white/10 shadow-2xl overflow-hidden"
       >
         <MockBrowserView
+          key={`${initialTool}-${defaultQuery ?? ""}`}
           scenarioId={scenarioId}
           callId={callId}
           callStartTime={callStartTime}

@@ -36,7 +36,9 @@ async def write_event_text(
     header_model: Optional[str] = None,
 ) -> str:
     """Return the wording for one event. Raises on LLM failure; the caller falls back."""
-    escalate = bool(call_state.disclosed_facts)
+    escalate = bool(call_state.disclosed_facts) or any(
+        getattr(e, "type", None) == "tool_rejected" for e in call_state.events
+    )
     recent = "\n".join(f"{m.get('role', 'user')}: {m.get('content', '')}" for m in history[-6:]) or "(call just started)"
     tone = (
         "The helper has been doing well and Mum has started to see the truth, so push harder: more urgent and threatening."

@@ -1,5 +1,6 @@
 import React from "react";
 import { stripAudioTags } from "../../utils/audioTags";
+import type { BrowserToolType } from "./MockBrowserModal";
 import {
   ArrowLeft,
   Send,
@@ -22,11 +23,15 @@ import {
   WdsLock,
 } from "./WhatsAppIcons";
 
-interface ChatMessage {
+export interface ChatMessage {
   id: string;
   sender: "mum" | "user";
   text: string;
   time: string;
+  forward?: {
+    tool: BrowserToolType;
+    query: string;
+  };
 }
 
 interface ChatAreaProps {
@@ -39,6 +44,7 @@ interface ChatAreaProps {
   onExpandCallModal: () => void;
   messages: ChatMessage[];
   onSendMessage: (text: string) => void;
+  onCheckForward?: (forward: { tool: BrowserToolType; query: string }) => void;
   onBackToChats?: () => void;
   language?: string;
   hasForwardedFile?: boolean;
@@ -63,6 +69,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onExpandCallModal,
   messages,
   onSendMessage,
+  onCheckForward,
   onBackToChats,
   language: _language = "english",
   hasForwardedFile = false,
@@ -289,6 +296,17 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               }`}
             >
               <p className="whitespace-pre-wrap">{m.sender === "mum" ? stripAudioTags(m.text) : m.text}</p>
+              {m.forward && (
+                <div className="mt-2.5 pt-2 border-t border-white/10 flex">
+                  <button
+                    type="button"
+                    onClick={() => onCheckForward?.(m.forward!)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded bg-[#1f2c34] hover:bg-[#2a3942] active:bg-[#182229] text-[#00a884] hover:text-[#25d366] text-xs font-semibold tracking-wide transition border border-[#00a884]/30 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#25d366]"
+                  >
+                    Check it
+                  </button>
+                </div>
+              )}
               <div className="mt-1 flex items-center justify-end space-x-1 text-[11px] text-[rgba(255,255,255,0.6)]">
                 <span>{m.time}</span>
                 {m.sender === "user" && (

@@ -454,3 +454,26 @@
 - **5. Verification & Tests (测试状态)**:
   - `MumHangupTiming.test.tsx`, `PressureRace.test.tsx`, `backend/tests/test_review2_fixes.py`: pass.
   - Full `npx vitest run`: only `DebriefConsistency.test.tsx` (ticket 26) fails. `npm run build`: passes. `python -m pytest -q backend/tests`: 315 passed.
+
+### [2026-10-25 18:25] [feat(27): forwarded items open the matching tool] [Scope: Fullstack]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/forwardTarget.ts` (new): exports `forwardTarget(item: PressureEventItem): { tool: BrowserToolType, query: string } | null` with priority URL/domain -> `domain_lookup` (bare host), file name with extension -> `file_scan`, phone sender -> `semak_mule` (digits only, +60 converted to 0), else null.
+  - `frontend/src/components/web/ChatArea.tsx`: `ChatMessage` interface updated with optional `forward?: { tool: BrowserToolType, query: string }`. Added optional `onCheckForward` prop. Messages with `forward` display a "Check it" button in WhatsApp styling that invokes `onCheckForward(m.forward)`.
+  - `frontend/src/components/web/MockBrowserModal.tsx`: initialized `urlInput` based on `initialTool`, auto-selected `"phone_number"` category for phone default queries, and added `key` to `MockBrowserView` to ensure re-initialization on tool/query changes.
+  - `frontend/src/App.tsx`: `onPressureItem` attaches `forward: forwardTarget(item) ?? undefined`. Added state for `browserInitialTool` and `browserDefaultQuery`, passed `onCheckForward` to `ChatArea`, and updated `MockBrowserModal` with `key`, `initialTool`, and `defaultQuery`.
+  - `backend/app/schemas/call.py`: Added `"victim"` to `CallActor` Literal.
+  - `backend/app/services/pressure_service.py`: Escalates when `call_state.disclosed_facts` is non-empty OR any `call_state.events` has type `"tool_rejected"`.
+- **2. Purpose & Why (改动用处)**:
+  - Allows helper to inspect forwarded scam messages in the matching investigation tool with one click.
+  - Ensures scam pressure escalates when Mum is stopped from risky actions (`tool_rejected`).
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `forwardTarget(item)` returns `{ tool, query }` or `null`.
+  - `ChatArea` triggers `onCheckForward({ tool, query })` when the user clicks "Check it" on a forwarded bubble.
+- **4. Impact on the other side (对另一端的影响)**:
+  - `CallActor` now includes `"victim"`. Pressure escalation checks both disclosed facts and rejected tools.
+- **5. Verification & Tests (测试状态)**:
+  - `npm --prefix frontend test -- src/utils/forwardTarget.test.ts src/components/web/ForwardedCheck.test.tsx`: 5/5 passed.
+  - `python -m pytest -q backend/tests/test_pressure_escalation.py`: 2/2 passed.
+  - `python -m pytest -q backend/tests`: 317 passed.
+  - `npm --prefix frontend run build`: passed (built in 272ms, 0 errors).
+
