@@ -699,3 +699,24 @@
   - Full vitest suite: 49 test files passed (322/322 tests passed).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF errors.
+
+---
+
+### [2026-10-25 21:13] [Builder / t34a] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useExpertInterrupt.ts`:
+    - Added `requestCounterRef` (`useRef<number>(0)`).
+    - Assigned an incremental request token (`const token = ++requestCounterRef.current;`) when invoking `askDebriefQuestion`.
+    - In both `.then` and `.catch` callbacks of `askDebriefQuestion`, added early return guard checking `token !== requestCounterRef.current || statusRef.current !== "asking"`.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 34a: Drops late or out-of-order expert debrief answers. If the user resumed playback (changing status away from `"asking"`) or if multiple speech questions were triggered rapidly in flight, stale responses are dropped without clearing the speech queue, killing the current audio, or forcing the player into paused state.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal behavior inside `useExpertInterrupt`.
+  - Debrief questions fired during voice interrupts track request tokens and verify player asking state before processing answers or error fallbacks.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only change. Reuses existing backend debrief question endpoint.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertInterrupt.test.tsx`: 8 passed (100%).
+  - Full vitest run: 50 passed, 3 failed (the 3 failed files are `ExpertDemoRefetch.test.tsx`, `ExpertEcho.test.tsx`, and `ExpertRecognizerError.test.tsx`, tracked under tickets 33, 34b, and 34c).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF errors.
