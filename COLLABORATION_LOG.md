@@ -970,3 +970,25 @@
   - `cd frontend && npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
   - `cd frontend && npm run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:38] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/expertActions.ts`:
+    - Accepted S1: Added `Number.isFinite(step.query)` check to filter out non-finite numbers (`NaN`, `Infinity`, `-Infinity`) when coercing numeric queries, ensuring invalid numeric queries safely fall back to zoom-only actions.
+    - Accepted S3: Modeled `ExpertAction` as a discriminated union (`ExpertClickAction`, `ExpertTypeAction`, `ExpertZoomAction`), ensuring `text` is strictly typed as `string` on `type` actions and omitted from `click` and `zoom`.
+  - `frontend/src/services/api.ts`:
+    - Accepted S2: Broadened `query` on `ExpertStep` interface to `string | number | null` to align compile-time typing with runtime numeric support.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 3 feedback for Ticket 39c to eliminate edge-case query pollution (e.g., typing "NaN"), provide type safety for action consumers, and align API types.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Non-finite numbers like `NaN` or `Infinity` passed to `step.query` are treated as absent, safely emitting only zoom actions.
+  - In action handlers, branching on `action.kind === "type"` automatically narrows `action.text` to `string`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Strongly typed interaction execution for debrief and live call views with 100% backward and test compatibility.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed with 0 errors.
+  - `cd frontend && npx vitest run`: 57 test files / 348 tests passed (0 regressions).
+  - `git diff --check`: 0 whitespace/LF warnings.

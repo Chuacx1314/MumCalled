@@ -2,11 +2,26 @@ import type { ExpertStep, ExpertToolType } from "../services/api";
 
 export type ExpertActionKind = "click" | "type" | "zoom";
 
-export interface ExpertAction {
-  kind: ExpertActionKind;
+export interface ExpertClickAction {
+  kind: "click";
   spot: string;
-  text?: string;
 }
+
+export interface ExpertTypeAction {
+  kind: "type";
+  spot: string;
+  text: string;
+}
+
+export interface ExpertZoomAction {
+  kind: "zoom";
+  spot: string;
+}
+
+export type ExpertAction =
+  | ExpertClickAction
+  | ExpertTypeAction
+  | ExpertZoomAction;
 
 interface ToolRecipe {
   input: string;
@@ -55,7 +70,7 @@ export function actionsForStep(step?: ExpertStep | null): ExpertAction[] {
   const rawQuery =
     typeof step.query === "string"
       ? step.query
-      : typeof step.query === "number"
+      : typeof step.query === "number" && Number.isFinite(step.query)
       ? String(step.query)
       : undefined;
   const trimmedQuery = rawQuery?.trim();
