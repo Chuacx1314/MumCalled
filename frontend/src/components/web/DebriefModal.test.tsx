@@ -832,7 +832,7 @@ describe("Footer actions follow the containment outcome (y02)", () => {
       />
     );
 
-    const retry = await screen.findByRole("button", { name: "Try again" });
+    const retry = await screen.findByRole("button", { name: /^Retry — beat:/ });
     expect(retry.className).toContain("bg-[#00a884]");
     const choose = screen.getByRole("button", { name: "Choose another scenario" });
     expect(choose.className).not.toContain("bg-[#00a884]");
