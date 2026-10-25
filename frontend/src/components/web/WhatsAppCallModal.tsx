@@ -1075,8 +1075,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             </div>
             <button
               onClick={handleDeclineCall}
-              className="text-[#8696a0] hover:text-white transition p-1 rounded-md hover:bg-white/5 cursor-pointer"
-              title="Close"
+              className="-my-3 -mr-2 flex h-11 w-11 items-center justify-center rounded-md text-[#8696a0] hover:text-white transition hover:bg-white/5 cursor-pointer"
+              title="Decline call"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1091,13 +1091,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
             {/* Caller Phone Number */}
             <h2 className="text-[20px] font-semibold text-white tracking-tight text-center">
-              +60 12-883 4912
+              ~Mum
             </h2>
 
-            {/* Contact Name & Tag */}
-            <p className="text-[13px] text-[#8696a0] mt-0.5 text-center flex items-center justify-center">
-              <span>~Mum</span>
-              <Heart className="h-3 w-3 ml-1 fill-[#ea4335] text-[#ea4335] inline" />
+            {/* Caller Phone Number */}
+            <p className="text-[13px] text-[#8696a0] mt-0.5 text-center">
+              +60 12-883 4912
             </p>
 
             {/* Subtitle Call Type */}
@@ -1106,7 +1105,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             </p>
 
             {/* Mid Control: Mute Toggle Button */}
-            <div className="my-6 flex items-center justify-center">
+            <div className="my-6 flex flex-col items-center space-y-1.5">
               <button
                 onClick={() => setIsMuted((prev) => !prev)}
                 className={`w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer ${
@@ -1118,6 +1117,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               >
                 {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
+              <span className="text-xs text-[#8696a0]" aria-hidden="true">
+                {isMuted ? "Unmute" : "Mute"}
+              </span>
             </div>
           </div>
 
@@ -1130,7 +1132,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             <button
               type="button"
               onClick={handleAcceptCall}
-              className="flex-1 h-12 rounded-full bg-[#00a884] hover:bg-[#20ba5c] active:scale-[0.98] text-black font-semibold text-[15px] flex items-center justify-center space-x-2 transition cursor-pointer shadow-md"
+              className="flex-1 h-12 rounded-full bg-[#00a884] hover:bg-[#02906f] active:scale-[0.98] text-black font-semibold text-[15px] flex items-center justify-center space-x-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
               title="Accept call"
             >
               <Phone className="w-5 h-5 fill-black" />
@@ -1141,7 +1143,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             <button
               type="button"
               onClick={handleDeclineCall}
-              className="w-12 h-12 rounded-full bg-[#ea4335] hover:bg-red-600 active:scale-95 text-white flex items-center justify-center cursor-pointer transition shadow-md shrink-0"
+              className="w-12 h-12 rounded-full bg-[#ea4335] hover:bg-red-600 active:scale-95 text-white flex items-center justify-center cursor-pointer transition shadow-md shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
               title="Decline call"
             >
               <PhoneOff className="w-5 h-5" />
@@ -1157,7 +1159,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return (
       <div
         onClick={onExpand}
-        className="fixed bottom-6 right-6 z-50 flex cursor-pointer items-center space-x-3.5 rounded-2xl border border-[#00a884]/50 bg-[#182229] px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-md transition hover:scale-[1.02] hover:border-[#00a884] group select-none animate-in slide-in-from-bottom-4"
+        className="fixed bottom-6 right-6 z-50 flex cursor-pointer items-center space-x-3.5 rounded-2xl border border-[#00a884]/50 bg-[#182229] px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-md transition hover:border-[#00a884] group select-none animate-in slide-in-from-bottom-4"
         title="Ongoing call - Click to expand window"
       >
         <div className="relative">
@@ -1165,14 +1167,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             <User className="h-5 w-5" />
           </div>
           <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#00a884] shadow">
-            <PhoneCall className="h-2.5 w-2.5 text-black animate-pulse" />
+            <PhoneCall className="h-2.5 w-2.5 text-black" />
           </span>
         </div>
 
         <div>
           <div className="flex items-center space-x-1.5">
             <span className="text-xs font-bold text-gray-100">Mum</span>
-            <Heart className="h-3 w-3 fill-[#ea4335] text-[#ea4335]" />
             <span className="text-[10px] text-[#00a884] font-medium">• In Call</span>
             {isFrozen && (
               <span className="text-[9px] bg-white/[0.04] text-[#a8bccb] border border-white/10 px-1.5 py-0.2 rounded-full font-mono font-semibold">
@@ -1191,14 +1192,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         </div>
 
         {/* Action icons */}
-        <div className="flex items-center space-x-2 pl-2">
+        <div className="flex items-center space-x-3 pl-2">
           <button
             onClick={(e) => {
               e.stopPropagation();
               setIsMuted(!isMuted);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-              isMuted ? "bg-red-500 text-white" : "bg-white/10 text-white hover:bg-white/20"
+            aria-pressed={isMuted}
+            className={`flex h-10 w-10 items-center justify-center rounded-full transition ${
+              isMuted ? "bg-white/[0.04] text-[#e2a0a0] ring-1 ring-white/15" : "bg-white/10 text-white hover:bg-white/20"
             }`}
             title={isMuted ? "Unmute" : "Mute"}
           >
@@ -1209,7 +1211,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               e.stopPropagation();
               handleEndCall();
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#ea4335] text-white shadow transition hover:scale-105 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ea4335] text-white shadow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#182229]"
             title="End Call"
           >
             <PhoneOff className="h-3.5 w-3.5" />
