@@ -23,13 +23,15 @@ import {
   Grid3x3,
   Sparkles,
   Check,
+  Mail,
+  PhoneIncoming,
 } from "lucide-react";
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
-import { sendChatTurn, sendCallMessage, resumeCall, type ChatMessageItem } from "../../services/api";
+import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
-import type { CallEventItem } from "../../services/api";
+import type { CallEventItem, CallEvent, CallState, PressureEventItem } from "../../services/api";
 import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
 import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
 import { panicGlowLevel } from "../../utils/panicGlow";
@@ -75,7 +77,22 @@ interface WhatsAppCallModalProps {
   callId?: string;
   initialLoss?: string;
   isFrozen?: boolean;
+  // Called for each sms/email pressure item so the parent can forward it into the WhatsApp chat.
+  onPressureItem?: (item: PressureEventItem) => void;
 }
+
+// "scam" entries are scripted pressure messages shown in the call transcript only.
+type TranscriptEntry = {
+  sender: "mum" | "user" | "bank" | "system" | "scam";
+  text: string;
+  time: string;
+  from?: string;
+};
+
+// A pressure card on the call screen. Collapses to one line after PRESSURE_CARD_COLLAPSE_MS.
+type PressureCard = PressureEventItem & { key: string; collapsed: boolean };
+const PRESSURE_CARD_COLLAPSE_MS = 8000;
+const PRESSURE_POLL_MS = 5000;
 
 export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   status,
@@ -105,6 +122,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   onInspectFile,
   hasForwardedFile = false,
   onForwardFile,
+  onPressureItem,
 }) => {
   const [seconds, setSeconds] = React.useState(0);
   const [isMuted, setIsMuted] = React.useState(false);
@@ -194,6 +212,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   const [isChatDrawerOpen, setIsChatDrawerOpen] = React.useState(true);
   const [sendError, setSendError] = React.useState<string | null>(null);
+  const [pressureCards, setPressureCards] = React.useState<PressureCard[]>([]);
+  const pressureInFlightRef = React.useRef(false);
+  const secondsRef = React.useRef(0);
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [hasNewMessagePing, setHasNewMessagePing] = React.useState(false);
   const [language, setLanguage] = React.useState<string>(
@@ -274,9 +295,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, [callMode, language, activeOpener]);
 
   // Dialogue transcript inside the call window
-  const [transcript, setTranscript] = React.useState<
-    { sender: "mum" | "user" | "bank" | "system"; text: string; time: string }[]
-  >([
+  const [transcript, setTranscript] = React.useState<TranscriptEntry[]>([
     {
       sender: "mum",
       text: currentOpener,
@@ -367,6 +386,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
     if (status === "hidden") {
       isEndingCallRef.current = false;
+      setPressureCards([]);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
       setHasBannerAppeared(false);
@@ -412,6 +432,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
     if (isCallInitiated || status === "ringing" || isCallIdChanged || isModeChangedToCallback || isScenarioChanged || (transcript.length <= 1 && transcript[0]?.sender === "mum")) {
       setInternalEvidence(null);
+      setPressureCards([]);
       isEndingCallRef.current = false;
       clearAllCallTimers();
       if (hangupTimerRef.current) {
@@ -718,7 +739,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     audioManager.stopSpeaking();
     globalEventLogger.endSession("hangup", "helper");
     const eventLog = globalEventLogger.getEvents();
-    onEndCall(formatTimer(seconds), transcriptRef.current, eventLog);
+    const persisted = transcriptRef.current.filter(
+      (t): t is TranscriptEntry & { sender: "mum" | "user" | "bank" | "system" } => t.sender !== "scam"
+    );
+    onEndCall(formatTimer(seconds), persisted, eventLog);
   };
 
   const handleReplayVoice = (text: string) => {
@@ -767,6 +791,200 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       startContinuousListening();
     }
   };
+
+  // Applies the effects of Mum's call events (facts, evidence, actions, loss, SMS alerts).
+  // Shared by the helper's turn and by scripted pressure turns. Returns whether the call ended.
+  const applyCallEvents = (events: CallEvent[] | undefined, state: CallState | undefined): { sawCallEnded: boolean } => {
+    let sawCallEnded = false;
+    if (events && events.length > 0) {
+      for (const ev of events) {
+        globalEventLogger.record("mum", ev.type as any, ev.payload, seconds * 1000);
+        if (ev.type === "fact_revealed" && ev.payload?.fact_id) {
+          setDisclosedFacts((prev) => [...new Set([...prev, ev.payload.fact_id])]);
+        } else if (ev.type === "evidence_sent") {
+          if (onForwardFile) {
+            onForwardFile();
+          }
+          const evidenceData = ev.payload?.evidence;
+          if (evidenceData) {
+            const muleTruth = evidenceData.tool_truth?.semak_mule;
+            const internalEv = {
+              mule_bank: muleTruth?.bank || "",
+              mule_account: muleTruth?.account || "",
+              loss_amount: escalatedLoss || initialLoss || "",
+              victim_bank: "",
+              isKillSwitchActive: false,
+            };
+            setInternalEvidence(internalEv);
+            if (onEvidenceCollected) onEvidenceCollected(internalEv);
+          }
+        } else if (ev.type === "call_ended") {
+          sawCallEnded = true;
+        } else if (ev.type === "action_taken") {
+          const actPayload = ev.payload;
+          const smsAlert = actPayload?.sms_alert || actPayload?.action?.sms_alert;
+          const newLoss = typeof actPayload?.money_lost === "number"
+            ? actPayload.money_lost
+            : (typeof state?.money_lost === "number" ? state.money_lost : null);
+
+          let formattedLoss = "";
+          if (newLoss !== null && newLoss !== undefined) {
+            formattedLoss = `RM ${newLoss.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}`;
+            setEscalatedLoss(formattedLoss);
+            setIsCrisisEscalated(true);
+
+            setInternalEvidence((prev) => {
+              const updated = {
+                mule_bank: prev?.mule_bank || "",
+                mule_account: prev?.mule_account || "",
+                loss_amount: formattedLoss,
+                victim_bank: prev?.victim_bank || "",
+                isKillSwitchActive: prev?.isKillSwitchActive || false,
+              };
+              if (onEvidenceCollected) onEvidenceCollected(updated);
+              return updated;
+            });
+          }
+
+          if (smsAlert) {
+            setBankSmsAlert(smsAlert);
+            const smsTime = formatTimer(seconds + 1);
+            setTranscript((prev) => [
+              ...prev,
+              {
+                sender: "bank",
+                text: smsAlert,
+                time: smsTime,
+              },
+            ]);
+          }
+        }
+      }
+    }
+    if (state && typeof state.money_lost === "number" && state.actions_taken && state.actions_taken.length > 0) {
+      const totalLoss = `RM ${state.money_lost.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+      setEscalatedLoss(totalLoss);
+      setIsCrisisEscalated(true);
+    }
+
+    return { sawCallEnded };
+  };
+
+  // Scripted scammer pressure: fetch events due now, show them, then play Mum's reaction.
+  // Best effort: a failed poll is retried on the next tick.
+  const togglePressureCard = (key: string) => {
+    setPressureCards((prev) => prev.map((c) => (c.key === key ? { ...c, collapsed: !c.collapsed } : c)));
+  };
+
+  const runPressureTick = async () => {
+    const id = callId;
+    if (!id || pressureInFlightRef.current || isSendingRef.current || isLoadingRef.current) return;
+    if (statusRef.current !== "active" && statusRef.current !== "minimized") return;
+    pressureInFlightRef.current = true;
+    try {
+      const res = await fetchPressureEvents(id, secondsRef.current * 1000);
+      const events = res?.events ?? [];
+      const nowTime = formatTimer(secondsRef.current);
+
+      if (events.length > 0) {
+        const cards: PressureCard[] = events.map((ev, i) => ({
+          ...ev,
+          key: `${ev.id}-${Date.now()}-${i}`,
+          collapsed: false,
+        }));
+        setPressureCards((prev) => [...prev, ...cards].slice(-2));
+        for (const card of cards) {
+          safeSetTimeout(() => {
+            setPressureCards((prev) => prev.map((c) => (c.key === card.key ? { ...c, collapsed: true } : c)));
+          }, PRESSURE_CARD_COLLAPSE_MS);
+        }
+        const scamEntries: TranscriptEntry[] = events.map((ev) => ({
+          sender: "scam" as const,
+          from: ev.sender,
+          text: ev.text,
+          time: nowTime,
+        }));
+        const withScam = [...transcriptRef.current, ...scamEntries];
+        transcriptRef.current = withScam;
+        setTranscript(withScam);
+        if (onPressureItem) {
+          for (const ev of events) {
+            if (ev.kind === "sms" || ev.kind === "email") onPressureItem(ev);
+          }
+        }
+      }
+
+      if (res?.reply) {
+        globalEventLogger.recordMessage("mum", res.reply, secondsRef.current * 1000);
+        const withMum: TranscriptEntry[] = [
+          ...transcriptRef.current,
+          { sender: "mum", text: res.reply, time: nowTime },
+        ];
+        transcriptRef.current = withMum;
+        setTranscript(withMum);
+        if (isSpeakerOn) {
+          audioManager.speak(
+            res.reply,
+            { emotionalState, isMuted: false },
+            () => {
+              setIsSpeaking(true);
+              isSpeakingRef.current = true;
+              stopListening();
+              setTtsEngine(audioManager.getActiveEngine());
+            },
+            () => {
+              setIsSpeaking(false);
+              isSpeakingRef.current = false;
+              if (continuousVoiceRef.current && !suggestHangupRef.current) {
+                safeSetTimeout(() => {
+                  startContinuousListening();
+                }, 300);
+              }
+            }
+          );
+        }
+      }
+
+      const applied = applyCallEvents(res?.events_raw, res?.state);
+      if (applied.sawCallEnded || res?.state?.ended) {
+        setSuggestHangup(true);
+      }
+    } catch {
+      // Best effort: the next tick retries.
+    } finally {
+      pressureInFlightRef.current = false;
+    }
+  };
+
+  const runPressureTickRef = React.useRef<() => Promise<void>>(async () => {});
+  React.useEffect(() => {
+    runPressureTickRef.current = runPressureTick;
+  });
+
+  React.useEffect(() => {
+    secondsRef.current = seconds;
+  }, [seconds]);
+
+  const isCallLive = status === "active" || status === "minimized";
+  React.useEffect(() => {
+    if (!callId || !isCallLive) return;
+    const first = window.setTimeout(() => {
+      void runPressureTickRef.current();
+    }, 1000);
+    const interval = window.setInterval(() => {
+      void runPressureTickRef.current();
+    }, PRESSURE_POLL_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(interval);
+    };
+  }, [callId, isCallLive]);
 
   // Send player's spoken advice turn to Mum (Victim Agent)
   const handleSendTurn = async (overrideText?: string) => {
@@ -822,82 +1040,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }
         suggestHangupVal = res.state.ended;
 
-        if (res.events && res.events.length > 0) {
-          for (const ev of res.events) {
-            globalEventLogger.record("mum", ev.type as any, ev.payload, seconds * 1000);
-            if (ev.type === "fact_revealed" && ev.payload?.fact_id) {
-              setDisclosedFacts((prev) => [...new Set([...prev, ev.payload.fact_id])]);
-            } else if (ev.type === "evidence_sent") {
-              if (onForwardFile) {
-                onForwardFile();
-              }
-              const evidenceData = ev.payload?.evidence;
-              if (evidenceData) {
-                const muleTruth = evidenceData.tool_truth?.semak_mule;
-                const internalEv = {
-                  mule_bank: muleTruth?.bank || "",
-                  mule_account: muleTruth?.account || "",
-                  loss_amount: escalatedLoss || initialLoss || "",
-                  victim_bank: "",
-                  isKillSwitchActive: false,
-                };
-                setInternalEvidence(internalEv);
-                if (onEvidenceCollected) onEvidenceCollected(internalEv);
-              }
-            } else if (ev.type === "call_ended") {
-              suggestHangupVal = true;
-            } else if (ev.type === "action_taken") {
-              const actPayload = ev.payload;
-              const smsAlert = actPayload?.sms_alert || actPayload?.action?.sms_alert;
-              const newLoss = typeof actPayload?.money_lost === "number"
-                ? actPayload.money_lost
-                : (typeof res.state?.money_lost === "number" ? res.state.money_lost : null);
-
-              let formattedLoss = "";
-              if (newLoss !== null && newLoss !== undefined) {
-                formattedLoss = `RM ${newLoss.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}`;
-                setEscalatedLoss(formattedLoss);
-                setIsCrisisEscalated(true);
-
-                setInternalEvidence((prev) => {
-                  const updated = {
-                    mule_bank: prev?.mule_bank || "",
-                    mule_account: prev?.mule_account || "",
-                    loss_amount: formattedLoss,
-                    victim_bank: prev?.victim_bank || "",
-                    isKillSwitchActive: prev?.isKillSwitchActive || false,
-                  };
-                  if (onEvidenceCollected) onEvidenceCollected(updated);
-                  return updated;
-                });
-              }
-
-              if (smsAlert) {
-                setBankSmsAlert(smsAlert);
-                const smsTime = formatTimer(seconds + 1);
-                setTranscript((prev) => [
-                  ...prev,
-                  {
-                    sender: "bank",
-                    text: smsAlert,
-                    time: smsTime,
-                  },
-                ]);
-              }
-            }
-          }
-        }
-        if (res.state && typeof res.state.money_lost === "number" && res.state.actions_taken && res.state.actions_taken.length > 0) {
-          const totalLoss = `RM ${res.state.money_lost.toLocaleString("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}`;
-          setEscalatedLoss(totalLoss);
-          setIsCrisisEscalated(true);
-        }
+        const { sawCallEnded } = applyCallEvents(res.events, res.state);
+        if (sawCallEnded) suggestHangupVal = true;
       } else {
         const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
           role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
@@ -1405,6 +1549,41 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 )}
               </div>
 
+              {/* Scripted scammer pressure: incoming SMS / email / call cards (max 2, collapse after 8s) */}
+              {pressureCards.length > 0 && (
+                <div data-testid="pressure-cards" className="mt-3.5 w-full max-w-sm space-y-2">
+                  {pressureCards.map((card) => {
+                    const Icon = card.kind === "sms" ? MessageSquare : card.kind === "email" ? Mail : PhoneIncoming;
+                    const label = card.kind === "sms" ? "SMS" : card.kind === "email" ? "Email" : "Incoming call";
+                    return (
+                      <button
+                        key={card.key}
+                        type="button"
+                        onClick={() => togglePressureCard(card.key)}
+                        aria-expanded={!card.collapsed}
+                        className="w-full text-left rounded-2xl border border-white/10 bg-white/[0.04] p-3 flex items-start gap-2.5 animate-in slide-in-from-top-2 fade-in duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      >
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] text-gray-300 shrink-0 border border-white/10">
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[11px] text-gray-400 flex items-center gap-1.5">
+                            <span className="font-bold text-gray-100">{card.sender}</span>
+                            <span>• {label}</span>
+                          </div>
+                          {card.subject && (
+                            <div className="text-[11px] text-gray-300 font-semibold mt-0.5">{card.subject}</div>
+                          )}
+                          <div className={`text-[11px] text-gray-200 mt-1 leading-snug ${card.collapsed ? "truncate" : ""}`}>
+                            {card.text}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Bank SMS Alert Card */}
               {bankSmsAlert && (
                 <div
@@ -1659,6 +1838,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                         <div className="flex-1 h-px bg-white/10" />
                         <span className="text-[10px] text-gray-500 whitespace-nowrap select-none">{item.text}</span>
                         <div className="flex-1 h-px bg-white/10" />
+                      </div>
+                    );
+                  }
+                  if (item.sender === "scam") {
+                    return (
+                      <div key={idx} className="flex justify-center w-full my-1">
+                        <div className="max-w-[90%] rounded-lg bg-white/[0.04] border border-white/5 px-2.5 py-1.5 text-[11px] text-gray-400 leading-snug">
+                          Mum's phone: {item.from} — {item.text}
+                        </div>
                       </div>
                     );
                   }

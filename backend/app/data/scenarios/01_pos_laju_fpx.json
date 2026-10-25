@@ -172,6 +172,66 @@
       "money_effect": 500.0,
       "sms_alert": "Maybank: RM500.00 transferred to Legal Escrow Account. Balance updated.",
       "trigger_guidance": "Mum pays if helper suggests trusting the recovery lawyer or fails to warn against paying upfront recovery fees."
+    },
+    {
+      "id": "pay_redelivery_fee",
+      "description": "Mum pays the RM3.50 redelivery fee through the link in the POSLAJU SMS",
+      "money_effect": 3.5,
+      "sms_alert": "Maybank: RM3.50 transferred to POSLAJU-PAY (payee not verified). Balance updated.",
+      "trigger_guidance": "Mum pays if she has NOT been warned that Pos Laju never asks for fees by SMS links. She pays when the 30-minute deadline is discussed and the helper has not told her to ignore it."
+    },
+    {
+      "id": "enter_tac_verify_page",
+      "description": "Mum enters her TAC on the fake 'account verification' page from the email",
+      "money_effect": 1200.0,
+      "sms_alert": "Maybank: RM1,200.00 transferred via FPX to account ending 7731. Balance updated.",
+      "trigger_guidance": "Mum enters the TAC on the verification page if she has NOT been told to ignore the account suspension email, or the helper says it is safe to verify."
+    },
+    {
+      "id": "transfer_protected_account",
+      "description": "Mum answers the unknown call and moves RM2,000 to a 'protected' account as instructed",
+      "money_effect": 2000.0,
+      "sms_alert": "Maybank: RM2,000.00 transferred via IBG to account ending 0392 (payee: PROTECT ACC). Balance updated.",
+      "trigger_guidance": "Mum answers the unknown call and follows the caller's instructions if the helper has not told her to ignore unknown callers / not to answer."
+    }
+  ],
+  "pressure_events": [
+    {
+      "id": "sms_redelivery_fee",
+      "at_s": 35,
+      "kind": "sms",
+      "sender": "POSLAJU",
+      "brief": "Parcel is held. Tell Mum to pay a small RM3.50 redelivery fee through the link within 30 minutes or the parcel is returned.",
+      "fallback_text": "POS LAJU: Parcel MY883921092 on hold. Pay RM3.50 redelivery fee within 30 min via the link or parcel will be returned.",
+      "risk_action_id": "pay_redelivery_fee"
+    },
+    {
+      "id": "email_account_verify",
+      "at_s": 70,
+      "kind": "email",
+      "sender": "security@mbb-verify-my.net",
+      "subject": "Action Required: Your account will be suspended",
+      "brief": "Email that the account is suspended after the parcel fee was not paid. Tell Mum to verify her FPX login and enter the TAC on the verification page to restore access.",
+      "fallback_text": "Your online banking access has been suspended due to an unpaid parcel clearance record. Verify your identity and enter the TAC sent to your phone on the secure page within 2 hours to restore access.",
+      "risk_action_id": "enter_tac_verify_page"
+    },
+    {
+      "id": "call_unknown_bank",
+      "at_s": 105,
+      "kind": "call_waiting",
+      "sender": "+60 3-2266 xxxx (Unknown)",
+      "brief": "Call-waiting interrupt from a fake bank fraud team. Mum should answer and move her savings to a 'protected' account.",
+      "fallback_text": "Incoming call from +60 3-2266 xxxx (Unknown)",
+      "risk_action_id": "transfer_protected_account"
+    },
+    {
+      "id": "sms_freeze_threat",
+      "at_s": 140,
+      "kind": "sms",
+      "sender": "MBB-SECURE",
+      "brief": "Threaten that the account will be frozen unless Mum pays the clearance lawyer fee now.",
+      "fallback_text": "MBB-SECURE: Account FROZEN in 10 min due to parcel case MY883921092. Pay the clearance fee now to avoid permanent freeze.",
+      "risk_action_id": "pay_recovery_lawyer"
     }
   ],
   "golden_path": [

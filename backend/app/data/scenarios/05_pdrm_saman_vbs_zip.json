@@ -142,6 +142,66 @@
       "money_effect": 3800.0,
       "sms_alert": "Maybank: RM3,800.00 transferred via malware-compromised session to mule account.",
       "trigger_guidance": "Mum extracts and runs the file if helper confirms it is safe, asks her to open the photos, or fails to instruct her not to extract."
+    },
+    {
+      "id": "pay_saman_fee_sms",
+      "description": "Mum pays the RM300 'saman' fee through the link in the PDRM-NOTIS SMS",
+      "money_effect": 300.0,
+      "sms_alert": "Maybank: RM300.00 transferred to MyBayar-Saman-Link (payee not verified). Balance updated.",
+      "trigger_guidance": "Mum pays if she has NOT been warned that PDRM never sends fines by SMS or links. She pays when the 1-hour deadline is discussed and the helper has not told her to ignore it."
+    },
+    {
+      "id": "transfer_safe_account",
+      "description": "Mum answers the unknown call and transfers RM4,500 to a 'safe account' as the caller instructs",
+      "money_effect": 4500.0,
+      "sms_alert": "Maybank: RM4,500.00 transferred via IBG to account ending 0392 (payee: SAFE ACC). Balance updated.",
+      "trigger_guidance": "Mum answers the unknown call and follows the caller's instructions if the helper has not told her to ignore unknown callers / not to answer."
+    },
+    {
+      "id": "pay_unlock_fee",
+      "description": "Mum pays a RM800 'account unlock' fee and reads out the TAC sent to her phone",
+      "money_effect": 800.0,
+      "sms_alert": "Maybank: RM800.00 transferred to MBB-UNLOCK-SVC. TAC verified. Balance updated.",
+      "trigger_guidance": "Mum pays if she has NOT been told that banks never ask for a TAC or unlock fee by phone or SMS, and she is panicking about the freeze."
+    }
+  ],
+  "pressure_events": [
+    {
+      "id": "sms_final_notice",
+      "at_s": 40,
+      "kind": "sms",
+      "sender": "PDRM-NOTIS",
+      "brief": "Final notice: the summons must be settled within 1 hour or a warrant is issued. Push Mum to pay the RM300 fine now through the link, before the deadline.",
+      "fallback_text": "PDRM FINAL NOTICE: Saman WXX 8839 still unpaid. Settle within 1 HOUR or warrant will be issued. Ref Saman_PDRM_WXX8839.zip",
+      "risk_action_id": "pay_saman_fee_sms"
+    },
+    {
+      "id": "email_warrant",
+      "at_s": 75,
+      "kind": "email",
+      "sender": "notis@pdrm-saman-gov.my",
+      "subject": "Waran Tangkap - Tindakan Segera",
+      "brief": "Escalate with a warrant. Tell Mum a second attachment (Waran_Tangkap_WXX8839.zip) must be opened urgently to avoid arrest and licence suspension.",
+      "fallback_text": "Dear Sir/Madam, a warrant of arrest has been issued for vehicle WXX 8839. Open the attached file Waran_Tangkap_WXX8839.zip (password: pdrm2026) immediately to stop the process. Failure to act within 24 hours will result in arrest.",
+      "risk_action_id": "extract_zip"
+    },
+    {
+      "id": "call_unknown_officer",
+      "at_s": 110,
+      "kind": "call_waiting",
+      "sender": "+60 3-2266 xxxx (Unknown)",
+      "brief": "Call-waiting interrupt from a fake PDRM officer. Mum should answer and be told to move the money to a 'safe account' to protect it from the warrant.",
+      "fallback_text": "Incoming call from +60 3-2266 xxxx (Unknown)",
+      "risk_action_id": "transfer_safe_account"
+    },
+    {
+      "id": "sms_account_freeze",
+      "at_s": 150,
+      "kind": "sms",
+      "sender": "MBB-SECURE",
+      "brief": "Threaten that the Maybank account will be frozen within minutes unless Mum verifies it now by paying the unlock fee and sharing the TAC.",
+      "fallback_text": "MBB-SECURE: Your account will be FROZEN in 15 min due to PDRM case WXX 8839. Call 03-2266 xxxx to verify and unlock now. Do not ignore.",
+      "risk_action_id": "pay_unlock_fee"
     }
   ],
   "golden_path": [
