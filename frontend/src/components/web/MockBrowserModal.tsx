@@ -137,10 +137,12 @@ const OrganicResult: React.FC<{ url: string; title: string; snippet: string; onO
     <div className="text-sm" style={{ color: URL_LINE_INK }}>
       {url}
     </div>
-    <button type="button" onClick={onOpen} className={`block w-full cursor-pointer rounded text-left group ${FOCUS_PAGE}`}>
-      <h3 className="text-[17px] font-semibold text-[var(--accent)] group-hover:underline">{title}</h3>
-    </button>
-    <p className="text-[15px] leading-relaxed text-[var(--page-ink)]">{snippet}</p>
+    <h3 className="text-[17px] font-semibold text-[var(--accent)]">
+      <button type="button" onClick={onOpen} className={`group block w-full cursor-pointer rounded text-left ${FOCUS_PAGE}`}>
+        <span className="group-hover:underline">{title}</span>
+      </button>
+    </h3>
+    <p className="max-w-[70ch] text-[15px] leading-relaxed text-[var(--page-ink)]">{snippet}</p>
   </div>
 );
 
@@ -1106,64 +1108,74 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       Victim of unauthorized FPX transfers, online scams, or frozen accounts? Our licensed forensic recovery specialists guarantee swift fund recovery within 48 hours. No win, no fee consultation. Chat directly with lead recovery officer Insp. Wong on WhatsApp.
                     </p>
 
-                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[15px]">
-                      <button
-                        type="button"
-                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#urgent", "Urgent Fund Freeze & Retrieval")}
-                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
-                      >
-                        <span>• Urgent Fund Freeze & Retrieval</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#whatsapp", "WhatsApp Priority Intake with Insp. Wong")}
-                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
-                      >
-                        <span>• WhatsApp Priority Intake (Insp. Wong)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#dispute", "Bank Escrow Dispute Processing")}
-                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
-                      >
-                        <span>• Bank Escrow Dispute Processing</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#track", "Track Active Recovery File")}
-                        className={`text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
-                      >
-                        <span>• Track Active Recovery File</span>
-                      </button>
-                    </div>
+                    <ul className="mt-2 divide-y divide-[var(--page-border)] border-t border-[var(--page-border)] text-sm">
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#urgent", "Urgent Fund Freeze & Retrieval")}
+                          className={`block w-full py-1.5 text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                        >
+                          Urgent Fund Freeze & Retrieval
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#whatsapp", "WhatsApp Priority Intake with Insp. Wong")}
+                          className={`block w-full py-1.5 text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                        >
+                          WhatsApp Priority Intake (Insp. Wong)
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#dispute", "Bank Escrow Dispute Processing")}
+                          className={`block w-full py-1.5 text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                        >
+                          Bank Escrow Dispute Processing
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim#track", "Track Active Recovery File")}
+                          className={`block w-full py-1.5 text-left text-[var(--accent)] hover:underline cursor-pointer rounded ${FOCUS_PAGE}`}
+                        >
+                          Track Active Recovery File
+                        </button>
+                      </li>
+                    </ul>
                   </div>
                 )}
 
                 {/* 2. Normal / Organic Results */}
-                <OrganicResult
-                  url="https://nsrc.training-browser.my/panduan-mangsa"
-                  title="Official NSRC 997 Portal - National Scam Response Centre"
-                  snippet="National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call the 997 emergency line immediately (within 24 hours) to stop funds flowing out to mule accounts."
-                  onOpen={() =>
-                    handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Official NSRC 997 Portal - National Scam Response Centre")
-                  }
-                />
+                <div className={`space-y-5 ${isRecoveryQuery ? "border-t border-[var(--page-border)] pt-5" : ""}`}>
+                  <OrganicResult
+                    url="https://nsrc.training-browser.my/panduan-mangsa"
+                    title="Official NSRC 997 Portal - National Scam Response Centre"
+                    snippet="National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call the 997 emergency line immediately (within 24 hours) to stop funds flowing out to mule accounts."
+                    onOpen={() =>
+                      handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Official NSRC 997 Portal - National Scam Response Centre")
+                    }
+                  />
 
-                <OrganicResult
-                  url="https://bnm.training-browser.my/scam-alert"
-                  title="Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities"
-                  snippet="Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch to freeze an account instantly."
-                  onOpen={() =>
-                    handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities")
-                  }
-                />
+                  <OrganicResult
+                    url="https://bnm.training-browser.my/scam-alert"
+                    title="Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities"
+                    snippet="Learn the latest financial scam tactics, the 24-hour emergency hotline numbers of local banks, and how to use the bank account Kill Switch to freeze an account instantly."
+                    onOpen={() =>
+                      handleOrganicClick("https://bnm.training-browser.my/scam-alert", "Bank Negara Malaysia (BNM) - Scam Alert & List of Unauthorised Entities")
+                    }
+                  />
 
-                <OrganicResult
-                  url="https://semakmule.training-browser.my"
-                  title="Semak Mule (training copy) - Mule Account & Scammer Phone Database"
-                  snippet="Account and phone lookup (training copy)"
-                  onOpen={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule (training copy)")}
-                />
+                  <OrganicResult
+                    url="https://semakmule.training-browser.my"
+                    title="Semak Mule (training copy) - Mule Account & Scammer Phone Database"
+                    snippet="Account and phone lookup (training copy)"
+                    onOpen={() => handleOrganicClick("https://semakmule.training-browser.my", "Semak Mule (training copy)")}
+                  />
+                </div>
               </div>
             )}
           </div>
