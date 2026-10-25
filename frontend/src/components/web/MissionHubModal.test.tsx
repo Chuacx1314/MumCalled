@@ -67,7 +67,7 @@ describe("MissionHubModal picker cards (F01-P2)", () => {
     const { container } = renderHub("post");
     const text = container.textContent ?? "";
     expect(text).not.toMatch(/Malicious|Phishing|Dropper|Hard|Normal|Reported Loss|RM 4,500/);
-    expect(text).toContain('Mum: "Hello, did you see this?"');
+    expect(text).not.toContain("Hello, did you see this?");
   });
 
   it("never shows the news source citation on cards", () => {
@@ -76,10 +76,10 @@ describe("MissionHubModal picker cards (F01-P2)", () => {
     expect(text).not.toMatch(/Verified Case Archive|CCID/);
   });
 
-  it("footer shows the neutral call label, not the scenario title, after clicking a card", () => {
+  it("marks the clicked card as the checked radio, without the scenario title", () => {
     const { container } = renderHub("post");
     fireEvent.click(screen.getByText("Call 1 of 2"));
-    expect(screen.getByText("Call 1 of 2 - Mum already paid")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Call 1 of 2/ }).getAttribute("aria-checked")).toBe("true");
     const text = container.textContent ?? "";
     expect(text).not.toContain("Pos Laju FPX Portal");
     expect(text).not.toContain("PDRM Summons ZIP");
@@ -113,6 +113,47 @@ describe("MissionHubModal controls (HUB-02, HUB-03, HUB-05)", () => {
       />
     );
     expect((screen.getByRole("button", { name: /Random/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("disables Start call while a live crawl is running", () => {
+    render(
+      <MissionHubModal
+        isOpen
+        onClose={vi.fn()}
+        scenarios={scenarios}
+        activeScenarioId="pos_laju_fpx"
+        onConfirmLaunch={vi.fn()}
+        onStartRandom={vi.fn()}
+        onGenerateScenario={vi.fn()}
+        isGenerating={true}
+        cooldownLeft={0}
+      />
+    );
+    expect((screen.getByRole("button", { name: "Start call" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("selects a card from the keyboard with Enter", () => {
+    const twoPost: ScenarioSummary[] = [
+      { ...base, id: "pos_laju_fpx", title: "Pos Laju FPX Portal", title_en: "Pos Laju FPX Portal", phase: "post_incident" },
+      { ...base, id: "pos_laju_two", title: "Pos Laju Two", title_en: "Pos Laju Two", phase: "post_incident" },
+    ];
+    render(
+      <MissionHubModal
+        isOpen
+        onClose={vi.fn()}
+        scenarios={twoPost}
+        activeScenarioId="pos_laju_fpx"
+        onConfirmLaunch={vi.fn()}
+        onStartRandom={vi.fn()}
+        onGenerateScenario={vi.fn()}
+        isGenerating={false}
+        cooldownLeft={0}
+      />
+    );
+    const radios = screen.getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    fireEvent.keyDown(radios[1], { key: "Enter" });
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
   });
 });
 
