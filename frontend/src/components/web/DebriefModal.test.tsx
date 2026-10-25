@@ -428,12 +428,13 @@ describe("Training certificate wording and stable ID (F08-P5)", () => {
 
     const text = screen.getByTestId("certificate").textContent ?? "";
     expect(text).toContain("Training Completion Certificate");
-    expect(text).toContain("Training copy - not an official document");
+    expect(text).toContain("Training copy");
+    expect(text).toContain("Issued by this simulator. Not an official document, accreditation or qualification.");
     expect(text).not.toMatch(/CCID VERIFIED/);
     expect(text).not.toMatch(/accredited/i);
     expect(text).not.toMatch(/00:45/);
     expect(text).not.toMatch(/Golden Window/);
-    expect(text).toContain('Completed the "Pos Laju Parcel Tax" training call with all 5 milestones reached in 01:30.');
+    expect(text).toContain('Completed the "Pos Laju Parcel Tax" training call in 01:30.');
     expect(within(screen.getByTestId("certificate")).getByText("01:30")).toBeDefined();
   });
 
@@ -444,7 +445,20 @@ describe("Training certificate wording and stable ID (F08-P5)", () => {
     const cert = screen.getByTestId("certificate");
     expect(within(cert).queryByText(/Response Time/)).toBeNull();
     expect(cert.textContent ?? "").not.toMatch(/00:45/);
-    expect(cert.textContent ?? "").toContain("with all 5 milestones reached.");
+    expect(cert.textContent ?? "").toContain('Completed the "Pos Laju Parcel Tax" training call.');
+  });
+
+  it("is a selectable, named dialog that takes focus on open", async () => {
+    render(modal());
+    await openCertificate();
+
+    const cert = screen.getByTestId("certificate");
+    expect(cert.getAttribute("role")).toBe("dialog");
+    expect(cert.getAttribute("aria-labelledby")).toBe("cert-title");
+    expect(cert.className).toContain("select-text");
+    expect(cert.parentElement?.className).not.toContain("select-none");
+    expect(within(cert).getByRole("button", { name: "Close certificate" })).toBeDefined();
+    expect(document.activeElement).toBe(cert);
   });
 
   it("keeps the certificate ID the same across re-renders", async () => {
