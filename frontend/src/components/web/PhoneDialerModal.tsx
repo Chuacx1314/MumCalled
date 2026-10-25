@@ -211,7 +211,7 @@ export const PhoneDialerModal: React.FC<PhoneDialerModalProps> = ({
           <button
             onClick={handleCall}
             aria-disabled={!dialed}
-            className={`w-[70px] h-[70px] rounded-full flex items-center justify-center bg-[#00a884] hover:bg-[#06cf9c] text-white shadow-md active:scale-90 cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 ${
+            className={`w-[70px] h-[70px] rounded-full flex items-center justify-center bg-[#00a884] hover:brightness-90 text-white shadow-md active:scale-90 cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 ${
               dialed ? "" : "opacity-50"
             }`}
             title="Call"
