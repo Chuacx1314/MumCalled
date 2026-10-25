@@ -558,6 +558,20 @@ export async function startCall(scenarioId: string): Promise<StartCallResponse> 
   return res.json();
 }
 
+export async function resumeCall(callId: string): Promise<CallState> {
+  const res = await fetch(`${API_BASE}/api/calls/${callId}/resume`, {
+    method: "POST",
+    headers: getHeaders(),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Resume call failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
 export async function sendCallMessage(
   callId: string,
   message: string,
