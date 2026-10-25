@@ -81,7 +81,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   };
 
   return (
-    <div className="relative flex flex-1 flex-col h-full bg-[#0b141a] text-[#e9edef] select-none min-w-0 overflow-hidden">
+    <div className="relative flex flex-1 flex-col h-full bg-[#0b141a] text-[#e9edef] min-w-0 overflow-hidden">
       {/* WhatsApp Chat Doodle Wallpaper Layer (Pinned behind content) */}
       <div
         className="pointer-events-none absolute inset-0 z-0 bg-repeat opacity-[0.06]"

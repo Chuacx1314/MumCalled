@@ -121,7 +121,7 @@ describe("PastCallsModal", () => {
       },
     });
 
-    const skillCard = (name: string) => screen.getByText(name).closest("div.rounded-xl") as HTMLElement;
+    const skillCard = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
 
     const renderWith = (records: PastCallRecord[]) => {
       vi.spyOn(pastCallsService, "getPastCalls").mockReturnValue(records);
@@ -215,7 +215,7 @@ describe("PastCallsModal", () => {
       expect(screen.queryByText(/Duration:/)).toBeNull();
       expect(screen.queryByText(/00:00/)).toBeNull();
       // The rest of the row is still there.
-      expect(screen.getAllByText(/Key Step:/)).toHaveLength(2);
+      expect(screen.getAllByText(/Key step:/i)).toHaveLength(2);
     });
 
     it("shows a plus trend on the later call and nothing on the first call", () => {

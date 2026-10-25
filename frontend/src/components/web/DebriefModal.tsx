@@ -13,7 +13,6 @@ import {
   Quote,
   Lightbulb,
   Printer,
-  MessageSquare,
   Send,
 } from "lucide-react";
 import {
@@ -228,39 +227,39 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
         };
       case "SSS":
         return {
-          glow: "border-amber-400/50 bg-gradient-to-r from-amber-950/50 via-emerald-950/40 to-amber-950/50 text-amber-300 ring-2 ring-amber-400/40 shadow-amber-500/20",
-          badgeColor: "bg-amber-400 text-black font-extrabold shadow-lg shadow-amber-500/50",
-          titleColor: "text-amber-300",
+          glow: "border-white/10 bg-white/[0.03] text-[#d8bd86]",
+          badgeColor: "bg-[#c9a35f] text-black font-extrabold shadow-lg",
+          titleColor: "text-[#d8bd86]",
         };
       case "SS":
         return {
-          glow: "border-emerald-400/50 bg-emerald-950/40 text-emerald-300 ring-1 ring-emerald-400/40 shadow-emerald-500/20",
-          badgeColor: "bg-[#25D366] text-black font-extrabold shadow-lg shadow-emerald-500/40",
-          titleColor: "text-emerald-300",
+          glow: "border-white/10 bg-white/[0.04] text-[#8cc7ad]",
+          badgeColor: "bg-[#00a884] text-black font-extrabold shadow-lg",
+          titleColor: "text-[#8cc7ad]",
         };
       case "S":
         return {
-          glow: "border-teal-400/50 bg-teal-950/40 text-teal-300 ring-1 ring-teal-400/30",
-          badgeColor: "bg-teal-400 text-black font-bold",
-          titleColor: "text-teal-300",
+          glow: "border-white/10 bg-white/[0.04] text-[#8cc7ad]",
+          badgeColor: "bg-[#5fae8c] text-black font-bold",
+          titleColor: "text-[#8cc7ad]",
         };
       case "A":
         return {
-          glow: "border-blue-500/40 bg-blue-950/40 text-blue-300 ring-1 ring-blue-500/30",
-          badgeColor: "bg-blue-400 text-black font-bold",
-          titleColor: "text-blue-300",
+          glow: "border-white/10 bg-white/[0.04] text-[#a8bccb]",
+          badgeColor: "bg-[#7f9bb0] text-black font-bold",
+          titleColor: "text-[#a8bccb]",
         };
       case "B":
         return {
-          glow: "border-amber-500/40 bg-amber-950/40 text-amber-300 ring-1 ring-amber-500/30",
-          badgeColor: "bg-amber-400 text-black font-bold",
-          titleColor: "text-amber-300",
+          glow: "border-white/10 bg-white/[0.04] text-[#d8bd86]",
+          badgeColor: "bg-[#c9a35f] text-black font-bold",
+          titleColor: "text-[#d8bd86]",
         };
       default:
         return {
-          glow: "border-rose-500/40 bg-rose-950/40 text-rose-300 ring-1 ring-rose-500/30",
-          badgeColor: "bg-rose-500 text-white font-bold",
-          titleColor: "text-rose-400",
+          glow: "border-white/10 bg-white/[0.04] text-[#e2a0a0]",
+          badgeColor: "bg-[#c97575] text-white font-bold",
+          titleColor: "text-[#e2a0a0]",
         };
     }
   };
@@ -275,29 +274,24 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const showHeroDuration = Boolean(heroDurationText) && heroDurationText !== "00:00";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in select-none">
-      <div className="relative flex flex-col max-h-[92vh] w-full max-w-xl rounded-3xl border border-emerald-500/30 bg-[#121b22] text-white shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
+      <div className="relative flex flex-col max-h-[92vh] w-full max-w-xl rounded-3xl border border-white/10 bg-[#121b22] text-white shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4 bg-[#182229]">
-          <div className="flex items-center space-x-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-[#25D366] ring-1 ring-emerald-500/30">
-              <Award className="h-5 w-5" />
+        <div className="flex items-start justify-between border-b border-white/10 px-6 pt-5 pb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-lg font-semibold text-gray-100">
+                Incident Response Debrief
+              </h3>
+              {phase === "pre_incident" && (
+                <span className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-gray-300">
+                  Pre-Incident Defense
+                </span>
+              )}
             </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-gray-100">
-                  Incident Response Debrief
-                </h3>
-                {phase === "pre_incident" && (
-                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-[#25D366]">
-                    Pre-Incident Defense
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-gray-400">
-                Call review (training)
-              </p>
-            </div>
+            <p className="mt-0.5 text-sm text-gray-400">
+              Call review (training)
+            </p>
           </div>
           <button
             onClick={onClose}
@@ -308,17 +302,17 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-7">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-16 space-y-3">
-              <Loader2 className="h-8 w-8 animate-spin text-[#25D366]" />
+              <Loader2 className="h-8 w-8 animate-spin text-[#00a884]" />
               <p className="text-xs text-gray-400">
                 Reviewing your call...
               </p>
             </div>
           ) : (!conversationHistory || conversationHistory.length === 0) && !data && !debriefEval ? (
             <div className="rounded-2xl border border-white/10 bg-[#182229] p-8 text-center space-y-3">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a884]/20 text-[#25D366]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a884]/20 text-[#00a884]">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <h4 className="text-sm font-bold text-gray-200">
@@ -329,12 +323,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               </p>
             </div>
           ) : error && !data && !debriefEval ? (
-            <div className="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 text-center">
-              <AlertTriangle className="h-6 w-6 text-rose-400 mx-auto mb-2" />
-              <p className="text-xs text-rose-300 font-semibold mb-2">{error}</p>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-center">
+              <AlertTriangle className="h-6 w-6 text-[#e2a0a0] mx-auto mb-2" />
+              <p className="text-xs text-[#e2a0a0] font-semibold mb-2">{error}</p>
               <button
                 onClick={loadDebrief}
-                className="inline-flex items-center space-x-1.5 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/30 transition"
+                className="inline-flex items-center space-x-1.5 rounded-lg bg-white/[0.04] px-3 py-1.5 text-xs text-[#e2a0a0] hover:bg-white/[0.04] transition"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Retry Evaluation</span>
@@ -343,48 +337,38 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           ) : (
             <>
               {/* Tactical Tier Hero Banner (SSS / SS / S / A / B / C) */}
-              <div
-                className={`flex items-center justify-between rounded-2xl border p-4 shadow-xl ${tierTheme.glow}`}
-              >
-                <div className="flex items-center space-x-4">
-                  {/* Glowing Hero Rank Emblem */}
-                  <div className="relative flex items-center justify-center">
-                    <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center bg-black/60 border border-white/20 shadow-2xl">
-                      <span data-testid="hero-tier" className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.6)]">
-                        {tier}
-                      </span>
-                    </div>
-                  </div>
+              <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-5">
+                <div className="flex items-end gap-4">
+                  {/* Grade letter: the largest thing on the page */}
+                  <span data-testid="hero-tier" className={`text-6xl font-semibold leading-none tabular-nums ${tierTheme.titleColor}`}>
+                    {tier}
+                  </span>
 
                   {/* The only heading in the hero: the outcome in plain words */}
-                  <h4 data-testid="hero-outcome" className={`text-base sm:text-lg font-extrabold ${tierTheme.titleColor}`}>
-                    {(data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
-                  </h4>
-                </div>
-
-                {showHeroDuration && (
-                  <div className="text-right text-xs space-y-1">
-                    <div className="flex items-center justify-end space-x-1 text-gray-300">
-                      <Clock className="h-3.5 w-3.5 text-gray-400" />
-                      <span>
+                  <div className="pb-1">
+                    <h4 data-testid="hero-outcome" className="text-xl font-semibold text-gray-100">
+                      {(data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
+                    </h4>
+                    {showHeroDuration && (
+                      <p className="mt-1 text-sm text-gray-400">
                         {"Duration: "}
-                        <strong data-testid="hero-duration" className="text-white">{heroDurationText}</strong>
-                      </span>
-                    </div>
+                        <span data-testid="hero-duration" className="tabular-nums text-gray-200">{heroDurationText}</span>
+                      </p>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
 
               {/* Harmful Advice Alert Banner */}
               {debriefEval?.harmful_advice && debriefEval.harmful_advice.length > 0 && (
-                <div className="rounded-2xl border border-rose-500/50 bg-rose-950/30 p-3.5 space-y-2">
-                  <div className="flex items-center space-x-2 text-rose-400">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 space-y-2">
+                  <div className="flex items-center space-x-2 text-[#e2a0a0]">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <h4 className="text-xs font-bold uppercase tracking-wide">
+                    <h4 className="text-sm font-semibold">
                       Harmful Advice Identified
                     </h4>
                   </div>
-                  <ul className="space-y-1 pl-6 list-disc text-xs text-rose-200">
+                  <ul className="space-y-1 pl-6 list-disc text-xs text-gray-300">
                     {debriefEval.harmful_advice.map((item, idx) => (
                       <li key={idx} className="leading-relaxed">
                         {item}
@@ -396,14 +380,14 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
               {/* Repeated Mistakes Alert Banner */}
               {debriefEval?.repeated_mistakes && debriefEval.repeated_mistakes.length > 0 && (
-                <div className="rounded-2xl border border-amber-500/50 bg-amber-950/30 p-3.5 space-y-2">
-                  <div className="flex items-center space-x-2 text-amber-400">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 space-y-2">
+                  <div className="flex items-center space-x-2 text-[#d8bd86]">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <h4 className="text-xs font-bold uppercase tracking-wide">
+                    <h4 className="text-sm font-semibold">
                       Repeated from earlier calls
                     </h4>
                   </div>
-                  <ul className="space-y-1 pl-6 list-disc text-sm text-amber-200">
+                  <ul className="space-y-1 pl-6 list-disc text-sm text-gray-200">
                     {debriefEval.repeated_mistakes.map((item, idx) => (
                       <li key={idx} className="leading-relaxed">
                         {cleanRepeatedMistake(item)}
@@ -415,33 +399,30 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
               {/* Debrief Agent Critique: Key Corrections (2-3 items) */}
               {debriefEval?.critique && debriefEval.critique.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex items-center space-x-2 border-b border-white/10 pb-2">
-                    <Lightbulb className="h-4 w-4 text-amber-400" />
-                    <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
-                      Debrief Critique (Key Corrections)
-                    </h4>
-                  </div>
+                <section className="space-y-3">
+                  <h4 className="text-base font-semibold text-gray-100">
+                    Debrief Critique (Key Corrections)
+                  </h4>
                   <div className="space-y-2.5">
                     {debriefEval.critique.map((crit, idx) => (
                       <div
                         key={idx}
-                        className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-3.5 space-y-2"
+                        className="rounded-xl border border-white/10 p-4 space-y-2"
                       >
                         {/* Order: timestamp, mistake, what to do instead, skipped check, source */}
-                        <span className="inline-block font-mono text-xs font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30">
+                        <span className="block font-mono text-xs text-gray-400">
                           {crit.time_formatted || "00:00"}
                         </span>
-                        <div className="text-[15px] leading-relaxed text-gray-100">
+                        <div className="text-[15px] font-medium leading-relaxed text-gray-100">
                           {crit.what_happened}
                         </div>
-                        <div className="text-sm leading-relaxed text-emerald-300">
-                          <span className="font-bold text-[#25D366]">What to do instead: </span>
+                        <div className="text-sm leading-relaxed text-gray-200">
+                          <span className="font-bold text-[#00a884]">What to do instead: </span>
                           {crit.what_to_do_instead}
                         </div>
                         {crit.skipped_check_result && (
-                          <div className="mt-1.5 rounded-xl border border-cyan-500/30 bg-cyan-950/30 p-2 text-sm text-cyan-200">
-                            <span className="font-bold text-cyan-400">Skipped check would have shown: </span>
+                          <div className="mt-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-sm text-gray-300">
+                            <span className="font-bold text-[#a8bccb]">Skipped check would have shown: </span>
                             {cleanSkippedResult(crit.skipped_check_result)}
                           </div>
                         )}
@@ -454,53 +435,41 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                       </div>
                     ))}
                   </div>
-                </div>
+                </section>
               )}
 
               {/* Golden Path Milestones Section (Deterministic) */}
               {debriefEval?.milestones && debriefEval.milestones.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                    <div className="flex items-center space-x-2">
-                      <ShieldCheck className="h-4 w-4 text-[#25D366]" />
-                      <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
-                        Golden Path Milestones
-                      </h4>
-                    </div>
-                    <span className="text-xs font-mono text-gray-400">
+                <section className="space-y-3">
+                  <div className="flex items-baseline justify-between">
+                    <h4 className="text-base font-semibold text-gray-100">
+                      Golden Path Milestones
+                    </h4>
+                    <span className="text-sm tabular-nums text-gray-400">
                       {debriefEval.reached_count}/{debriefEval.total_milestones} Reached
                       {debriefEval.late_count > 0 && ` • ${debriefEval.late_count} Late`}
                     </span>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="rounded-xl border border-white/10 divide-y divide-white/10">
                     {debriefEval.milestones.map((m) => {
                       const isReached = m.status === "reached";
                       const isLate = m.status === "late";
                       const isMissed = m.status === "missed";
 
                       return (
-                        <div
-                          key={m.id}
-                          className={`rounded-2xl border p-3.5 transition ${
-                            isReached
-                              ? "border-emerald-500/30 bg-emerald-950/20"
-                              : isLate
-                              ? "border-amber-500/30 bg-amber-950/20"
-                              : "border-rose-500/30 bg-rose-950/20"
-                          }`}
-                        >
+                        <div key={m.id} className="px-4 py-3">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-start space-x-2">
                               {isReached ? (
-                                <CheckCircle2 className="h-4 w-4 text-[#25D366] shrink-0 mt-0.5" />
+                                <CheckCircle2 className="h-4 w-4 text-[#00a884] shrink-0 mt-0.5" />
                               ) : isLate ? (
-                                <Clock className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                                <Clock className="h-4 w-4 text-[#d8bd86] shrink-0 mt-0.5" />
                               ) : (
-                                <XCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                                <XCircle className="h-4 w-4 text-[#e2a0a0] shrink-0 mt-0.5" />
                               )}
                               <div>
-                                <div className="text-xs font-bold text-gray-100">{m.goal}</div>
+                                <div className="text-sm font-semibold text-gray-100">{m.goal}</div>
                                 {m.details && (
                                   <p className="mt-1 text-sm text-gray-300 leading-relaxed">
                                     {m.details}
@@ -518,12 +487,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                             {/* Status Badge */}
                             <div className="shrink-0 text-right">
                               <span
-                                className={`inline-flex items-center space-x-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                                  isReached
-                                    ? "bg-emerald-500/20 text-[#25D366] border border-emerald-500/30"
-                                    : isLate
-                                    ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                                    : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                                className={`text-xs font-semibold tabular-nums ${
+                                  isReached ? "text-[#8cc7ad]" : isLate ? "text-[#d8bd86]" : "text-[#e2a0a0]"
                                 }`}
                               >
                                 {isReached && (
@@ -545,20 +510,17 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                       );
                     })}
                   </div>
-                </div>
+                </section>
               )}
 
               {/* Count-Up Call Timeline Section */}
               {debriefEval?.timeline && debriefEval.timeline.length > 0 && (
-                <div className="space-y-3 pt-2">
-                  <div className="flex items-center space-x-2 border-b border-white/10 pb-2">
-                    <Clock className="h-4 w-4 text-[#25D366]" />
-                    <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
-                      Call Timeline (From Call Answer)
-                    </h4>
-                  </div>
+                <section className="space-y-3">
+                  <h4 className="text-base font-semibold text-gray-100">
+                    Call Timeline (From Call Answer)
+                  </h4>
 
-                  <div className="relative border-l border-white/15 ml-3 pl-4 space-y-3">
+                  <div className="relative border-l border-white/15 ml-1.5 pl-4 space-y-3">
                     {debriefEval.timeline.map((item, idx) => {
                       const isHelper = item.actor === "helper";
                       const isMum = item.actor === "mum";
@@ -570,35 +532,35 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                           <div
                             className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#121b22] ${
                               isHelper
-                                ? "bg-[#25D366]"
+                                ? "bg-[#00a884]"
                                 : isMum
-                                ? "bg-amber-400"
+                                ? "bg-[#c9a35f]"
                                 : isHotline
-                                ? "bg-cyan-400"
+                                ? "bg-[#7f9bb0]"
                                 : "bg-gray-400"
                             }`}
                           />
 
-                          <div className="rounded-xl border border-white/5 bg-[#182229]/80 p-2.5 hover:border-white/15 transition">
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="font-mono text-xs font-bold text-emerald-400 bg-black/40 px-1.5 py-0.5 rounded">
+                          <div>
+                            <div className="flex items-baseline gap-2">
+                              <span className="font-mono text-xs text-gray-400">
                                 {item.time_formatted}
                               </span>
                               <span
-                                className={`text-xs uppercase font-bold tracking-wider px-1.5 py-0.5 rounded ${
+                                className={`text-xs font-semibold capitalize ${
                                   isHelper
-                                    ? "text-[#25D366] bg-emerald-500/10"
+                                    ? "text-[#8cc7ad]"
                                     : isMum
-                                    ? "text-amber-300 bg-amber-500/10"
+                                    ? "text-[#d8bd86]"
                                     : isHotline
-                                    ? "text-cyan-300 bg-cyan-500/10"
-                                    : "text-gray-400 bg-white/5"
+                                    ? "text-[#a8bccb]"
+                                    : "text-gray-400"
                                 }`}
                               >
                                 {item.actor}
                               </span>
                             </div>
-                            <p className="text-xs text-gray-200 leading-relaxed font-sans">
+                            <p className="mt-0.5 text-sm text-gray-200 leading-relaxed">
                               {item.description}
                             </p>
                           </div>
@@ -606,21 +568,18 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                       );
                     })}
                   </div>
-                </div>
+                </section>
               )}
 
               {/* Ask Debrief Agent Question Box (Always Available) */}
-              <div className="rounded-2xl border border-emerald-500/30 bg-[#162127] p-4 space-y-3 shadow-lg">
-                <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                  <div className="flex items-center space-x-2">
-                    <MessageSquare className="h-4 w-4 text-[#25D366]" />
-                    <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wide">
-                      Ask Debrief Agent (About This Call)
-                    </h4>
-                  </div>
-                  <span className="text-xs text-gray-400 font-mono">
-                    Grounded in Event Log & Golden Path
-                  </span>
+              <section className="rounded-xl border border-white/10 p-4 space-y-3">
+                <div>
+                  <h4 className="text-base font-semibold text-gray-100">
+                    Ask Debrief Agent (About This Call)
+                  </h4>
+                  <p className="mt-0.5 text-xs text-gray-400">
+                    Answers come from this call's event log and the golden path.
+                  </p>
                 </div>
 
                 {/* Q&A History */}
@@ -629,11 +588,11 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     {qaHistory.map((item, idx) => (
                       <div key={idx} className="space-y-1.5 text-xs">
                         <div className="flex items-start space-x-2">
-                          <span className="font-bold text-[#25D366] shrink-0 font-mono">Q:</span>
+                          <span className="font-bold text-[#00a884] shrink-0 font-mono">Q:</span>
                           <span className="text-gray-200 font-semibold">{item.question}</span>
                         </div>
                         <div className="rounded-xl border border-white/5 bg-black/40 p-2.5 text-xs text-gray-300 leading-relaxed ml-4">
-                          <span className="font-bold text-amber-300 mr-1.5">Debrief Agent:</span>
+                          <span className="font-bold text-[#d8bd86] mr-1.5">Debrief Agent:</span>
                           {item.answer}
                         </div>
                       </div>
@@ -650,12 +609,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                       onChange={(e) => setCurrentQuestion(e.target.value)}
                       placeholder="Ask a question about your call..."
                       disabled={isAsking}
-                      className="flex-1 rounded-xl border border-white/10 bg-[#0d1418] px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:border-[#25D366] focus:outline-none transition disabled:opacity-50"
+                      className="flex-1 rounded-xl border border-white/10 bg-[#0d1418] px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:border-[#00a884] focus:outline-none transition disabled:opacity-50"
                     />
                     <button
                       type="submit"
                       disabled={isAsking || !currentQuestion.trim()}
-                      className="flex items-center space-x-1.5 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-black transition hover:bg-[#128C7E] disabled:opacity-40 disabled:cursor-not-allowed shadow-md shrink-0 cursor-pointer"
+                      className="flex items-center space-x-1.5 rounded-xl bg-[#00a884] px-4 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] disabled:opacity-40 disabled:cursor-not-allowed shadow-md shrink-0 cursor-pointer"
                     >
                       {isAsking ? (
                         <>
@@ -671,16 +630,16 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     </button>
                   </div>
                   {qaError && (
-                    <p className="text-xs text-rose-400 font-medium pl-1">{qaError}</p>
+                    <p className="text-xs text-[#e2a0a0] font-medium pl-1">{qaError}</p>
                   )}
                 </form>
-              </div>
+              </section>
 
               {/* AI Debrief Tactical Appraisal */}
               {data?.debrief_summary && (
                 <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5">
-                  <div className="flex items-center space-x-2 text-xs font-bold text-gray-200 mb-1.5">
-                    <Quote className="h-4 w-4 text-[#25D366]" />
+                  <div className="flex items-center space-x-2 text-base font-semibold text-gray-100 mb-1.5">
+                    <Quote className="h-4 w-4 text-[#00a884]" />
                     <span>Tactical After-Action Review</span>
                   </div>
                   <p className="text-sm leading-relaxed text-gray-300">
@@ -692,7 +651,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               {/* Rubric Criteria Breakdown (Qualitative Badges) */}
               {hasRubric && (
               <div className="space-y-2.5">
-                <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wide">
+                <h4 className="text-base font-semibold text-gray-100">
                   {phase === "pre_incident"
                     ? "Pre-Incident Defense Rubric:"
                     : "Post-Incident Containment Rubric:"}
@@ -713,20 +672,20 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                         key={crit.id}
                         className={`rounded-2xl border p-3.5 transition ${
                           isExcellent || isEffective
-                            ? "border-emerald-500/30 bg-emerald-950/15"
+                            ? "border-white/10 bg-white/[0.04]"
                             : isPartial
-                            ? "border-amber-500/30 bg-amber-950/15"
-                            : "border-rose-500/30 bg-rose-950/15"
+                            ? "border-white/10 bg-white/[0.04]"
+                            : "border-white/10 bg-white/[0.04]"
                         }`}
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-2">
                             {isExcellent || isEffective ? (
-                              <CheckCircle2 className="h-4 w-4 text-[#25D366] shrink-0" />
+                              <CheckCircle2 className="h-4 w-4 text-[#00a884] shrink-0" />
                             ) : isPartial ? (
-                              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+                              <AlertTriangle className="h-4 w-4 text-[#d8bd86] shrink-0" />
                             ) : (
-                              <XCircle className="h-4 w-4 text-rose-400 shrink-0" />
+                              <XCircle className="h-4 w-4 text-[#e2a0a0] shrink-0" />
                             )}
                             <span className="text-xs font-bold text-gray-100">
                               {displayTitle}
@@ -737,13 +696,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                               isExcellent || isEffective
-                                ? "bg-emerald-500/20 text-[#25D366] border border-emerald-500/30"
+                                ? "bg-white/[0.04] text-[#00a884] border border-white/10"
                                 : isPartial
-                                ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                                : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                                ? "bg-white/[0.04] text-[#d8bd86] border border-white/10"
+                                : "bg-white/[0.04] text-[#e2a0a0] border border-white/10"
                             }`}
                           >
-                            [{badgeLabel}]
+                            {badgeLabel.charAt(0) + badgeLabel.slice(1).toLowerCase()}
                           </span>
                         </div>
 
@@ -770,14 +729,14 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               {/* Actionable Tips */}
               {data?.actionable_tips && data.actionable_tips.length > 0 && (
                 <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5 space-y-2">
-                  <div className="flex items-center space-x-2 text-xs font-bold text-gray-200">
-                    <Lightbulb className="h-4 w-4 text-yellow-400" />
+                  <div className="flex items-center space-x-2 text-base font-semibold text-gray-100">
+                    <Lightbulb className="h-4 w-4 text-[#d8bd86]" />
                     <span>Defense tips</span>
                   </div>
                   <div className="space-y-1.5 text-sm text-gray-300">
                     {data.actionable_tips.map((tip, idx) => (
                       <div key={idx} className="flex items-start space-x-2">
-                        <span className="text-[#25D366] font-bold">•</span>
+                        <span className="text-[#00a884] font-bold">•</span>
                         <span className="leading-relaxed">{tip}</span>
                       </div>
                     ))}
@@ -795,7 +754,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               onClick={onClose}
               className="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-gray-300 hover:bg-white/10 transition"
             >
-              Back to Transcript
+              Back to chat
             </button>
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -805,9 +764,9 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   setCertId(`0x${Date.now().toString(16).toUpperCase()}`);
                   setIsCertModalOpen(true);
                 }}
-                className="flex items-center space-x-1.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition shadow-md active:scale-95 cursor-pointer"
+                className="flex items-center space-x-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-bold text-[#d8bd86] hover:bg-white/[0.04] transition shadow-md active:scale-95 cursor-pointer"
               >
-                <Award className="h-4 w-4 text-amber-400" />
+                <Award className="h-4 w-4 text-[#d8bd86]" />
                 <span>Generate Defense Certificate</span>
               </button>
             )}
@@ -821,7 +780,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 </button>
                 <button
                   onClick={onRetry}
-                  className="flex items-center space-x-1.5 rounded-xl bg-[#25D366] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#128C7E] shadow-lg active:scale-95"
+                  className="flex items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] shadow-lg active:scale-95"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Try this call again</span>
@@ -833,11 +792,11 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   onClick={onClose}
                   className="rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition"
                 >
-                  Back to Transcript
+                  Back to chat
                 </button>
                 <button
                   onClick={onRestart}
-                  className="flex items-center space-x-1.5 rounded-xl bg-[#25D366] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#128C7E] shadow-lg active:scale-95"
+                  className="flex items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] shadow-lg active:scale-95"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Choose another scenario</span>
@@ -851,7 +810,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
       {/* Training completion certificate modal (not an official document) */}
       {isCertModalOpen && allMilestonesReached && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in select-none">
-          <div data-testid="certificate" className="relative w-full max-w-2xl rounded-3xl border-2 border-amber-400/50 bg-gradient-to-b from-[#131f24] via-[#0d161a] to-[#070c0e] p-6 sm:p-8 text-white shadow-[0_0_60px_rgba(245,158,11,0.25)] flex flex-col justify-between">
+          <div data-testid="certificate" className="relative w-full max-w-2xl rounded-3xl border-2 border-white/10 bg-white/[0.03] p-6 sm:p-8 text-white flex flex-col justify-between">
             {/* Top Close Button */}
             <button
               onClick={() => setIsCertModalOpen(false)}
@@ -861,12 +820,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             </button>
 
             {/* Certificate Header Banner */}
-            <div className="text-center space-y-1.5 border-b border-amber-400/20 pb-4">
-              <div className="inline-flex items-center space-x-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-mono tracking-widest text-amber-300 uppercase">
-                <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+            <div className="text-center space-y-1.5 border-b border-white/10 pb-4">
+              <div className="inline-flex items-center space-x-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-mono text-[#d8bd86]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#d8bd86]" />
                 <span>Training copy - not an official document</span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-black tracking-wider text-amber-200 uppercase font-serif">
+              <h2 className="text-xl sm:text-2xl font-black text-[#d8bd86] font-serif">
                 Training Completion Certificate
               </h2>
               <p className="text-xs text-gray-400">
@@ -878,7 +837,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <div className="my-5 space-y-4">
               <div className="text-center space-y-1">
                 <p className="text-xs text-gray-400 italic">This is proudly awarded to:</p>
-                <p className="text-base sm:text-lg font-bold text-amber-300 font-mono tracking-wide">
+                <p className="text-base sm:text-lg font-bold text-[#d8bd86] font-mono">
                   Family Cyber Shield Trainee
                 </p>
                 <p className="text-xs text-gray-300 leading-relaxed max-w-lg mx-auto pt-1">
@@ -888,39 +847,39 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
               {/* Performance Metrics Cards */}
               <div className={`grid ${hasCertDuration ? "grid-cols-3" : "grid-cols-2"} gap-2.5 pt-2`}>
-                <div className="rounded-2xl border border-amber-400/30 bg-amber-950/20 p-3 text-center">
-                  <span className="text-xs text-gray-400 uppercase font-semibold block">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-center">
+                  <span className="text-xs text-gray-400 font-semibold block">
                     Tactical Grade
                   </span>
-                  <span className="text-2xl font-black text-amber-300 font-mono mt-0.5 block">
+                  <span className="text-2xl font-black text-[#d8bd86] font-mono mt-0.5 block">
                     Grade {tier}
                   </span>
-                  <span className="text-xs text-emerald-400 font-mono">
+                  <span className="text-xs text-[#8cc7ad] font-mono">
                     Line Secured
                   </span>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-center">
-                  <span className="text-xs text-gray-400 uppercase font-semibold block">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-center">
+                  <span className="text-xs text-gray-400 font-semibold block">
                     Milestones Reached
                   </span>
-                  <span className="text-lg sm:text-xl font-black text-emerald-300 font-mono mt-0.5 block">
+                  <span className="text-lg sm:text-xl font-black text-[#8cc7ad] font-mono mt-0.5 block">
                     {reachedMilestones.length}/{debriefMilestones.length}
                   </span>
-                  <span className="text-xs text-emerald-400 font-mono">
+                  <span className="text-xs text-[#8cc7ad] font-mono">
                     From this call's debrief
                   </span>
                 </div>
 
                 {hasCertDuration && (
                   <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
-                    <span className="text-xs text-gray-400 uppercase font-semibold block">
+                    <span className="text-xs text-gray-400 font-semibold block">
                       Call Duration
                     </span>
                     <span className="text-lg sm:text-xl font-black text-gray-200 font-mono mt-0.5 block">
                       {heroDuration}
                     </span>
-                    <span className="text-xs text-cyan-400 font-mono">
+                    <span className="text-xs text-[#a8bccb] font-mono">
                       From call log
                     </span>
                   </div>
@@ -929,13 +888,13 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
               {/* Milestones actually reached in this call (from debrief data) */}
               <div className="rounded-2xl border border-white/10 bg-black/40 p-3.5 space-y-1.5 text-xs">
-                <span className="text-xs uppercase font-bold text-gray-400 tracking-wider block mb-1">
+                <span className="text-xs font-bold text-gray-400 block mb-1">
                   Milestones Reached In This Call:
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-gray-300">
                   {reachedMilestones.map((m) => (
                     <div key={m.id} className="flex items-start space-x-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#25D366] shrink-0 mt-px" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#00a884] shrink-0 mt-px" />
                       <span>{m.goal}</span>
                     </div>
                   ))}
@@ -944,9 +903,9 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             </div>
 
             {/* Certificate Footer Stamp & Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-amber-400/20 pt-4 gap-3">
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-white/10 pt-4 gap-3">
               <div className="text-left text-xs text-gray-400 font-mono space-y-0.5">
-                <div className="text-amber-400 font-semibold">Certificate ID: {certId}</div>
+                <div className="text-[#d8bd86] font-semibold">Certificate ID: {certId}</div>
                 <div>Anti-Scam Simulator • Training copy</div>
               </div>
 
@@ -960,7 +919,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 </button>
                 <button
                   onClick={() => setIsCertModalOpen(false)}
-                  className="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-black hover:bg-[#20bd5a] transition cursor-pointer"
+                  className="rounded-xl bg-[#00a884] px-4 py-2 text-xs font-bold text-black hover:bg-[#06cf9c] transition cursor-pointer"
                 >
                   Close
                 </button>

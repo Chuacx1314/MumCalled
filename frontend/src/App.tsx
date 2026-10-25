@@ -40,6 +40,8 @@ export function App() {
   const [callStatus, setCallStatus] = React.useState<"ringing" | "active" | "minimized" | "hidden">("hidden");
   const [callDuration, setCallDuration] = React.useState("00:00");
   const [isDebriefOpen, setIsDebriefOpen] = React.useState(false);
+  // After a hang-up the helper may still look things up or call Mum back; the debrief waits until they ask for it.
+  const [isAwaitingReview, setIsAwaitingReview] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [isMissionHubOpen, setIsMissionHubOpen] = React.useState(true);
   const [isJudgeTourOpen, setIsJudgeTourOpen] = React.useState(false);
@@ -242,8 +244,8 @@ export function App() {
       id: "mum",
       name: "Mum",
       avatarIcon: (
-        <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-[#1f4c38] to-[#128C7E]">
-          <UserRound className="h-6 w-6 text-emerald-200" />
+        <div className="flex h-full w-full items-center justify-center bg-white/[0.03]">
+          <UserRound className="h-6 w-6 text-[#8cc7ad]" />
         </div>
       ),
       phone: "+60 12-883 4912",
@@ -317,6 +319,7 @@ export function App() {
   };
 
   const handleRestartScenario = () => {
+    setIsAwaitingReview(false);
     setIsDebriefOpen(false);
     setCallStatus("hidden");
     setMessages([]);
@@ -339,6 +342,7 @@ export function App() {
   // "Try this call again": reset like "Choose another scenario", then start the same scenario
   // the way the mission hub does. A past debrief record is cleared so the new call does not show it.
   const handleRetryScenario = () => {
+    setIsAwaitingReview(false);
     const scenarioToRetry = viewingPastDebrief?.scenario_id || activeScenarioId;
     setViewingPastDebrief(null);
     handleRestartScenario();
@@ -459,7 +463,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-[#0c1317] font-sans text-white overflow-hidden select-none">
+    <div className="flex h-screen w-screen bg-[#0c1317] font-sans text-white overflow-hidden">
       {/* 1. Authentic WhatsApp Desktop/Web Left Navigation Rail (64px) */}
       <NavigationRail
         activeTab={activeNavTab}
@@ -497,17 +501,17 @@ export function App() {
       <div className="flex flex-1 overflow-hidden relative">
         {/* NSRC 997 Freeze Success Callback Mum Banner */}
         {showCallbackMumBanner && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-2 border-emerald-500 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-white/[0.03] border-2 border-white/10 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
+              <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#8cc7ad] shrink-0 shadow-inner">
                 <ShieldCheck className="w-7 h-7" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-white tracking-wide">
+                  <span className="text-sm font-bold text-white">
                     {language === "chinese" ? "🎉 997 跨行止付令已正式下达！" : "🎉 997 Inter-Bank Freeze Order Dispatched!"}
                   </span>
-                  <span className="text-[10px] bg-emerald-500/30 text-emerald-200 border border-emerald-400/50 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
+                  <span className="text-[10px] bg-white/[0.04] text-[#8cc7ad] border border-white/10 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
                     {nsrcFreezeOrder?.reference_id || "NSRC-2026-997812"}
                   </span>
                 </div>
@@ -516,7 +520,7 @@ export function App() {
 
             <button
               onClick={handleInitiateCallbackMum}
-              className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-emerald-500/40 transition hover:scale-105 active:scale-95 shrink-0"
+              className="px-4 py-2.5 rounded-xl bg-[#5fae8c] hover:bg-[#5fae8c] text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition hover:scale-105 active:scale-95 shrink-0"
             >
               <PhoneCall size={16} className="fill-current" />
               <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
@@ -526,18 +530,18 @@ export function App() {
 
         {/* Bank Freeze Success Banner */}
         {bankFreezeOrder && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-gradient-to-r from-amber-950 via-slate-900 to-amber-950 border-2 border-amber-500 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-white/[0.03] border-2 border-white/10 rounded-2xl p-4 shadow-2xl flex items-center justify-between gap-4 animate-fade-in">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 shadow-inner">
+              <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#d8bd86] shrink-0 shadow-inner">
                 <ShieldCheck className="w-7 h-7" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-white tracking-wide">
+                  <span className="text-sm font-bold text-white">
                     {language === "chinese" ? "🎉 银行 Kill Switch / 账户冻结令已生效！" : "🎉 Bank Kill Switch & Account Freeze Active!"}
                   </span>
                   {bankFreezeOrder.reference_id && (
-                    <span className="text-[10px] bg-amber-500/30 text-amber-200 border border-amber-400/50 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
+                    <span className="text-[10px] bg-white/[0.04] text-[#d8bd86] border border-white/10 px-2.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0">
                       {bankFreezeOrder.reference_id}
                     </span>
                   )}
@@ -547,11 +551,42 @@ export function App() {
 
             <button
               onClick={handleInitiateCallbackMum}
-              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-amber-500/40 transition hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#c9a35f] hover:bg-[#c9a35f] text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
             >
               <PhoneCall size={16} className="fill-current" />
               <span>{language === "chinese" ? "立即打回给 Mum" : "Call Mum Back"}</span>
             </button>
+          </div>
+        )}
+
+        {/* Call ended: keep working or review */}
+        {isAwaitingReview && callStatus === "hidden" && (
+          <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl rounded-2xl border border-white/10 bg-[#1f2c33] px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-gray-200">
+              Call ended. You can still use the browser or call Mum back.
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setIsAwaitingReview(false);
+                  setIsOutgoingMumCall(true);
+                  setCallStatus("active");
+                  setMobileView("chat");
+                }}
+                className="rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-white/10 transition"
+              >
+                Call Mum back
+              </button>
+              <button
+                onClick={() => {
+                  setIsAwaitingReview(false);
+                  setIsDebriefOpen(true);
+                }}
+                className="rounded-xl bg-[#00a884] px-3.5 py-2 text-xs font-semibold text-[#0b141a] hover:bg-[#06cf9c] transition"
+              >
+                Finish and review call
+              </button>
+            </div>
           </div>
         )}
 
@@ -664,7 +699,7 @@ export function App() {
           setIsOutgoingMumCall(false);
           setCallMode("normal");
           setShowCallbackMumBanner(false);
-          setIsDebriefOpen(true);
+          setIsAwaitingReview(true);
         }}
         onMinimize={() => setCallStatus("minimized")}
         onExpand={() => setCallStatus("active")}

@@ -1,17 +1,12 @@
 import React from "react";
 import {
   X,
-  Settings,
   Server,
   CheckCircle2,
   AlertCircle,
-  Volume2,
   Sparkles,
   Radio,
   Play,
-  Zap,
-  Cpu,
-  ShieldCheck,
   Lock,
 } from "lucide-react";
 import {
@@ -183,14 +178,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const hasValidKey = backendStatus?.llm?.has_key;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
       <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#1f2c34] text-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#2a3942] px-6 py-4 bg-[#202c33]">
-          <div className="flex items-center space-x-2.5">
-            <Settings className="h-5 w-5 text-[#25D366]" />
-            <h2 className="text-base font-semibold">Simulator Settings & AI Brain</h2>
-          </div>
+        <div className="flex items-center justify-between border-b border-[#2a3942] px-6 pt-5 pb-4">
+          <h2 className="text-lg font-semibold text-gray-100">Simulator Settings & AI Brain</h2>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white cursor-pointer"
@@ -200,27 +192,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="overflow-y-auto p-6 space-y-5">
+        <div className="overflow-y-auto p-6 space-y-8">
           {/* Active AI Brain & Model Status Panel (.env Single Source of Truth) */}
-          <div className="rounded-xl border border-white/10 bg-[#111b21] p-4 space-y-3">
+          <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Cpu className="h-4 w-4 text-[#25D366]" />
-                <span className="text-xs font-semibold text-gray-200">
-                  Active AI Brain Engine (.env Configured)
-                </span>
-              </div>
-              <span className="inline-flex items-center space-x-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
-                <Zap className="h-3 w-3 animate-pulse" />
-                <span>Hot-Reload Active</span>
-              </span>
+              <h3 className="text-base font-semibold text-gray-100">AI model</h3>
+              <span className="text-xs text-gray-400">Set in backend/.env</span>
             </div>
 
             {/* Model Card */}
-            <div className="rounded-lg bg-[#1c272e] border border-white/5 p-3 space-y-2">
+            <div className="rounded-xl border border-white/10 divide-y divide-white/10 [&>div]:px-3.5 [&>div]:py-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-gray-400 uppercase tracking-wider font-medium">Provider</span>
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wide">
+                <span className="text-sm text-gray-400">Provider</span>
+                <span className="text-sm font-medium text-gray-100">
                   {activeProvider === "gemini"
                     ? "Google Gemini API"
                     : "OpenAI-Compatible Gateway"}
@@ -229,48 +213,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] text-gray-300 font-medium flex items-center space-x-1">
-                    <span className="text-emerald-400 font-bold">⚡</span>
+                  <span className="text-sm text-gray-200 font-medium block">
                     <span>Live Call Model</span>
                   </span>
-                  <span className="text-[10px] text-gray-400 block">Low latency for conversational phone turn</span>
+                  <span className="text-xs text-gray-400 block">Low latency for conversational phone turn</span>
                 </div>
-                <span className="text-xs font-mono font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono text-gray-200">
                   {callModel}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between pt-1 border-t border-white/5">
+              <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] text-gray-300 font-medium flex items-center space-x-1">
-                    <span className="text-sky-400 font-bold">🧠</span>
+                  <span className="text-sm text-gray-200 font-medium block">
                     <span>Authoring Model</span>
                   </span>
-                  <span className="text-[10px] text-gray-400 block">3.x Flash smart reasoning for scam scenarios</span>
+                  <span className="text-xs text-gray-400 block">3.x Flash smart reasoning for scam scenarios</span>
                 </div>
-                <span className="text-xs font-mono font-semibold text-sky-300 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono text-gray-200">
                   {authoringModel}
                 </span>
               </div>
 
               {activeBaseUrl && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-gray-400 uppercase tracking-wider font-medium">Gateway Endpoint</span>
+                  <span className="text-sm text-gray-400">Gateway Endpoint</span>
                   <span className="text-[10px] font-mono text-gray-300 truncate max-w-[220px]" title={activeBaseUrl}>
                     {activeBaseUrl}
                   </span>
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                <span className="text-[11px] text-gray-400 uppercase tracking-wider font-medium">API Key Status</span>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-400">API Key Status</span>
                 {hasValidKey ? (
-                  <span className="inline-flex items-center space-x-1 text-[11px] text-emerald-400 font-medium">
+                  <span className="inline-flex items-center space-x-1 text-[11px] text-[#8cc7ad] font-medium">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Loaded from backend/.env</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center space-x-1 text-[11px] text-amber-400 font-medium">
+                  <span className="inline-flex items-center space-x-1 text-[11px] text-[#d8bd86] font-medium">
                     <AlertCircle className="h-3.5 w-3.5" />
                     <span>Key Missing in backend/.env</span>
                   </span>
@@ -286,7 +268,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 disabled={testingLLM}
                 className="w-full py-2 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center justify-center space-x-2 transition cursor-pointer disabled:opacity-50"
               >
-                <Zap className={`h-3.5 w-3.5 text-[#25D366] ${testingLLM ? "animate-spin" : ""}`} />
                 <span>{testingLLM ? "Pinging Model Gateway..." : "Test Active API Connection"}</span>
               </button>
 
@@ -294,19 +275,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div
                   className={`mt-2 p-2.5 rounded-lg border text-xs leading-relaxed animate-in fade-in ${
                     llmTestResult.success
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                      : "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                      ? "bg-white/[0.04] border-white/10 text-[#8cc7ad]"
+                      : "bg-white/[0.04] border-white/10 text-[#d8bd86]"
                   }`}
                 >
                   <div className="flex items-center space-x-1.5 font-semibold">
                     {llmTestResult.success ? (
                       <>
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-[#8cc7ad] shrink-0" />
                         <span>Connected to Live Model ({llmTestResult.latency_ms}ms)</span>
                       </>
                     ) : (
                       <>
-                        <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
+                        <AlertCircle className="h-4 w-4 text-[#d8bd86] shrink-0" />
                         <span>API Unavailable • Heuristic Mock Fallback Active</span>
                       </>
                     )}
@@ -321,30 +302,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             {/* Hot-Reload Explanatory Pill */}
-            <div className="flex items-start space-x-2 rounded-lg bg-[#25D366]/10 border border-[#25D366]/20 p-2.5 text-[11px] text-gray-300 leading-relaxed">
-              <Zap className="h-4 w-4 text-[#25D366] shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-white">Seamless Hot-Reloading:</strong> Edit <code>backend/.env</code> anytime to change models or providers (e.g. <code>GEMINI_MODEL=gemini-3.5-flash-lite</code> or <code>LLM_PROVIDER=openai</code>). Changes take effect instantly upon file save — no server restart required!
+            <div className="text-xs text-gray-400 leading-relaxed">
+              <div> Edit <code>backend/.env</code> anytime to change models or providers (e.g. <code>GEMINI_MODEL=gemini-3.5-flash-lite</code> or <code>LLM_PROVIDER=openai</code>). Changes apply on save, without a server restart.
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Privacy & DLP Gateway Masking Demo (Ticket 17) */}
-          <div className="rounded-xl border border-emerald-500/30 bg-[#111b21] p-4 space-y-3">
+          <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <ShieldCheck className="h-4 w-4 text-[#25D366]" />
-                <span className="text-xs font-semibold text-gray-200">
-                  Privacy Protection & DLP Gateway Masking
-                </span>
-              </div>
-              <span className="inline-flex items-center space-x-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
+              <h3 className="text-base font-semibold text-gray-100">Privacy masking</h3>
+              <span className="inline-flex items-center gap-1 text-xs text-[#8cc7ad]">
                 <Lock className="h-3 w-3" />
-                <span>Malaysian PII Redaction Active</span>
+                <span>On</span>
               </span>
             </div>
 
-            <p className="text-[11px] text-gray-400 leading-relaxed">
+            <p className="text-sm text-gray-400 leading-relaxed">
               All text sent to cloud LLM passes through the DLP gateway / built-in regex masker first.
               Malaysian IC (NRIC), phone numbers, bank accounts, and emails are permanently masked before the cloud AI receives the text.
             </p>
@@ -352,13 +326,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* Before / After Demo Box */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                <label className="text-sm font-medium text-gray-200">
                   Interactive Masking Demo
                 </label>
                 <button
                   type="button"
                   onClick={handleLoadDemoSample}
-                  className="text-[10px] text-emerald-400 hover:text-emerald-300 underline cursor-pointer"
+                  className="text-xs text-[#8cc7ad] hover:text-gray-100 underline underline-offset-2 cursor-pointer"
                 >
                   Load Malaysian Scam Evidence Sample
                 </button>
@@ -366,13 +340,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Raw Input */}
               <div className="space-y-1">
-                <span className="text-[10px] text-gray-400 font-mono">Before (Raw helper input containing PII):</span>
+                <span className="text-xs text-gray-400">Before (Raw helper input containing PII):</span>
                 <textarea
                   value={privacyInputText}
                   onChange={(e) => setPrivacyInputText(e.target.value)}
                   rows={2}
                   placeholder="Type or paste text with phone (012-3456789), IC (850102-14-5566), account (114012345678), email..."
-                  className="w-full rounded-lg border border-white/10 bg-[#202c33] p-2 text-xs text-white placeholder-gray-500 outline-none focus:border-[#25D366] font-mono resize-none"
+                  className="w-full rounded-lg border border-white/10 bg-[#202c33] p-2 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884] font-mono resize-none"
                 />
               </div>
 
@@ -382,7 +356,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   onClick={handleRunMasking}
                   disabled={isMasking || !privacyInputText.trim()}
-                  className="py-1 px-3 rounded-lg bg-[#25D366] hover:bg-[#20bd5a] text-xs font-semibold text-black transition cursor-pointer disabled:opacity-50"
+                  className="py-1 px-3 rounded-lg bg-[#00a884] hover:bg-[#06cf9c] text-xs font-semibold text-black transition cursor-pointer disabled:opacity-50"
                 >
                   {isMasking ? "Masking..." : "Simulate DLP Masking"}
                 </button>
@@ -392,14 +366,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {maskResponse && (
                 <div className="space-y-1 pt-1 animate-in fade-in">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-emerald-400 font-mono font-semibold">
+                    <span className="text-xs text-gray-300 font-medium">
                       After (What the Cloud AI receives):
                     </span>
                     <span className="text-[10px] text-gray-400 font-medium">
                       {maskTypeCountLabel(maskResponse.entities_detected.length)}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-950/20 text-xs text-emerald-200 font-mono leading-relaxed break-words">
+                  <div className="p-2.5 rounded-lg border border-white/10 bg-white/[0.04] text-xs text-[#8cc7ad] font-mono leading-relaxed break-words">
                     {maskResponse.masked_text}
                   </div>
                   {maskChips.length > 0 && (
@@ -407,7 +381,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {maskChips.map(([type, count]) => (
                         <span
                           key={type}
-                          className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-300"
+                          className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-mono text-[#8cc7ad]"
                         >
                           {type} {count}
                         </span>
@@ -420,24 +394,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               )}
             </div>
-          </div>
+          </section>
 
           {/* Voice Speech Engine (ElevenLabs & Web Speech) */}
-          <div className="rounded-xl border border-white/10 bg-[#111b21] p-4 space-y-3">
+          <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Volume2 className="h-4 w-4 text-[#25D366]" />
-                <span className="text-xs font-semibold text-gray-200">
-                  Speech Engine Mode (TTS)
-                </span>
-              </div>
+              <h3 className="text-base font-semibold text-gray-100">Speech Engine Mode (TTS)</h3>
               {enginePreference === "elevenlabs" && (elevenLabsKey.trim() || backendStatus?.has_elevenlabs_key) ? (
-                <span className="inline-flex items-center space-x-1 rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] font-medium text-purple-400 border border-purple-500/20">
+                <span className="inline-flex items-center space-x-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#a8bccb] border border-white/10">
                   <Sparkles className="h-3 w-3" />
                   <span>ElevenLabs Active</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center space-x-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
+                <span className="inline-flex items-center space-x-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#8cc7ad] border border-white/10">
                   <Radio className="h-3 w-3" />
                   <span>Web Speech (Free Browser TTS)</span>
                 </span>
@@ -446,11 +415,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <p className="text-[11px] text-gray-400 leading-relaxed">
               {enginePreference === "elevenlabs" && (elevenLabsKey.trim() || backendStatus?.has_elevenlabs_key) ? (
-                <span className="text-purple-300">
+                <span className="text-[#a8bccb]">
                   ElevenLabs Multilingual neural voice is active. Mum features lifelike breath pauses and anxious tremor inflections.
                 </span>
               ) : (
-                <span className="text-emerald-300">
+                <span className="text-[#8cc7ad]">
                   Using built-in Web Speech API. Completely free with zero quota consumption and instant latency.
                 </span>
               )}
@@ -458,7 +427,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* Preferred Speech Engine Toggle */}
             <div className="pt-1">
-              <label className="text-[10px] font-medium uppercase tracking-wider text-gray-400 block mb-1.5">
+              <label className="text-[10px] font-medium text-gray-400 block mb-1.5">
                 Active Engine Mode
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -470,12 +439,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }}
                   className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                     enginePreference === "webspeech"
-                      ? "border-[#25D366] bg-[#25D366]/10 text-white font-bold"
+                      ? "border-[#00a884] bg-[#00a884]/10 text-white font-bold"
                       : "border-white/10 bg-[#202c33] text-gray-400 hover:text-white"
                   }`}
                 >
                   <div className="flex items-center space-x-1.5 text-xs">
-                    <Radio className="h-3.5 w-3.5 text-[#25D366]" />
+                    <Radio className="h-3.5 w-3.5 text-[#00a884]" />
                     <span>Web Speech</span>
                   </div>
                   <p className="text-[10px] text-gray-400 mt-1 font-normal">
@@ -491,12 +460,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }}
                   className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                     enginePreference === "elevenlabs"
-                      ? "border-purple-400 bg-purple-500/15 text-white font-bold"
+                      ? "border-white/10 bg-white/[0.04] text-white font-bold"
                       : "border-white/10 bg-[#202c33] text-gray-400 hover:text-white"
                   }`}
                 >
                   <div className="flex items-center space-x-1.5 text-xs">
-                    <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#a8bccb]" />
                     <span>ElevenLabs</span>
                   </div>
                   <p className="text-[10px] text-gray-400 mt-1 font-normal">
@@ -508,7 +477,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="space-y-3 pt-2">
               <div>
-                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                <label className="text-[10px] font-medium text-gray-400">
                   ElevenLabs API Key (xi-...)
                 </label>
                 <div className="flex space-x-2 mt-1">
@@ -517,11 +486,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={elevenLabsKey}
                     onChange={(e) => setElevenLabsKey(e.target.value)}
                     placeholder="Leave blank to use backend/.env key"
-                    className="flex-1 rounded-lg border border-white/10 bg-[#202c33] px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-[#25D366]"
+                    className="flex-1 rounded-lg border border-white/10 bg-[#202c33] px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884]"
                   />
                   <button
                     onClick={handleSaveElevenLabs}
-                    className="rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-medium text-black hover:bg-[#20bd5a] transition shrink-0 cursor-pointer"
+                    className="rounded-lg bg-[#00a884] px-3 py-1.5 text-xs font-medium text-black hover:bg-[#06cf9c] transition shrink-0 cursor-pointer"
                   >
                     Save
                   </button>
@@ -530,10 +499,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  <label className="text-[10px] font-medium text-gray-400">
                     Voice ID
                   </label>
-                  <span className="text-[10px] text-emerald-400 font-mono">
+                  <span className="text-[10px] text-[#8cc7ad] font-mono">
                     Default: Bella
                   </span>
                 </div>
@@ -542,7 +511,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   value={elevenLabsVoiceId}
                   onChange={(e) => setElevenLabsVoiceId(e.target.value)}
                   placeholder="EXAVITQu4vr4xnSDxMaL"
-                  className="w-full rounded-lg border border-white/10 bg-[#202c33] px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-[#25D366] font-mono"
+                  className="w-full rounded-lg border border-white/10 bg-[#202c33] px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884] font-mono"
                 />
 
                 {/* Quick voice preset chips */}
@@ -552,7 +521,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => setElevenLabsVoiceId("EXAVITQu4vr4xnSDxMaL")}
                     className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
                       elevenLabsVoiceId === "EXAVITQu4vr4xnSDxMaL"
-                        ? "border-[#25D366] bg-[#25D366]/20 text-[#25D366]"
+                        ? "border-[#00a884] bg-[#00a884]/20 text-[#00a884]"
                         : "border-white/10 bg-white/5 text-gray-300 hover:text-white"
                     }`}
                   >
@@ -563,7 +532,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => setElevenLabsVoiceId("XrExE9yKIg1WjnnlVkGX")}
                     className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
                       elevenLabsVoiceId === "XrExE9yKIg1WjnnlVkGX"
-                        ? "border-[#25D366] bg-[#25D366]/20 text-[#25D366]"
+                        ? "border-[#00a884] bg-[#00a884]/20 text-[#00a884]"
                         : "border-white/10 bg-white/5 text-gray-300 hover:text-white"
                     }`}
                   >
@@ -574,7 +543,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => setElevenLabsVoiceId("cgSgspJ2msm6clMCkdW9")}
                     className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
                       elevenLabsVoiceId === "cgSgspJ2msm6clMCkdW9"
-                        ? "border-[#25D366] bg-[#25D366]/20 text-[#25D366]"
+                        ? "border-[#00a884] bg-[#00a884]/20 text-[#00a884]"
                         : "border-white/10 bg-white/5 text-gray-300 hover:text-white"
                     }`}
                   >
@@ -589,7 +558,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={handleTestVoice}
                   className={`inline-flex items-center space-x-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                     isTestingAudio
-                      ? "border-amber-500 bg-amber-500/20 text-amber-300 animate-pulse"
+                      ? "border-white/10 bg-white/[0.04] text-[#d8bd86] animate-pulse"
                       : "border-white/10 bg-white/5 text-gray-200 hover:bg-white/10 hover:text-white"
                   }`}
                 >
@@ -598,31 +567,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
 
                 {savedVoiceSuccess && (
-                  <p className="text-[11px] text-emerald-400 flex items-center">
+                  <p className="text-[11px] text-[#8cc7ad] flex items-center">
                     <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                     Voice settings saved!
                   </p>
                 )}
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Backend Connection Status */}
           <div className="rounded-xl border border-white/10 bg-[#111b21] p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Server className="h-4 w-4 text-[#25D366]" />
+                <Server className="h-4 w-4 text-[#00a884]" />
                 <span className="text-xs font-medium text-gray-200">
                   FastAPI Backend Server
                 </span>
               </div>
               {backendStatus ? (
-                <span className="inline-flex items-center space-x-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="inline-flex items-center space-x-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#8cc7ad]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#5fae8c]"></span>
                   <span>Connected (Port 8000)</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center space-x-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-400">
+                <span className="inline-flex items-center space-x-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#d8bd86]">
                   <AlertCircle className="h-3 w-3" />
                   <span>Connecting to backend...</span>
                 </span>
@@ -630,7 +599,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <p className="mt-2 text-[11px] text-gray-400">
               Stateless Zero-DB API active at{" "}
-              <code className="text-[#25D366]">http://127.0.0.1:8000</code>.
+              <code className="text-[#00a884]">http://127.0.0.1:8000</code>.
             </p>
           </div>
         </div>

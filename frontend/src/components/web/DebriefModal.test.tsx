@@ -819,10 +819,10 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     );
 
     const retry = await screen.findByRole("button", { name: "Try this call again" });
-    expect(retry.className).toContain("bg-[#25D366]");
+    expect(retry.className).toContain("bg-[#00a884]");
     const choose = screen.getByRole("button", { name: "Choose another scenario" });
-    expect(choose.className).not.toContain("bg-[#25D366]");
-    expect(screen.getByRole("button", { name: "Back to Transcript" })).toBeDefined();
+    expect(choose.className).not.toContain("bg-[#00a884]");
+    expect(screen.getByRole("button", { name: "Back to chat" })).toBeDefined();
 
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -832,7 +832,7 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     expect(onRestart).toHaveBeenCalledTimes(1);
   });
 
-  it("achieved call: Choose another scenario is the primary, Back to Transcript is outline, no retry", async () => {
+  it("achieved call: Choose another scenario is the primary, Back to chat is outline, no retry", async () => {
     const onClose = vi.fn();
     render(
       <DebriefModal
@@ -848,8 +848,8 @@ describe("Footer actions follow the containment outcome (y02)", () => {
     );
 
     const next = await screen.findByRole("button", { name: "Choose another scenario" });
-    expect(next.className).toContain("bg-[#25D366]");
-    const back = screen.getByRole("button", { name: "Back to Transcript" });
+    expect(next.className).toContain("bg-[#00a884]");
+    const back = screen.getByRole("button", { name: "Back to chat" });
     expect(back.className).toContain("border-white/20");
     expect(screen.queryByRole("button", { name: "Try this call again" })).toBeNull();
 

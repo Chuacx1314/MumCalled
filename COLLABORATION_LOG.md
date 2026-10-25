@@ -338,3 +338,21 @@
   - `cd frontend && npx vitest run`: **159 passed**.
   - `cd frontend && npm run build`: passes.
   - Each build reviewed (PASS) before merge; x05, x06, y01b and R1 needed one rework round. Not run against a real AI key. Visual look not yet checked by a human in a browser.
+
+### [2026-10-25 10:30] [UI calm-down + hang-up flow] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - Hang-up no longer opens the debrief. The chat shows "Call ended. You can still use the browser or call Mum back." with "Call Mum back" and "Finish and review call" (`App.tsx`, new `isAwaitingReview` state; reset on retry/restart).
+  - Debrief footer button "Back to Transcript" renamed "Back to chat".
+  - Text selection: removed `select-none` from the app root, chat, call window, debrief and settings so transcripts can be copied.
+  - Neon removed across call window, debrief, past calls, settings and the freeze banners: accent `#25D366` -> `#00a884`, no glows/gradients/ping/pulse/bounce, tinted boxes -> neutral panels, muted status colours, no uppercase eyebrows, no emoji in English UI text.
+  - Hierarchy: Past calls is two ranked lists (skills weakest first, call history with large score); debrief hero is a large grade letter + outcome, milestones/timeline are divided lists, section headings one size; settings sections are plain headings with divided rows.
+- **2. Purpose & Why (改动用处)**:
+  - Human QA (p01): copy was blocked, hang-up ending the exercise was unrealistic (helpers check things and call back), and the screens looked neon and flat. Goal: clean, professional, clear where to look.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Hang up -> use the browser or hotlines -> "Call Mum back" or "Finish and review call". The Debrief rail tab still opens the debrief.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None on the backend. No API changes. Debrief and past-calls tests updated for the new button name, accent class and list markup.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run`: **161 passed**.
+  - `cd frontend && npm run build`: passes. Impeccable detector: no findings.
+  - Settings checked in a browser; past calls and debrief not yet checked with real call data.
