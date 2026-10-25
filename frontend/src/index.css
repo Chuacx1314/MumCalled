@@ -70,3 +70,85 @@
   background: rgba(255, 255, 255, 0.2);
   border-radius: 4px;
 }
+
+/* Emergency Alert Banner slide-down animation (Ticket 07) */
+@keyframes alert-enter {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.alert-enter {
+  animation: alert-enter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Call window shake animation when crisis alert banner appears (Ticket 07) */
+@keyframes call-shake {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.call-shake {
+  animation: call-shake 320ms ease-in-out;
+}
+
+/* Panic edge glow breathe animation (Ticket 08) */
+@keyframes panic-breathe {
+  0% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.panic-breathe {
+  animation: panic-breathe 4s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes alert-enter-reduced {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+
+  .alert-enter {
+    animation: alert-enter-reduced 150ms ease forwards !important;
+    transform: none !important;
+  }
+
+  .call-shake {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .panic-breathe {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+}
