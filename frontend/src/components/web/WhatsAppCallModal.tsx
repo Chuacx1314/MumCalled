@@ -93,6 +93,8 @@ type TranscriptEntry = {
 type PressureCard = PressureEventItem & { key: string; collapsed: boolean };
 const PRESSURE_CARD_COLLAPSE_MS = 8000;
 const PRESSURE_POLL_MS = 5000;
+// Longest wait after Mum's final reply before she hangs up, if her speech does not report ending.
+const MUM_HANGUP_MAX_WAIT_MS = 3000;
 
 export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   status,
@@ -316,6 +318,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const transcriptEndRef = React.useRef<HTMLDivElement>(null);
   const isEndingCallRef = React.useRef(false);
   const hangupTimerRef = React.useRef<any>(null);
+  // Set once Mum has hung up herself; guards against a second end (helper or speech callback).
+  const mumHungUpRef = React.useRef(false);
+  const mumHangUpTimerRef = React.useRef<any>(null);
+
+  React.useEffect(() => () => {
+    if (mumHangUpTimerRef.current) {
+      clearTimeout(mumHangUpTimerRef.current);
+      mumHangUpTimerRef.current = null;
+    }
+  }, []);
 
   React.useEffect(() => {
     transcriptRef.current = transcript;
@@ -386,6 +398,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
     if (status === "hidden") {
       isEndingCallRef.current = false;
+      mumHungUpRef.current = false;
+      if (mumHangUpTimerRef.current) {
+        clearTimeout(mumHangUpTimerRef.current);
+        mumHangUpTimerRef.current = null;
+      }
       setPressureCards([]);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
@@ -434,6 +451,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setInternalEvidence(null);
       setPressureCards([]);
       isEndingCallRef.current = false;
+      mumHungUpRef.current = false;
       clearAllCallTimers();
       if (hangupTimerRef.current) {
         clearTimeout(hangupTimerRef.current);
@@ -709,6 +727,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
 
   const handleAcceptCall = () => {
+    mumHungUpRef.current = false;
     globalEventLogger.startSession(Date.now(), callId);
     globalEventLogger.recordMessage("mum", currentOpener, 0);
     onAccept();
@@ -723,7 +742,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   };
 
   const handleEndCall = () => {
-    if (isEndingCallRef.current) return;
+    if (isEndingCallRef.current || mumHungUpRef.current) return;
     isEndingCallRef.current = true;
     setTimeout(() => {
       isEndingCallRef.current = false;
@@ -740,6 +759,33 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     globalEventLogger.endSession("hangup", "helper");
     const eventLog = globalEventLogger.getEvents();
     const persisted = transcriptRef.current.filter(
+      (t): t is TranscriptEntry & { sender: "mum" | "user" | "bank" | "system" } => t.sender !== "scam"
+    );
+    onEndCall(formatTimer(seconds), persisted, eventLog);
+  };
+
+  // Mum hung up on her own (backend call_ended). Logged as the victim, never as the helper.
+  const endCallByMum = () => {
+    if (mumHungUpRef.current) return;
+    mumHungUpRef.current = true;
+    if (mumHangUpTimerRef.current) {
+      clearTimeout(mumHangUpTimerRef.current);
+      mumHangUpTimerRef.current = null;
+    }
+    clearAllCallTimers();
+    stopListening();
+    audioManager.stopOutgoingRingtone();
+    audioManager.playDisconnectTone();
+    audioManager.stopSpeaking();
+    globalEventLogger.endSession("hangup", "victim");
+    const eventLog = globalEventLogger.getEvents();
+    const withDivider: TranscriptEntry[] = [
+      ...transcriptRef.current,
+      { sender: "system", text: "Mum hung up", time: formatTimer(seconds) },
+    ];
+    transcriptRef.current = withDivider;
+    setTranscript(withDivider);
+    const persisted = withDivider.filter(
       (t): t is TranscriptEntry & { sender: "mum" | "user" | "bank" | "system" } => t.sender !== "scam"
     );
     onEndCall(formatTimer(seconds), persisted, eventLog);
@@ -1021,6 +1067,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       let emotionalLabelVal = language === "chinese" ? "焦急" : "Distressed";
       let panicIndexVal: number | null = 75;
       let suggestHangupVal = false;
+      let mumEnded = false;
 
       if (callMode === "callback_mum") {
         replyContent = language === "chinese"
@@ -1042,6 +1089,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         const { sawCallEnded } = applyCallEvents(res.events, res.state);
         if (sawCallEnded) suggestHangupVal = true;
+        mumEnded = Boolean(res.state.ended || sawCallEnded);
       } else {
         const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
           role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
@@ -1119,8 +1167,31 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         setHasNewMessagePing(true);
       }
 
-      // Backend-driven hangup suggestion
-      if (suggestHangupVal || callMode === "callback_mum") {
+      if (mumEnded && !mumHungUpRef.current) {
+        // Mum hangs up herself: end the call once her reply has played, or after 3 s at most.
+        setSuggestHangup(true);
+        if (mumHangUpTimerRef.current) clearTimeout(mumHangUpTimerRef.current);
+        mumHangUpTimerRef.current = window.setTimeout(() => {
+          mumHangUpTimerRef.current = null;
+          endCallByMum();
+        }, MUM_HANGUP_MAX_WAIT_MS);
+        audioManager.speak(
+          replyContent,
+          { emotionalState: emotionalStateVal, isMuted: !isSpeakerOn },
+          () => {
+            setIsSpeaking(true);
+            isSpeakingRef.current = true;
+            stopListening();
+            setTtsEngine(audioManager.getActiveEngine());
+          },
+          () => {
+            setIsSpeaking(false);
+            isSpeakingRef.current = false;
+            endCallByMum();
+          }
+        );
+      } else if (suggestHangupVal || callMode === "callback_mum") {
+        // Backend-driven hangup suggestion
         setSuggestHangup(true);
         // Play reply completely. NEVER auto-hangup the user without their action!
         audioManager.speak(

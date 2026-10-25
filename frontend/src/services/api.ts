@@ -653,7 +653,7 @@ export async function lookupTrainingTool(payload: ToolLookupRequest): Promise<To
   return res.json();
 }
 
-export type EventActor = "helper" | "mum" | "nsrc" | "bank" | "system";
+export type EventActor = "helper" | "mum" | "nsrc" | "bank" | "system" | "victim";
 
 export type CallEventType =
   | "call_started"
