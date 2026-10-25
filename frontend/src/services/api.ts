@@ -828,18 +828,13 @@ export interface ExpertStep {
   caption?: string | null;
 }
 
-export interface ExpertScriptRequest {
-  scenario_id: string;
-  helper_timeline?: any[];
-}
-
 export interface ExpertScriptResponse {
   steps: ExpertStep[];
 }
 
 export async function fetchExpertScript(
   scenarioId: string,
-  helperTimeline?: any[]
+  helperTimeline?: CallEventItem[]
 ): Promise<ExpertScriptResponse> {
   const res = await fetch(`${API_BASE}/api/debrief/expert-script`, {
     method: "POST",

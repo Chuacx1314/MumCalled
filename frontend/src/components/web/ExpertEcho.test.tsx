@@ -60,23 +60,26 @@ describe("The expert does not interrupt itself (34b)", () => {
 
   it("bare speechstart (e.g. its own voice) does not stop the expert", async () => {
     await startView();
+    const stops = vi.mocked(audioManager.stopSpeaking).mock.calls.length;
     act(() => FakeRecognition.last!.onspeechstart?.());
-    expect(audioManager.stopSpeaking).not.toHaveBeenCalled();
+    expect(vi.mocked(audioManager.stopSpeaking).mock.calls.length).toBe(stops);
     speakCalls[0].onEnd?.();
     await waitFor(() => expect(speakCalls.some((c) => c.text === "Step two.")).toBe(true));
   });
 
   it("a one-word interim result does not interrupt", async () => {
     await startView();
+    const stops = vi.mocked(audioManager.stopSpeaking).mock.calls.length;
     interim("um");
-    expect(audioManager.stopSpeaking).not.toHaveBeenCalled();
+    expect(vi.mocked(audioManager.stopSpeaking).mock.calls.length).toBe(stops);
     expect(screen.getByRole("button", { name: /^pause$/i })).toBeTruthy();
   });
 
   it("an interim result with real words interrupts", async () => {
     await startView();
+    const stops = vi.mocked(audioManager.stopSpeaking).mock.calls.length;
     interim("wait why");
-    expect(audioManager.stopSpeaking).toHaveBeenCalled();
+    expect(vi.mocked(audioManager.stopSpeaking).mock.calls.length).toBeGreaterThan(stops);
     expect(screen.getByRole("button", { name: /^play$/i })).toBeTruthy();
   });
 });

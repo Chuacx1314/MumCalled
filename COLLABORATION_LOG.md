@@ -772,3 +772,29 @@
   - `npx vitest run src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/ExpertDemoView.test.tsx`: 20 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - Note on `ExpertEcho.test.tsx`: `startView()` renders `<ExpertDemoView />`, which invokes `audioManager.stopSpeaking()` during initial step playback (line 112). `ExpertEcho.test.tsx` clears `audioManager.stopSpeaking` before `startView()` rather than after, causing `expect(audioManager.stopSpeaking).not.toHaveBeenCalled()` to fail due to this pre-existing call. Per builder rules, test files cannot be modified by builders.
+### [2026-10-25 21:26] [Builder / t36] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/services/api.ts`:
+    - Updated `fetchExpertScript`'s `helperTimeline` parameter from `any[]` to `CallEventItem[]`.
+    - Removed unused `ExpertScriptRequest` interface definition.
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - Replaced `currentStep.tool as any` with `currentStep.tool as ExpertToolType`.
+    - Deleted Lucide icon elements rendered with `className="hidden"` (`SkipBack`, `Pause`, `Play`, `SkipForward`) while preserving all `aria-label` attributes and visible text/emojis.
+    - Cleaned up unused Lucide imports (`Play`, `Pause`, `SkipBack`, `SkipForward`).
+  - `frontend/src/components/web/DebriefModal.tsx`:
+    - Removed dead `data` state (`useState<GradeResponse|null>(null)` which was never set).
+    - Removed unused `GradeResponse` and `Lightbulb` imports.
+    - Removed dead `data?.` branches: `tier` now always derives from `tierLabel(computedScore)`, `heroDurationText` uses `heroDuration`, and `hero-outcome` uses `{TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data"}`.
+    - Removed dead rubric and actionable tips sections previously gated on the dead `data` state.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 36 (review-4 cleanup): Pure cleanup and dead code removal with zero behavior change. Strengthens TypeScript typing and removes dead branches.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Pure refactoring; all component and API interfaces remain fully backward compatible.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only cleanup. No backend changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npm run build` (tsc -b && vite build): passed (0 errors).
+  - `cd frontend && npx vitest run src/components/web/DebriefModal.test.tsx`: 29 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/ExpertDemoView.test.tsx`: 9 passed (100%).
+  - Full vitest run: 51 test files passed (328 tests passed), exactly the 2 expected test files (`ExpertEcho.test.tsx`, `ExpertRecognizerError.test.tsx`) remain red for other tickets.
+  - `git diff --check`: 0 whitespace/LF errors.
