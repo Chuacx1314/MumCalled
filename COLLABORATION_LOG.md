@@ -860,3 +860,23 @@
   - Full vitest run across all 56 test files: 56 passed (345/345 passed).
   - `npm --prefix frontend run build`: passed (0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:01] [Builder / t37b] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Added `internalEvidenceRef` kept in sync with `internalEvidence` state.
+    - In `applyCallEvents` under `action_taken`, separated parent `onEvidenceCollected` callback invocation from the React state update. Computed the updated evidence object from `internalEvidenceRef.current || internalEvidence`, updated the ref, and then called `setInternalEvidence(updated)` and `onEvidenceCollected(updated)` as separate statements instead of invoking `onEvidenceCollected` inside a `setInternalEvidence((prev) => ...)` updater function.
+    - Synced `internalEvidenceRef.current` across reset and other evidence assignment sites.
+- **2. Purpose & Why**:
+  - Resolves Ticket 37b (QA round 1 BUG-CRISIS-1): Prevents React warning "Cannot update a component (App) while rendering WhatsAppCallModal" caused by parent `setState` (`onEvidenceCollected`) being called inside an evidence state updater function.
+- **3. How to Use / Usage**:
+  - Existing props and behavior unchanged: `onEvidenceCollected` continues to receive the updated evidence payload with `loss_amount`, `mule_bank`, etc., without triggering React concurrent rendering warnings.
+- **4. Impact on the other side**:
+  - Frontend internal state update fix. No changes to backend APIs or component interfaces.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/EvidenceNoSetStateInRender.test.ts`: 1/1 passed (100%).
+  - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
