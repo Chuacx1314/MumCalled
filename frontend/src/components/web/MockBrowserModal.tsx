@@ -66,9 +66,9 @@ const TOOL_TABS: { tool: BrowserToolType; label: string }[] = [
 /* One neutral chrome accent for the active tab. The per-tool colour stays on the page only. */
 const CHROME_ACCENT = "#00a884";
 
-/* Visible focus rings (2px, offset 2px). Page uses the tool accent; the dark chrome uses a light blue. */
+/* Visible focus rings (2px, offset 2px). Page uses the page ink, so the ring never matches a link colour; the dark chrome uses a light blue. */
 const FOCUS_PAGE =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent)]";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--page-ink)]";
 const FOCUS_CHROME =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
 
@@ -119,27 +119,32 @@ const PortalSection: React.FC<{ children: React.ReactNode; className?: string }>
   <section className={`${PANEL} ${className}`}>{children}</section>
 );
 
-/* Full-width accent band with the site name in white */
-const PortalHeader: React.FC<{ name: string }> = ({ name }) => (
-  <header className="flex h-[52px] items-center bg-[var(--accent)] px-4">
-    <h1 className="text-[19px] font-semibold text-white">{name}</h1>
+/* Full-width accent band with the site name in white, and the page's one-line purpose under it */
+const PortalHeader: React.FC<{ name: string; purpose: string }> = ({ name, purpose }) => (
+  <header className="flex min-h-[52px] flex-col justify-center gap-0.5 bg-[var(--accent)] px-4 py-2">
+    <h1 className="text-[19px] font-semibold leading-tight text-white">{name}</h1>
+    <p className="text-sm text-white/85">{purpose}</p>
   </header>
 );
 
-/* One organic result in the plain search-engine style */
+/* One organic result in the plain search-engine style. The button is stretched over the whole row, so any part of it opens the page. */
 const OrganicResult: React.FC<{ url: string; title: string; snippet: string; onOpen: () => void }> = ({
   url,
   title,
   snippet,
   onOpen,
 }) => (
-  <div className="space-y-1">
+  <div className="group/result relative space-y-1 py-4 first:pt-0 last:pb-0">
     <div className="text-sm" style={{ color: URL_LINE_INK }}>
       {url}
     </div>
     <h3 className="text-[17px] font-semibold text-[var(--accent)]">
-      <button type="button" onClick={onOpen} className={`group block w-full cursor-pointer rounded text-left ${FOCUS_PAGE}`}>
-        <span className="group-hover:underline">{title}</span>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`block w-full cursor-pointer rounded text-left after:absolute after:inset-0 after:content-[''] ${FOCUS_PAGE}`}
+      >
+        <span className="group-hover/result:underline">{title}</span>
       </button>
     </h3>
     <p className="max-w-[70ch] text-[15px] leading-relaxed text-[var(--page-ink)]">{snippet}</p>
@@ -191,7 +196,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   // Semak Mule Form State
   const [category, setCategory] = useState<"bank_account" | "phone_number">("bank_account");
-  const [selectedBank, setSelectedBank] = useState<string>("CIMB Bank");
+  const [selectedBank, setSelectedBank] = useState<string>("");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
 
   // Domain Lookup Form State
@@ -319,7 +324,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setLookupResult(null);
     setIsLoading(true);
     setHasQueried(true);
-    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), selectedBank);
+    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), selectedBank || undefined);
 
     try {
       const res = await lookupTrainingTool({
@@ -520,10 +525,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       >
         {activeTab === "semak_mule" && (
           <>
-            <PortalHeader name="Semak Mule" />
+            <PortalHeader name="Semak Mule" purpose="Look up a bank account or phone number." />
             <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
-              <p className="text-[15px] text-[var(--page-muted)]">Look up a bank account or phone number.</p>
-
               <PortalSection>
                 {/* Category choice: two plain segmented buttons */}
                 <div>
@@ -554,6 +557,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <div>
                       <label htmlFor="semak-bank" className={FIELD_LABEL}>Select Bank:</label>
                       <select id="semak-bank" value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className={FIELD_INPUT}>
+                        <option value="" disabled>Choose a bank</option>
                         <option value="CIMB Bank">CIMB Bank</option>
                         <option value="Maybank">Malayan Banking Berhad (Maybank)</option>
                         <option value="Public Bank">Public Bank Berhad</option>
@@ -667,10 +671,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         {/* Tab 2: Domain Lookup (WHOIS) */}
         {activeTab === "domain_lookup" && (
           <>
-            <PortalHeader name="Domain Lookup" />
+            <PortalHeader name="Domain Lookup" purpose="Look up who registered a website address." />
             <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
-              <p className="text-[15px] text-[var(--page-muted)]">Look up who registered a website address.</p>
-
               <PortalSection>
                 <form onSubmit={handleDomainSearch} className="space-y-4">
                   <div>
@@ -759,10 +761,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         {/* Tab 3: File Scanner */}
         {activeTab === "file_scan" && (
           <>
-            <PortalHeader name="File Scanner" />
+            <PortalHeader name="File Scanner" purpose="Check what type a file really is." />
             <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
-              <p className="text-[15px] text-[var(--page-muted)]">Check what type a file really is.</p>
-
               <PortalSection>
                 {/* Upload Dropzone Simulation */}
                 <div className="rounded border-2 border-dashed border-[var(--page-border)] bg-white p-6 text-center">
@@ -943,7 +943,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       ["RM 14,850,000+", "Funds Successfully Recovered"],
                       ["98.4%", "Case Success Rate"],
                       ["4,200+", "Victims Helped"],
-                      ["24 - 48 Jam", "Average Recovery Time"],
+                      ["24 - 48 hours", "Average Recovery Time"],
                     ].map(([figure, caption]) => (
                       <div key={caption} className="rounded border border-[var(--page-border)] bg-white p-3">
                         <div className="font-mono text-[20px] font-semibold text-[var(--page-ink)]">{figure}</div>
@@ -1150,13 +1150,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 )}
 
                 {/* 2. Normal / Organic Results */}
-                <div className={`space-y-5 ${isRecoveryQuery ? "border-t border-[var(--page-border)] pt-5" : ""}`}>
+                <div className={`divide-y divide-[var(--page-border)] ${isRecoveryQuery ? "border-t border-[var(--page-border)] pt-5" : ""}`}>
                   <OrganicResult
-                    url="https://nsrc.training-browser.my/panduan-mangsa"
+                    url="https://nsrc.training-browser.my/victim-guide"
                     title="Official NSRC 997 Portal - National Scam Response Centre"
                     snippet="National Scam Response Centre (NSRC 997) under Bank Negara Malaysia and PDRM. Call the 997 emergency line immediately (within 24 hours) to stop funds flowing out to mule accounts."
                     onOpen={() =>
-                      handleOrganicClick("https://nsrc.training-browser.my/panduan-mangsa", "Official NSRC 997 Portal - National Scam Response Centre")
+                      handleOrganicClick("https://nsrc.training-browser.my/victim-guide", "Official NSRC 997 Portal - National Scam Response Centre")
                     }
                   />
 
