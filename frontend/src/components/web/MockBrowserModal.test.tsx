@@ -695,8 +695,31 @@ describe("Training browser restyle, part 1: chrome and page world (y01a)", () =>
     expect(screen.getByRole("tablist")).toBeDefined();
     expect(screen.getByRole("button", { name: "Reload" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Close browser" })).toBeDefined();
-    // Back only shows where it works (viewing the recovery page)
-    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    // Back keeps its slot in the chrome row but is disabled until a page can be left (the recovery page)
+    expect((screen.getByRole("button", { name: "Back" }) as HTMLButtonElement).disabled).toBe(true);
+    // Reload has nothing to re-run on an empty form
+    expect((screen.getByRole("button", { name: "Reload" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("moves between tool tabs with the arrow keys, Home and End", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="semak_mule" />);
+
+    const tablist = screen.getByRole("tablist");
+    fireEvent.keyDown(tablist, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Domain WHOIS" }).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Domain WHOIS" }));
+
+    fireEvent.keyDown(tablist, { key: "ArrowLeft" });
+    expect(screen.getByRole("tab", { name: "Semak Mule" }).getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(tablist, { key: "ArrowLeft" });
+    expect(screen.getByRole("tab", { name: "Search" }).getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(tablist, { key: "Home" });
+    expect(screen.getByRole("tab", { name: "Semak Mule" }).getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(tablist, { key: "End" });
+    expect(screen.getByRole("tab", { name: "Search" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("drops the decorative status pills", () => {
