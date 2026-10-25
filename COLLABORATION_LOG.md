@@ -717,4 +717,24 @@
   - `python -m pytest -q backend/tests/test_review3_cleanup.py`: 2 passed (100%).
   - `python -m pytest -q backend/tests`: 326 passed (100%).
   - `npm --prefix frontend run build`: passed (0 errors).
+---
+
+### [2026-10-25 21:12] [Builder / t33] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - Removed default `= []` parameter for `helperTimeline` which previously caused a new array reference to be allocated on each render when omitted.
+    - Stored `helperTimeline` in a mutable React ref (`helperTimelineRef`) updated synchronously on each render.
+    - Made the script-fetching `useEffect` depend only on `[scenarioId]`, reading `helperTimelineRef.current` inside the effect instead of listing `helperTimeline` in dependencies.
+    - Updated `ExpertDemoViewProps` to mark `helperTimeline?: CallEventItem[]` as optional.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 33: Prevents an infinite refetch loop when `helperTimeline` is omitted, and prevents re-fetching / step resets when parent re-renders pass fresh array references (e.g. `eventLog ?? []` from `DebriefModal`). Expert script is now fetched strictly once per `scenarioId`.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `<ExpertDemoView scenarioId={scenarioId} helperTimeline={eventLog} onClose={...} />` (or with `helperTimeline` omitted).
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only change. Eliminates redundant spamming of `POST /api/debrief/expert-script` to the backend.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/components/web/ExpertDemoRefetch.test.tsx`: 3 passed (100%).
+  - `npx vitest run src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 16 passed (100%).
+  - Full vitest run: 50 test files passed (326 passed), 3 test files with known red status for other tickets (`ExpertEcho.test.tsx`, `ExpertLateAnswer.test.tsx`, `ExpertRecognizerError.test.tsx`).
+  - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF errors.
