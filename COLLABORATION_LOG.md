@@ -618,3 +618,26 @@
   - `npx vitest run src/utils/speechQueue.test.ts src/components/web/MumHangupTiming.test.tsx src/components/web/PressureRace.test.tsx src/utils/bargeIn.test.ts`: 15 passed (100%).
   - `npm run build`: built in 314ms, 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+### [2026-10-25 19:15] [Builder / t29] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/debriefScore.ts`: Exported `tierLabel(score: number | null | undefined): "S" | "A" | "B" | "C" | "—"`, returning `"—"` when score is null/undefined, else `tierFromScore(score)`.
+  - `frontend/src/services/pastCallsService.ts`:
+    - Updated `PastCallRecord.score` to `number | null`.
+    - Updated `computeCallScore(debrief: DebriefEvaluationResponse)` to return `number | null` (`null` when debrief is missing or has 0 milestones, else `computeDebriefScore(debrief)`).
+    - Updated `computeScoreDeltas` to skip any call record whose `score` is null (no entry created, and never saved as previous).
+  - `frontend/src/services/api.ts`: Updated `PastCallSummaryPayload.score` to `number | null`.
+  - `frontend/src/components/web/PastCallsModal.tsx`: Updated score display to show `"text-[#8696a0]"` and `"—"` when `call.score === null` instead of a numeric percentage.
+  - `frontend/src/components/web/DebriefModal.tsx`: Updated `computedScore` to use `computeCallScore` (`number | null`), used `tierLabel(computedScore)` for `tier`, and displayed `"—"` in `debrief-score` when null with the `/100` suffix hidden.
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills Ticket 29: Calls with no milestones scored 0 in Ticket 26 and caused a fake -100 drop trend. Unscored debriefs now return `null`, display `"—"` for score and tier, and are excluded from scenario delta trends.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `tierLabel(null)` -> `"—"`
+  - `tierLabel(95)` -> `"S"`
+  - `computeCallScore({ total_milestones: 0, reached_count: 0, milestones: [] })` -> `null`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only change; aligns `PastCallSummaryPayload.score` with backend `Optional[int]` in `backend/app/schemas/debrief.py`.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/noMilestoneScore.test.ts src/components/web/DebriefModal.test.tsx src/components/web/DebriefConsistency.test.tsx src/components/web/DebriefPanels.test.tsx src/components/web/PastCallsModal.test.tsx src/services/pastCallsService.test.ts`: 6 passed (62/62 tests).
+  - `npx vitest run` across all 40 baseline test suites: 40 passed (278/278 tests).
+  - `npm run build`: built in 285ms, 0 errors.
+  - `git diff --check`: clean (0 whitespace/LF errors).

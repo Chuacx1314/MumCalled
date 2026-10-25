@@ -32,6 +32,11 @@ export function tierFromScore(score: number): "S" | "A" | "B" | "C" {
   return "C";
 }
 
+export function tierLabel(score: number | null | undefined): "S" | "A" | "B" | "C" | "—" {
+  if (score === null || score === undefined) return "—";
+  return tierFromScore(score);
+}
+
 export function computeDebriefScore(d: DebriefScoreInput): number {
   const milestones = d?.milestones ?? [];
   if (!milestones.length) return 0;

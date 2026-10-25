@@ -10,7 +10,7 @@ export interface PastCallRecord {
   scenario_id: string;
   scenario_title: string;
   call_duration: string;
-  score: number;
+  score: number | null;
   key_milestone_times: Record<string, string>;
   time_to_key_step?: string;
   event_log: any[];
@@ -46,12 +46,17 @@ export function clearPastCalls(): void {
   removeItem(STORAGE_KEY);
 }
 
-export function computeCallScore(debrief: DebriefEvaluationResponse): number {
+export function computeCallScore(debrief: DebriefEvaluationResponse): number | null {
+  const milestones = debrief?.milestones;
+  if (!milestones || milestones.length === 0 || debrief.total_milestones === 0) {
+    return null;
+  }
   return computeDebriefScore(debrief);
 }
 
 // Score change in percentage points against the previous call of the SAME scenario (by date).
 // Returns call_id -> delta. A scenario's first call has no entry. Deltas are rounded to whole points.
+// Records with a null score are skipped (no entry, and never used as previous).
 export function computeScoreDeltas(records: PastCallRecord[]): Map<string, number> {
   const timeOf = (call: PastCallRecord) => {
     const t = Date.parse(call.date);
@@ -60,14 +65,17 @@ export function computeScoreDeltas(records: PastCallRecord[]): Map<string, numbe
   const chronological = [...records].sort((a, b) => timeOf(a) - timeOf(b));
 
   const deltas = new Map<string, number>();
-  const previousByScenario = new Map<string, PastCallRecord>();
+  const previousByScenario = new Map<string, PastCallRecord & { score: number }>();
   for (const call of chronological) {
+    if (call.score === null || call.score === undefined) {
+      continue;
+    }
     const previous = previousByScenario.get(call.scenario_id);
     if (previous) {
       // `|| 0` turns Math.round(-0.4) (-0) into a plain 0.
       deltas.set(call.call_id, Math.round(call.score - previous.score) || 0);
     }
-    previousByScenario.set(call.scenario_id, call);
+    previousByScenario.set(call.scenario_id, call as PastCallRecord & { score: number });
   }
   return deltas;
 }

@@ -749,7 +749,7 @@ export interface PastCallSummaryPayload {
   call_id: string;
   scenario_id: string;
   date: string;
-  score: number;
+  score: number | null;
   missed_milestones: string[];
   harmful_advice: string[];
   key_milestone_times: Record<string, string>;
