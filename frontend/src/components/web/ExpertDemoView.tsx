@@ -50,9 +50,14 @@ function getEventLabel(item: CallEventItem): string {
   if (!item) return "Event";
 
   // Message events: You: <text> (actor helper) / Mum: <text> (actor mum or victim)
-  if (item.type === "message" || item.type === "hotline_message" || (!item.type && item.payload?.text)) {
+  if (
+    item.type === "message" ||
+    item.type === "hotline_message" ||
+    (!item.type && (typeof item.payload === "string" || item.payload?.text || item.payload?.say))
+  ) {
     let speaker = "You";
-    const actor = item.actor ? item.actor.toLowerCase() : "";
+    const rawActor = item.actor || item.payload?.role || item.payload?.sender || "";
+    const actor = String(rawActor).toLowerCase();
     if (actor === "mum" || actor === "victim") {
       speaker = "Mum";
     } else if (actor === "helper" || actor === "player") {
@@ -61,11 +66,18 @@ function getEventLabel(item: CallEventItem): string {
       speaker = "NSRC";
     } else if (actor === "bank") {
       speaker = "Bank";
-    } else if (item.actor) {
-      speaker = item.actor.charAt(0).toUpperCase() + item.actor.slice(1);
+    } else if (rawActor) {
+      speaker = String(rawActor).charAt(0).toUpperCase() + String(rawActor).slice(1);
     }
 
-    const rawText = item.payload?.text ?? item.payload?.message ?? item.payload?.content ?? "";
+    const rawText =
+      typeof item.payload === "string"
+        ? item.payload
+        : item.payload?.text ??
+          item.payload?.message ??
+          item.payload?.content ??
+          item.payload?.say ??
+          "";
     const text = String(rawText)
       .replace(/\[([a-z]+(?: [a-z]+)?)\]/gi, "")
       .replace(/\s+/g, " ")
@@ -81,12 +93,12 @@ function getEventLabel(item: CallEventItem): string {
   // Tool events: Checked <Tool name> (Semak Mule, Domain WHOIS, File Scanner, Search)
   const isToolAction =
     (item.type as string) === "tool_used" ||
-    item.type === "tool_opened" ||
     item.type === "tool_query" ||
-    (!item.type && item.payload?.tool);
+    item.type === "tool_opened" ||
+    (!item.type && (item.payload?.tool || item.payload?.tool_name));
 
   if (isToolAction || item.type === "tool_result") {
-    const rawTool = item.payload?.tool || item.payload?.name || "";
+    const rawTool = item.payload?.tool || item.payload?.tool_name || item.payload?.name || "";
     const key = String(rawTool).toLowerCase().replace(/[- ]/g, "_");
     let toolName = "";
     if (key === "semak_mule" || key === "semakmule") {
@@ -105,6 +117,14 @@ function getEventLabel(item: CallEventItem): string {
       return toolName ? `${toolName} Result` : "Tool Result";
     }
 
+    if (item.type === "tool_opened") {
+      return toolName ? `Opened ${toolName}` : "Opened tool";
+    }
+
+    if (item.type === "tool_query" && item.payload?.query) {
+      return toolName ? `Checked ${toolName}: ${item.payload.query}` : `Checked tool: ${item.payload.query}`;
+    }
+
     return toolName ? `Checked ${toolName}` : "Checked tool";
   }
 
@@ -118,6 +138,33 @@ function getEventLabel(item: CallEventItem): string {
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
     return `Action: ${actionName}`;
+  }
+
+  if (item.type === "fact_revealed") {
+    const fact = item.payload?.fact_id || item.payload?.fact || item.payload?.name;
+    if (fact) {
+      const formatted = String(fact)
+        .replace(/^fact_/i, "")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      return `Fact revealed: ${formatted}`;
+    }
+    return "Fact revealed";
+  }
+
+  if (item.type === "evidence_sent") {
+    const evName =
+      item.payload?.evidence_id ||
+      item.payload?.title ||
+      (typeof item.payload?.evidence === "string" ? item.payload.evidence : item.payload?.evidence?.title);
+    if (evName) {
+      const formatted = String(evName)
+        .replace(/^evidence_/i, "")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      return `Evidence sent: ${formatted}`;
+    }
+    return "Evidence sent";
   }
 
   if (item.payload?.label) return String(item.payload.label);

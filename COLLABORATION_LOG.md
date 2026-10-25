@@ -940,3 +940,21 @@
   - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 23:38] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - In `getEventLabel`:
+      - S1: Differentiated `tool_opened` (`"Opened <Tool name>"`) from `tool_used` / `tool_query` (`"Checked <Tool name>"`), included queried parameter in `tool_query` when present (`"Checked <Tool name>: <query>"`), and added `tool_name` payload key support.
+      - S2: Formatted `fact_revealed` (`"Fact revealed: <formatted fact>"`) and `evidence_sent` (`"Evidence sent: <formatted evidence>"`) with readable capitalized descriptions.
+      - S3: Prevented hotline officer messages from misattributing to `"You"` by resolving `item.payload?.role` and `item.payload?.sender`, and supported string/say message payloads.
+- **2. Purpose & Why**:
+  - Refinements from critique round 2 for Ticket 40: ensures accurate distinction between opening tools vs active checks, surfaces clear titles for facts and evidence, and prevents speaker misattribution for hotline officers.
+- **3. How to Use / Usage**:
+  - Unchanged; `getEventLabel` formats timeline events automatically within `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None. Internal presentation refinement.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
