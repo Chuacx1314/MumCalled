@@ -62,7 +62,7 @@ describe("SettingsModal masking demo results (F10-P2)", () => {
   it("keeps the After box hidden after loading the sample, before Simulate", async () => {
     vi.mocked(fetchPrivacyDemo).mockResolvedValue({ ...gatewayResponse, original_text: "sample raw" });
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByText("Load Malaysian Scam Evidence Sample"));
+    fireEvent.click(screen.getByText("Load sample"));
     await screen.findByDisplayValue("sample raw");
     expect(screen.queryByText(/After \(What the Cloud AI receives\)/)).toBeNull();
     expect(screen.queryByText(/types? masked/)).toBeNull();
