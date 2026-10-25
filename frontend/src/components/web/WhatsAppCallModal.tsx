@@ -207,13 +207,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     victim_bank: string;
     isKillSwitchActive: boolean;
   } | null>(evidenceData ? (evidenceData as any) : null);
+  const internalEvidenceRef = React.useRef(internalEvidence);
+  internalEvidenceRef.current = internalEvidence;
 
   React.useEffect(() => {
     setIsConnectingOutgoing(Boolean(isOutgoingCall));
   }, [isOutgoingCall]);
 
   React.useEffect(() => {
-    setInternalEvidence(evidenceData ? (evidenceData as any) : null);
+    const val = evidenceData ? (evidenceData as any) : null;
+    internalEvidenceRef.current = val;
+    setInternalEvidence(val);
   }, [evidenceData]);
 
   React.useEffect(() => {
@@ -476,6 +480,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     }
 
     if (isCallInitiated || status === "ringing" || isCallIdChanged || isModeChangedToCallback || isScenarioChanged || (transcript.length <= 1 && transcript[0]?.sender === "mum")) {
+      internalEvidenceRef.current = null;
       setInternalEvidence(null);
       setPressureCards([]);
       isEndingCallRef.current = false;
@@ -960,6 +965,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               victim_bank: "",
               isKillSwitchActive: false,
             };
+            internalEvidenceRef.current = internalEv;
             setInternalEvidence(internalEv);
             if (onEvidenceCollected) onEvidenceCollected(internalEv);
           }
@@ -979,17 +985,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             setEscalatedLoss(formattedLoss);
             setIsCrisisEscalated(true);
 
-            setInternalEvidence((prev) => {
-              const updated = {
-                mule_bank: prev?.mule_bank || "",
-                mule_account: prev?.mule_account || "",
-                loss_amount: formattedLoss,
-                victim_bank: prev?.victim_bank || "",
-                isKillSwitchActive: prev?.isKillSwitchActive || false,
-              };
-              if (onEvidenceCollected) onEvidenceCollected(updated);
-              return updated;
-            });
+            const prev = internalEvidenceRef.current || internalEvidence;
+            const updated = {
+              mule_bank: prev?.mule_bank || "",
+              mule_account: prev?.mule_account || "",
+              loss_amount: formattedLoss,
+              victim_bank: prev?.victim_bank || "",
+              isKillSwitchActive: prev?.isKillSwitchActive || false,
+            };
+            internalEvidenceRef.current = updated;
+            setInternalEvidence(updated);
+            if (onEvidenceCollected) onEvidenceCollected(updated);
           }
 
           if (smsAlert) {
@@ -1240,6 +1246,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             victim_bank: "",
             isKillSwitchActive: res.kill_switch_confirmed ?? true,
           };
+          internalEvidenceRef.current = ev;
           setInternalEvidence(ev);
           if (onEvidenceCollected) onEvidenceCollected(ev);
         }
