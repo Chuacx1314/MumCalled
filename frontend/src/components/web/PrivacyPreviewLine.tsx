@@ -13,6 +13,7 @@ export function getVisiblePrivacyPreview(
   pending: PendingPrivacyPreview | null,
   transcript: ReadonlyArray<{ sender: string }>
 ): PendingPrivacyPreview | null {
+  // Reason 1: no preview was received for the latest send (none sent, or cleared on send).
   if (!pending) return null;
   let latestUser = -1;
   for (let i = transcript.length - 1; i >= 0; i--) {
@@ -21,7 +22,9 @@ export function getVisiblePrivacyPreview(
       break;
     }
   }
+  // Reason 2: the preview is for an earlier message, so a newer send has superseded it.
   if (pending.index !== latestUser) return null;
+  // Reason 3: nothing was masked, so the AI received exactly what was typed.
   if (pending.masked_text === pending.typed) return null;
   return pending;
 }
@@ -35,12 +38,12 @@ export function PrivacyPreviewLine({ maskedText, maskedBy }: PrivacyPreviewLineP
   return (
     <div
       data-testid="privacy-preview"
-      className="max-w-[85%] text-[10px] text-gray-400 leading-snug"
+      className="max-w-[85%] text-[11px] text-gray-400 leading-snug"
     >
       <span>Sent to AI as: </span>
-      <span className="font-mono text-gray-300 break-all">{maskedText}</span>
+      <span className="font-mono text-gray-100 break-all">{maskedText}</span>
       {maskedBy && (
-        <span className="ml-1 inline-block rounded bg-black/30 border border-white/10 px-1 py-px text-[9px] text-gray-400">
+        <span className="ml-1 inline-block rounded bg-black/30 border border-white/10 px-1 py-px text-[10px] text-gray-400">
           masked by {maskedBy}
         </span>
       )}
