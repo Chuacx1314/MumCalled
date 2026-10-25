@@ -1,9 +1,10 @@
 import { useEffect, useReducer, useRef } from "react";
-import { X, Play, Pause, SkipBack, SkipForward } from "lucide-react";
+import { X } from "lucide-react";
 import {
   fetchExpertScript,
   type CallEventItem,
   type ExpertStep,
+  type ExpertToolType,
 } from "../../services/api";
 import { audioManager } from "../../utils/audioEffects";
 import { createSpeechQueue, type SpeechQueue } from "../../utils/speechQueue";
@@ -187,7 +188,6 @@ export function ExpertDemoView({
             className="flex h-10 px-3 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
           >
             <span aria-hidden="true" className="mr-1">⏮</span>
-            <SkipBack className="h-4 w-4 hidden" />
           </button>
 
           {state.status === "playing" ? (
@@ -198,7 +198,6 @@ export function ExpertDemoView({
               className="flex h-10 px-4 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
             >
               <span aria-hidden="true" className="mr-1">⏸</span>
-              <Pause className="h-4 w-4 hidden" />
             </button>
           ) : (
             <button
@@ -208,7 +207,6 @@ export function ExpertDemoView({
               className="flex h-10 px-4 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
             >
               <span aria-hidden="true" className="mr-1">▶</span>
-              <Play className="h-4 w-4 hidden" />
             </button>
           )}
 
@@ -219,7 +217,6 @@ export function ExpertDemoView({
             className="flex h-10 px-3 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
           >
             <span aria-hidden="true" className="mr-1">⏭</span>
-            <SkipForward className="h-4 w-4 hidden" />
           </button>
 
           <div className="h-6 w-px bg-white/10 mx-2" />
@@ -246,7 +243,7 @@ export function ExpertDemoView({
                 <MockBrowserView
                   key={`expert-browser-${currentStep.tool}`}
                   scenarioId={scenarioId}
-                  initialTool={currentStep.tool as any}
+                  initialTool={currentStep.tool as ExpertToolType}
                 />
                 <SpotlightOverlay
                   spot={currentStep.spot ?? null}

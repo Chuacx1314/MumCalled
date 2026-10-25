@@ -10,14 +10,12 @@ import {
   RefreshCw,
   Clock,
   ShieldCheck,
-  Lightbulb,
   Printer,
   Send,
 } from "lucide-react";
 import {
   fetchDebriefEvaluation,
   askDebriefQuestion,
-  type GradeResponse,
   type ChatMessageItem,
   type DebriefEvaluationResponse,
   type DebriefMilestoneResult,
@@ -136,8 +134,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 }) => {
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  // Legacy grade scorecard: the /api/grade fallback was removed, so this stays null.
-  const [data] = React.useState<GradeResponse | null>(null);
   const [debriefEval, setDebriefEval] = React.useState<DebriefEvaluationResponse | null>(null);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -361,11 +357,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
   if (!isOpen) return null;
 
-  const tier = data?.tier_rank || tierLabel(computedScore);
+  const tier = tierLabel(computedScore);
   // Hang-up time from the timeline (same clock as the timeline), else the call timer.
   const hangUpEvent = [...(debriefEval?.timeline ?? [])].reverse().find((t) => t.type === "call_ended");
   const heroDuration = hangUpEvent?.time_formatted || callDuration;
-  const hasRubric = (data?.criteria_breakdown?.length ?? 0) > 0;
 
   // Certificate is only offered when every milestone in this call was reached.
   const debriefMilestones = debriefEval?.milestones ?? [];
@@ -396,7 +391,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   // B (Partial) and C (Not Achieved) and "—" (no data) show retry first.
   const containmentAchieved = tier === "S" || tier === "A";
   const retryFirst = !containmentAchieved && Boolean(onRetry);
-  const heroDurationText = data?.call_duration || heroDuration;
+  const heroDurationText = heroDuration;
   const showHeroDuration = Boolean(heroDurationText) && heroDurationText !== "00:00";
 
   const totalMoneyLost = computeMoneyLost(debriefEval, eventLog);
@@ -472,7 +467,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 Reviewing your call...
               </p>
             </div>
-          ) : (!conversationHistory || conversationHistory.length === 0) && !data && !debriefEval && !error ? (
+          ) : (!conversationHistory || conversationHistory.length === 0) && !debriefEval && !error ? (
             <div className="rounded-2xl border border-white/10 bg-[#182229] p-8 text-center space-y-3">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a884]/20 text-[#00a884]">
                 <ShieldCheck className="h-6 w-6" />
@@ -484,7 +479,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 No call has been reviewed yet.
               </p>
             </div>
-          ) : error && !data && !debriefEval ? (
+          ) : error && !debriefEval ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-center">
               <AlertTriangle className="h-6 w-6 text-[#e2a0a0] mx-auto mb-2" />
               <p role="alert" className="text-xs text-[#e2a0a0] font-semibold mb-2">{error}</p>
@@ -509,7 +504,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   {/* Outcome and factual details */}
                   <div className="min-w-0 break-words pb-1">
                     <h4 data-testid="hero-outcome" className="text-xl font-semibold text-gray-100">
-                      {(data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
+                      {TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data"}
                     </h4>
                     {showHeroDuration && (
                       <p className="mt-1 text-sm text-gray-400">
@@ -946,93 +941,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   )}
                 </form>
               </section>
-
-              {/* Rubric Criteria Breakdown (Qualitative Badges) */}
-              {hasRubric && (
-                <div className="space-y-2.5">
-                  <h4 className="text-base font-semibold text-gray-100">
-                    {phase === "pre_incident"
-                      ? "Pre-Incident Defense Rubric"
-                      : "Post-Incident Containment Rubric"}
-                  </h4>
-
-                  <div className="rounded-xl border border-white/10 divide-y divide-white/10 bg-[#182229]">
-                    {data?.criteria_breakdown?.map((crit) => {
-                      const isExcellent = crit.status === "EXCELLENT" || crit.status === "PASS";
-                      const isEffective = crit.status === "EFFECTIVE";
-                      const isPartial = crit.status === "PARTIAL";
-
-                      const badgeLabel = isExcellent ? "PASSED" : isEffective ? "EFFECTIVE" : isPartial ? "PARTIAL" : "MISSED";
-
-                      const displayTitle = crit.title.includes("(") ? crit.title.split("(")[1].replace(")", "") : crit.title;
-
-                      return (
-                        <div key={crit.id} className="px-4 py-3">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-2">
-                              {isExcellent || isEffective ? (
-                                <CheckCircle2 className="h-4 w-4 text-[#00a884] shrink-0" />
-                              ) : isPartial ? (
-                                <AlertTriangle className="h-4 w-4 text-[#d8bd86] shrink-0" />
-                              ) : (
-                                <XCircle className="h-4 w-4 text-[#e2a0a0] shrink-0" />
-                              )}
-                              <span className="text-xs font-bold text-gray-100">
-                                {displayTitle}
-                              </span>
-                            </div>
-
-                            {/* Qualitative Achievement Badge */}
-                            <span
-                              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                                isExcellent || isEffective
-                                  ? "bg-white/[0.04] text-[#00a884] border border-white/10"
-                                  : isPartial
-                                  ? "bg-white/[0.04] text-[#d8bd86] border border-white/10"
-                                  : "bg-white/[0.04] text-[#e2a0a0] border border-white/10"
-                              }`}
-                            >
-                              {badgeLabel.charAt(0) + badgeLabel.slice(1).toLowerCase()}
-                            </span>
-                          </div>
-
-                          <p className="mt-1.5 text-sm text-gray-300 pl-6 leading-relaxed">
-                            {crit.feedback}
-                          </p>
-
-                          {/* Dialogue quote citation */}
-                          {crit.quote && (
-                            <div className="mt-2 ml-6 rounded-lg bg-black/40 border border-white/5 px-2.5 py-1 text-xs text-gray-400 italic">
-                              <span className="text-gray-500 not-italic font-mono">
-                                {"Call Transcript Quote: "}
-                              </span>
-                              {crit.quote}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Actionable Tips */}
-              {data?.actionable_tips && data.actionable_tips.length > 0 && (
-                <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5 space-y-2">
-                  <div className="flex items-center space-x-2 text-base font-semibold text-gray-100">
-                    <Lightbulb className="h-4 w-4 text-[#d8bd86]" />
-                    <span>Defense tips</span>
-                  </div>
-                  <div className="space-y-1.5 text-sm text-gray-300">
-                    {data.actionable_tips.map((tip, idx) => (
-                      <div key={idx} className="flex items-start space-x-2">
-                        <span className="text-[#00a884] font-bold">•</span>
-                        <span className="leading-relaxed">{tip}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </>
           )}
         </div>
