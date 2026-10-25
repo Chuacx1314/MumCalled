@@ -996,3 +996,24 @@ describe("File scanner Reset and the training search page (brw-c polish r1)", ()
     expect(document.activeElement).toBe(confirmation);
   });
 });
+
+describe("Browser home state and English-only copy (brw-f)", () => {
+  it("the Semak bank select starts on a Choose a bank placeholder, not a pre-picked bank", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="semak_mule" />);
+    const select = screen.getByLabelText("Select Bank:") as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect(select.options[select.selectedIndex].textContent).toBe("Choose a bank");
+    expect((select.options[select.selectedIndex] as HTMLOptionElement).disabled).toBe(true);
+  });
+
+  it("the recovery trap stat uses English, not Malay", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+    const input = screen.getByPlaceholderText(/^search$/i);
+    fireEvent.change(input, { target: { value: "recover my money" } });
+    fireEvent.submit(input.closest("form")!);
+    fireEvent.click(screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i));
+
+    expect(screen.getByText("24 - 48 hours")).toBeDefined();
+    expect(screen.queryByText(/Jam/)).toBeNull();
+  });
+});
