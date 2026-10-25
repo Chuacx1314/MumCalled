@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Globe,
   ArrowLeft,
+  ArrowRight,
   RotateCw,
   Shield,
   FileCode,
@@ -15,6 +16,8 @@ import {
   Award,
   ArrowUpRight,
   UploadCloud,
+  Lock,
+  ExternalLink,
 } from "lucide-react";
 import { lookupTrainingTool, type ToolLookupResponse, type CallEventItem } from "../../services/api";
 import { recordEvent, globalEventLogger } from "../../services/eventLogger";
@@ -46,11 +49,11 @@ const PAGE_VARS = {
   "--page-section": "#f5f6f8",
   "--page-border": "#d6dae1",
   "--page-ink": "#1b2230",
-  "--page-muted": "#4a5466",
+  "--page-muted": "#5b6575",
 } as React.CSSProperties;
 
 const TOOL_ACCENT: Record<BrowserToolType, string> = {
-  semak_mule: "#1f3a68",
+  semak_mule: "#0b2c5f",
   domain_lookup: "#0f5f5f",
   file_scan: "#4a3d8a",
   search: "#1a4fd6",
@@ -63,8 +66,36 @@ const TOOL_TABS: { tool: BrowserToolType; label: string }[] = [
   { tool: "search", label: "Search" },
 ];
 
-/* One neutral chrome accent for the active tab. The per-tool colour stays on the page only. */
-const CHROME_ACCENT = "#00a884";
+const TOOL_DOTS: Record<BrowserToolType, string> = {
+  semak_mule: "#3b82f6",
+  domain_lookup: "#0ea5e9",
+  file_scan: "#8b5cf6",
+  search: "#f59e0b",
+};
+
+const REAL_TOOL_URLS: Partial<Record<BrowserToolType, string>> = {
+  semak_mule: "https://semakmule.rmp.gov.my/",
+  domain_lookup: "https://who.is/",
+  file_scan: "https://www.virustotal.com/",
+};
+
+const OpenRealToolLink: React.FC<{ tool: BrowserToolType; light?: boolean }> = ({ tool, light = false }) => {
+  const url = REAL_TOOL_URLS[tool];
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`inline-flex items-center gap-1.5 text-[13px] hover:underline transition-colors shrink-0 ${
+        light ? "text-[#c9d6ea] hover:text-white" : "text-[#5b6575] hover:text-[#1b2230]"
+      }`}
+    >
+      <span>Open the real tool</span>
+      <ExternalLink style={{ width: 12, height: 12 }} className="shrink-0" aria-hidden="true" />
+    </a>
+  );
+};
 
 /* Visible focus rings (2px, offset 2px). Page uses the page ink, so the ring never matches a link colour; the dark chrome uses a light blue. */
 const FOCUS_PAGE =
@@ -82,14 +113,9 @@ const FIELD_INPUT = `h-10 ${FIELD_BASE}`;
 /* Search row: 44px to match the Search button beside it */
 const SEARCH_INPUT = `h-11 min-w-0 flex-1 ${FIELD_BASE}`;
 const BTN_PRIMARY = `inline-flex h-11 items-center justify-center gap-2 rounded bg-[var(--accent)] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 enabled:hover:bg-[color-mix(in_srgb,var(--accent)_85%,black)] ${FOCUS_PAGE}`;
-const BTN_SECONDARY = `inline-flex h-11 items-center justify-center rounded border border-[var(--page-border)] bg-white px-4 text-sm font-semibold text-[var(--page-ink)] cursor-pointer hover:bg-[var(--page-section)] ${FOCUS_PAGE}`;
-const RESULT_CARD = "rounded border border-[var(--page-border)] bg-[var(--page-section)] p-5 space-y-4";
-const RESULT_HEADER = "flex items-center gap-3 border-b border-[var(--page-border)] pb-3";
-const RESULT_TITLE = "text-[20px] font-semibold text-[var(--page-ink)]";
 const RESULT_LIST = "grid grid-cols-2 gap-x-6 gap-y-4 rounded border border-[var(--page-border)] bg-white p-4";
-const RESULT_TERM = "text-sm text-[var(--page-muted)]";
-const RESULT_DETAIL = "text-[15px] tabular-nums text-[var(--page-ink)] break-words";
-const RESULT_NOTE = "rounded border border-[var(--page-border)] bg-white p-3 text-[15px] text-[var(--page-ink)]";
+const RESULT_TERM = "text-[13px] text-[#5b6575]";
+const RESULT_DETAIL = "text-[15px] tabular-nums text-[#1b2230] break-words";
 const ERROR_BOX = "flex items-center gap-2 rounded border border-red-700/40 bg-red-50 p-2.5 text-sm text-red-900";
 
 /* Warning amber for the no-record card only, kept apart from the page tokens */
@@ -119,15 +145,7 @@ const PortalSection: React.FC<{ children: React.ReactNode; className?: string }>
   <section className={`${PANEL} ${className}`}>{children}</section>
 );
 
-/* Full-width accent band with the site name in white, and the page's one-line purpose under it */
-const PortalHeader: React.FC<{ name: string; purpose: string }> = ({ name, purpose }) => (
-  <header className="flex min-h-[52px] flex-col justify-center gap-0.5 bg-[var(--accent)] px-4 py-2">
-    <h1 className="text-[19px] font-semibold leading-tight text-white">{name}</h1>
-    <p className="text-sm text-white/85">{purpose}</p>
-  </header>
-);
-
-/* One organic result in the plain search-engine style. The button is stretched over the whole row, so any part of it opens the page. */
+/* One organic result in Google-like unbranded style: 14px url, 20px #1a0dab title, 14px #4d5156 snippet */
 const OrganicResult: React.FC<{ url: string; title: string; snippet: string; onOpen: () => void }> = ({
   url,
   title,
@@ -135,10 +153,10 @@ const OrganicResult: React.FC<{ url: string; title: string; snippet: string; onO
   onOpen,
 }) => (
   <div className="group/result relative space-y-1 py-4 first:pt-0 last:pb-0">
-    <div className="text-sm" style={{ color: URL_LINE_INK }}>
+    <div className="text-[14px]" style={{ color: URL_LINE_INK }}>
       {url}
     </div>
-    <h3 className="text-[17px] font-semibold text-[var(--accent)]">
+    <h3 className="text-[20px] font-semibold" style={{ color: "#1a0dab" }}>
       <button
         type="button"
         onClick={onOpen}
@@ -147,7 +165,7 @@ const OrganicResult: React.FC<{ url: string; title: string; snippet: string; onO
         <span className="group-hover/result:underline">{title}</span>
       </button>
     </h3>
-    <p className="max-w-[70ch] text-[15px] leading-relaxed text-[var(--page-ink)]">{snippet}</p>
+    <p className="max-w-[70ch] text-[14px] leading-relaxed" style={{ color: "#4d5156" }}>{snippet}</p>
   </div>
 );
 
@@ -436,13 +454,34 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         if (e.key !== "Escape") e.stopPropagation();
       }}
     >
-      {/* Chrome: one slim row of tabs and the address field (app's dark frame) */}
-      <div className="flex items-center gap-2 bg-[#13161c] px-2 py-1.5 border-b border-black/40 shrink-0">
+      <style>{`
+        @keyframes resultsFadeRise {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .animate-fade-rise {
+          animation: resultsFadeRise 180ms ease-out forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-fade-rise {
+            animation: none !important;
+          }
+        }
+      `}</style>
+
+      {/* Chrome Tab Strip: 36px high, dark Chrome-like with per-tool favicon dot */}
+      <div className="h-[36px] bg-[#1a1d24] flex items-end px-2 pt-1 border-b border-black/40 shrink-0">
         <div
           role="tablist"
           aria-label="Training tools"
           onKeyDown={handleTabKeyDown}
-          className="flex items-center gap-0.5 shrink-0 overflow-x-auto no-scrollbar"
+          className="flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar h-full"
         >
           {TOOL_TABS.map(({ tool, label }) => {
             const active = activeTab === tool;
@@ -454,27 +493,44 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
                 onClick={() => handleSelectTab(tool)}
-                style={{ borderBottomColor: active ? CHROME_ACCENT : "transparent" }}
-                className={`shrink-0 whitespace-nowrap rounded-t border-b-2 px-3 py-1.5 text-xs font-medium cursor-pointer transition ${FOCUS_CHROME} ${
-                  active ? "bg-white text-[#1b2230]" : "text-gray-300 hover:bg-white/10 hover:text-white"
+                className={`flex items-center gap-2 shrink-0 whitespace-nowrap rounded-t-md px-3 h-[28px] text-xs font-medium cursor-pointer transition ${FOCUS_CHROME} ${
+                  active
+                    ? "bg-[#292a2d] text-white shadow-xs"
+                    : "text-gray-400 hover:bg-white/5 hover:text-gray-200"
                 }`}
               >
-                {label}
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: TOOL_DOTS[tool] }}
+                  aria-hidden="true"
+                />
+                <span>{label}</span>
               </button>
             );
           })}
         </div>
+      </div>
 
-        {/* Back keeps its slot so the URL bar and Reload do not jump; disabled when there is no page to go back from */}
+      {/* Chrome Toolbar: 40px high, navigation buttons, rounded URL pill, close */}
+      <div className="h-[40px] bg-[#292a2d] flex items-center gap-2 px-3 border-b border-black/40 shrink-0">
         <button
           type="button"
           onClick={handleBack}
           disabled={!isViewingAdPage}
           aria-label="Back"
           title="Back"
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-gray-400 enabled:hover:bg-white/10 enabled:hover:text-white transition cursor-pointer disabled:cursor-default disabled:opacity-40 ${FOCUS_CHROME}`}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded text-gray-300 enabled:hover:bg-white/10 enabled:hover:text-white transition cursor-pointer disabled:cursor-default disabled:opacity-30 ${FOCUS_CHROME}`}
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          disabled={true}
+          aria-label="Forward"
+          title="Forward"
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded text-gray-300 disabled:cursor-default disabled:opacity-30 ${FOCUS_CHROME}`}
+        >
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -490,13 +546,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
           disabled={!canReload}
           aria-label="Reload"
           title="Reload"
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-gray-400 enabled:hover:bg-white/10 enabled:hover:text-white transition cursor-pointer disabled:cursor-default disabled:opacity-40 ${FOCUS_CHROME}`}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded text-gray-300 enabled:hover:bg-white/10 enabled:hover:text-white transition cursor-pointer disabled:cursor-default disabled:opacity-30 ${FOCUS_CHROME}`}
         >
           <RotateCw className={`h-3.5 w-3.5 ${isLoading ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
         </button>
 
-        <div className="flex flex-1 min-w-0 items-center rounded border border-white/10 bg-[#0d1015] px-3 py-1 text-xs font-mono text-gray-300">
-          <Globe className="h-3 w-3 mr-2 shrink-0 text-gray-400" aria-hidden="true" />
+        {/* Rounded URL pill: #202124 bg, #e8eaed text, 13px, lock icon for https */}
+        <div className="flex flex-1 min-w-0 items-center rounded-full bg-[#202124] text-[#e8eaed] text-[13px] px-3.5 py-1 font-sans border border-white/5">
+          <Lock className="h-3.5 w-3.5 mr-2 shrink-0 text-[#9aa0a6]" aria-hidden="true" />
           <span className="truncate">{urlInput}</span>
         </div>
 
@@ -506,7 +563,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             onClick={onClose}
             aria-label="Close browser"
             title="Close browser"
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer ${FOCUS_CHROME}`}
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer ${FOCUS_CHROME}`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -518,20 +575,34 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         Training copy. Not a real government website.
       </div>
 
-      {/* Web page area: always a plain light website */}
+      {/* Web page area: always a plain light website with Roboto, Segoe UI, Arial font stack */}
       <div
         className="flex-1 overflow-y-auto bg-[var(--page-bg)] text-[15px] leading-normal text-[var(--page-ink)]"
-        style={{ ...PAGE_VARS, "--accent": TOOL_ACCENT[activeTab] } as React.CSSProperties}
+        style={{
+          fontFamily: "Roboto, 'Segoe UI', Arial, sans-serif",
+          ...PAGE_VARS,
+          "--accent": TOOL_ACCENT[activeTab],
+        } as React.CSSProperties}
       >
         {activeTab === "semak_mule" && (
           <>
-            <PortalHeader name="Semak Mule" purpose="Look up a bank account or phone number." />
+            <div className="bg-[#0b2c5f] h-[64px] px-6 flex items-center justify-between shrink-0">
+              <div>
+                <h1 className="text-[20px] font-bold text-white leading-tight">Semak Mule</h1>
+                <p className="text-[12px] text-[#c9d6ea] leading-tight">Semakan akaun & nombor telefon</p>
+              </div>
+              <OpenRealToolLink tool="semak_mule" light />
+            </div>
+            <div className="h-[3px] bg-[#c8a032] w-full shrink-0" />
+
             <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
-              <PortalSection>
+              <div className="rounded-[4px] border border-[#d9dee7] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.06)] space-y-4">
+                <p className="text-xs text-[#5b6575]">Look up a bank account or phone number.</p>
+
                 {/* Category choice: two plain segmented buttons */}
                 <div>
                   <span className={FIELD_LABEL}>Search Category:</span>
-                  <div role="group" aria-label="Search category" className="grid grid-cols-2 overflow-hidden rounded border border-[var(--page-border)]">
+                  <div role="group" aria-label="Search category" className="grid grid-cols-2 overflow-hidden rounded-[4px] border border-[#d9dee7]">
                     {SEMAK_CATEGORIES.map((item) => {
                       const selected = category === item.value;
                       return (
@@ -541,7 +612,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           aria-pressed={selected}
                           onClick={() => setCategory(item.value)}
                           className={`h-10 px-3 text-sm font-semibold cursor-pointer ${FOCUS_PAGE} ${
-                            selected ? "bg-[var(--accent)] text-white" : "bg-white text-[var(--page-ink)]"
+                            selected ? "bg-[#0b2c5f] text-white" : "bg-white text-[#1b2230] hover:bg-gray-50"
                           }`}
                         >
                           {item.label}
@@ -556,7 +627,12 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   {category === "bank_account" && (
                     <div>
                       <label htmlFor="semak-bank" className={FIELD_LABEL}>Select Bank:</label>
-                      <select id="semak-bank" value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className={FIELD_INPUT}>
+                      <select
+                        id="semak-bank"
+                        value={selectedBank}
+                        onChange={(e) => setSelectedBank(e.target.value)}
+                        className="w-full h-10 rounded-[4px] border border-[#d9dee7] bg-white px-3 text-[15px] text-[#1b2230] focus:outline-none focus:ring-2 focus:ring-[#0b2c5f]"
+                      >
                         <option value="" disabled>Choose a bank</option>
                         <option value="CIMB Bank">CIMB Bank</option>
                         <option value="Maybank">Malayan Banking Berhad (Maybank)</option>
@@ -583,12 +659,16 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       placeholder={category === "bank_account" ? "Enter account number" : "Enter phone number"}
                       aria-invalid={errorMsg ? true : undefined}
                       aria-describedby={errorMsg ? "semak-error" : undefined}
-                      className={`${FIELD_INPUT} font-mono`}
+                      className="w-full h-10 rounded-[4px] border border-[#d9dee7] bg-white px-3 text-[15px] font-mono text-[#1b2230] placeholder:text-[#5b6575] focus:outline-none focus:ring-2 focus:ring-[#0b2c5f]"
                     />
                   </div>
 
                   <div className="flex items-center gap-3 pt-1">
-                    <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[4px] bg-[#0b2c5f] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 hover:bg-[#082046] transition-colors"
+                    >
                       {isLoading ? (
                         <>
                           <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -598,7 +678,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <span>Check</span>
                       )}
                     </button>
-                    <button type="button" onClick={handleReset} className={BTN_SECONDARY}>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="inline-flex h-11 items-center justify-center rounded-[4px] border border-[#d9dee7] bg-white px-4 text-sm font-semibold text-[#1b2230] cursor-pointer hover:bg-gray-50 transition-colors"
+                    >
                       Reset
                     </button>
                   </div>
@@ -610,59 +694,80 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     </div>
                   )}
                 </form>
-              </PortalSection>
+              </div>
 
-              {/* Results Section: the status wrapper stays mounted so the result is announced; empty it takes no space */}
+              {/* Results Section */}
               <div role="status" className="empty:-mt-5">
-              {hasQueried && lookupResult && (
-                <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
-                  {lookupResult.found ? (
-                    /* One neutral box for a found account record: facts only, no verdict colour */
-                    <div className={RESULT_CARD}>
-                      <div className={RESULT_HEADER}>
-                        <Shield className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                        <h2 className={RESULT_TITLE}>Account record</h2>
-                      </div>
+                {hasQueried && lookupResult && (
+                  <div ref={resultRef} className="animate-fade-rise">
+                    {lookupResult.found ? (
+                      /* Table-like record: label column #5b6575 13px, value 15px #1b2230; report count shown big with data-spot="semak-reports" */
+                      <div className="rounded-[4px] border border-[#d9dee7] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] space-y-4">
+                        <div className="flex items-center justify-between border-b border-[#d9dee7] pb-3">
+                          <div className="flex items-center gap-2">
+                            <Shield className="h-5 w-5 text-[#5b6575] shrink-0" aria-hidden="true" />
+                            <h2 className="text-[20px] font-semibold text-[#1b2230]">Account record</h2>
+                          </div>
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${
+                            (lookupResult.result?.reports ?? 0) > 0
+                              ? "bg-red-50 text-[#b42318] border border-red-200"
+                              : "bg-gray-100 text-[#5b6575] border border-gray-200"
+                          }`}>
+                            {lookupResult.result?.status === "reported" ? "REPORTED" : lookupResult.result?.status || "RECORD FOUND"}
+                          </span>
+                        </div>
 
-                      <dl className={RESULT_LIST}>
-                        <div>
-                          <dt className={RESULT_TERM}>Number of Police Reports:</dt>
-                          <dd className={`${RESULT_DETAIL} font-semibold`}>
-                            {recordValue(lookupResult.result?.reports, (n) => `${n} Reports`)}
-                          </dd>
+                        {/* Report count shown big (32px/800, red #b42318 when > 0) with wrapper data-spot="semak-reports" */}
+                        <div data-spot="semak-reports" className="flex items-baseline gap-2 py-2 border-b border-[#d9dee7]">
+                          <span
+                            className="text-[32px] font-[800] tabular-nums"
+                            style={{ color: (lookupResult.result?.reports ?? 0) > 0 ? "#b42318" : "#1b2230" }}
+                          >
+                            {lookupResult.result?.reports ?? 0}
+                          </span>
+                          <span className="text-[15px] font-semibold text-[#5b6575]">
+                            Police Reports on File
+                          </span>
                         </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Bank:</dt>
-                          <dd className={RESULT_DETAIL}>{recordValue(lookupResult.result?.bank)}</dd>
-                        </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Account Number:</dt>
-                          <dd className={`${RESULT_DETAIL} font-mono`}>{lookupResult.result?.account || queryValue}</dd>
-                        </div>
-                        {lookupResult.result?.holder_name && (
-                          <div className="col-span-2">
-                            <dt className={RESULT_TERM}>Account Holder Name:</dt>
-                            <dd className={`${RESULT_DETAIL} font-semibold`}>{lookupResult.result.holder_name}</dd>
+
+                        <dl className="divide-y divide-[#d9dee7] rounded-[4px] border border-[#d9dee7] bg-white">
+                          <div className="flex items-center justify-between p-3.5">
+                            <dt className="text-[13px] text-[#5b6575]">Number of Police Reports:</dt>
+                            <dd className="text-[15px] font-semibold text-[#1b2230] tabular-nums">
+                              {recordValue(lookupResult.result?.reports, (n) => `${n} Reports`)}
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between p-3.5">
+                            <dt className="text-[13px] text-[#5b6575]">Bank:</dt>
+                            <dd className="text-[15px] text-[#1b2230]">{recordValue(lookupResult.result?.bank)}</dd>
+                          </div>
+                          <div className="flex items-center justify-between p-3.5">
+                            <dt className="text-[13px] text-[#5b6575]">Account Number:</dt>
+                            <dd className="text-[15px] font-mono text-[#1b2230]">{lookupResult.result?.account || queryValue}</dd>
+                          </div>
+                          {lookupResult.result?.holder_name && (
+                            <div className="flex items-center justify-between p-3.5">
+                              <dt className="text-[13px] text-[#5b6575]">Account Holder Name:</dt>
+                              <dd className="text-[15px] font-semibold text-[#1b2230]">{lookupResult.result.holder_name}</dd>
+                            </div>
+                          )}
+                        </dl>
+
+                        {lookupResult.result?.warning && (
+                          <div className="rounded-[4px] border border-[#d9dee7] bg-[#f8fafc] p-3 text-[15px] text-[#1b2230] space-y-1">
+                            <div className="flex items-center gap-1.5 font-semibold">
+                              <AlertCircle className="h-4 w-4 shrink-0 text-[#b42318]" aria-hidden="true" />
+                              <span>Remarks:</span>
+                            </div>
+                            <p className="leading-relaxed">{lookupResult.result.warning}</p>
                           </div>
                         )}
-                      </dl>
-
-                      {lookupResult.result?.warning && (
-                        <div className={`${RESULT_NOTE} space-y-1`}>
-                          <div className="flex items-center gap-1.5 font-semibold">
-                            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span>Remarks:</span>
-                          </div>
-                          <p className="leading-relaxed">{lookupResult.result.warning}</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    /* No police report on file (or no record at all): neutral amber, never green */
-                    <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
-                  )}
-                </div>
-              )}
+                      </div>
+                    ) : (
+                      <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </>
@@ -671,85 +776,132 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         {/* Tab 2: Domain Lookup (WHOIS) */}
         {activeTab === "domain_lookup" && (
           <>
-            <PortalHeader name="Domain Lookup" purpose="Look up who registered a website address." />
-            <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
-              <PortalSection>
-                <form onSubmit={handleDomainSearch} className="space-y-4">
-                  <div>
-                    <label htmlFor="domain-query" className={FIELD_LABEL}>Domain Name or Full Link URL:</label>
-                    <input
-                      id="domain-query"
-                      ref={domainInputRef}
-                      type="text"
-                      value={domainQuery}
-                      onChange={(e) => setDomainQuery(e.target.value)}
-                      placeholder="Enter a domain or full link"
-                      aria-invalid={errorMsg ? true : undefined}
-                      aria-describedby={errorMsg ? "domain-error" : undefined}
-                      className={`${FIELD_INPUT} font-mono`}
-                    />
-                  </div>
+            <div className="border-b border-[#d9dee7] px-6 py-3.5 flex items-center justify-between bg-white shrink-0">
+              <div>
+                <h1 className="text-[20px] font-bold text-[#1b2230] leading-tight">Domain Lookup</h1>
+                <p className="text-[12px] text-[#5b6575] leading-tight">Look up who registered a website address.</p>
+              </div>
+              <OpenRealToolLink tool="domain_lookup" />
+            </div>
 
-                  <div className="flex items-center gap-3 pt-1">
-                    <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
-                      {isLoading ? (
-                        <>
-                          <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                          <span>Looking up...</span>
-                        </>
-                      ) : (
-                        <span>Look up</span>
-                      )}
-                    </button>
-                    <button type="button" onClick={handleDomainReset} className={BTN_SECONDARY}>
-                      Reset
-                    </button>
-                  </div>
+            <div className="mx-auto max-w-[760px] space-y-5 p-4 sm:p-5">
+              <form onSubmit={handleDomainSearch} className="space-y-3">
+                <div className="flex gap-2 w-full">
+                  <input
+                    id="domain-query"
+                    ref={domainInputRef}
+                    type="text"
+                    value={domainQuery}
+                    onChange={(e) => setDomainQuery(e.target.value)}
+                    placeholder="Enter a domain or full link"
+                    aria-invalid={errorMsg ? true : undefined}
+                    aria-describedby={errorMsg ? "domain-error" : undefined}
+                    className="flex-1 h-11 rounded-[4px] border border-[#d9dee7] bg-white px-3.5 text-[15px] font-mono text-[#1b2230] placeholder:text-[#5b6575] focus:outline-none focus:ring-2 focus:ring-[#0f5f5f]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="h-11 px-6 bg-[#0f5f5f] hover:bg-[#0c4c4c] text-white font-semibold rounded-[4px] text-sm cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    {isLoading ? "Looking up..." : "Look up"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDomainReset}
+                    className="h-11 px-4 border border-[#d9dee7] rounded-[4px] text-sm font-semibold text-[#1b2230] hover:bg-gray-50 cursor-pointer transition-colors"
+                  >
+                    Reset
+                  </button>
+                </div>
 
-                  {errorMsg && (
-                    <div id="domain-error" className={ERROR_BOX}>
-                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-                      <span>{errorMsg}</span>
-                    </div>
-                  )}
-                </form>
-              </PortalSection>
+                {errorMsg && (
+                  <div id="domain-error" className={ERROR_BOX}>
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+              </form>
 
               {/* Domain Results Section */}
               {hasQueried && lookupResult && (
-                <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
+                <div ref={resultRef} className="animate-fade-rise space-y-4">
                   {!lookupResult.found ? (
                     <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
                   ) : (
-                    /* One neutral box for every found record: facts only, no verdict colour */
-                    <div className={RESULT_CARD}>
-                      <div className={RESULT_HEADER}>
-                        <Globe className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                        <h2 className={RESULT_TITLE}>Domain record</h2>
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 pb-1">
+                        <Globe className="h-5 w-5 text-[#5b6575] shrink-0" aria-hidden="true" />
+                        <h2 className="text-[20px] font-semibold text-[#1b2230]">Domain record</h2>
                       </div>
 
-                      <dl className={RESULT_LIST}>
-                        <div>
-                          <dt className={RESULT_TERM}>Domain:</dt>
-                          <dd className={`${RESULT_DETAIL} font-mono`}>{recordValue(lookupResult.result?.domain)}</dd>
+                      {/* Section Card: Registrar Info */}
+                      <div className="rounded-[4px] border border-[#d9dee7] bg-white overflow-hidden shadow-xs">
+                        <div className="bg-[#f1f3f5] px-4 py-2.5 text-[13px] font-bold text-[#5b6575] uppercase tracking-wide border-b border-[#d9dee7]">
+                          Registrar Info
                         </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Domain Age:</dt>
-                          <dd className={RESULT_DETAIL}>
-                            {recordValue(lookupResult.result?.age_days, (n) => `${n} Days Old`)}
-                          </dd>
+                        <div className="p-4">
+                          <div className="flex items-center justify-between text-[13px]">
+                            <span className="text-[#5b6575]">Name:</span>
+                            <span data-spot="whois-registrar" className="font-mono text-[13px] text-[#1b2230] font-semibold">
+                              {recordValue(lookupResult.result?.registrar)}
+                            </span>
+                          </div>
                         </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Registrant:</dt>
-                          <dd className={RESULT_DETAIL}>{recordValue(lookupResult.result?.registrant)}</dd>
-                        </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Registrar:</dt>
-                          <dd className={RESULT_DETAIL}>{recordValue(lookupResult.result?.registrar)}</dd>
-                        </div>
-                      </dl>
+                      </div>
 
-                      {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
+                      {/* Section Card: Important Dates */}
+                      <div className="rounded-[4px] border border-[#d9dee7] bg-white overflow-hidden shadow-xs">
+                        <div className="bg-[#f1f3f5] px-4 py-2.5 text-[13px] font-bold text-[#5b6575] uppercase tracking-wide border-b border-[#d9dee7]">
+                          Important Dates
+                        </div>
+                        <div className="p-4 space-y-2.5">
+                          <div className="flex items-center justify-between text-[13px]">
+                            <span className="text-[#5b6575]">Registered On:</span>
+                            <span className="font-mono text-[13px] text-[#1b2230]">
+                              {lookupResult.result?.details || "—"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[13px]">
+                            <span className="text-[#5b6575]">Expires On:</span>
+                            <span className="font-mono text-[13px] text-[#1b2230]">
+                              {lookupResult.result?.expires_on || "—"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[13px]">
+                            <span className="text-[#5b6575]">Domain Age:</span>
+                            <span
+                              data-spot="whois-age"
+                              className={`font-mono text-[13px] ${
+                                typeof lookupResult.result?.age_days === "number" && lookupResult.result.age_days < 30
+                                  ? "font-bold text-[#b42318]"
+                                  : "text-[#1b2230]"
+                              }`}
+                            >
+                              {recordValue(lookupResult.result?.age_days, (n) => `${n} Days Old`)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section Card: Registrant */}
+                      <div className="rounded-[4px] border border-[#d9dee7] bg-white overflow-hidden shadow-xs">
+                        <div className="bg-[#f1f3f5] px-4 py-2.5 text-[13px] font-bold text-[#5b6575] uppercase tracking-wide border-b border-[#d9dee7]">
+                          Registrant
+                        </div>
+                        <div className="p-4 font-mono text-[13px] text-[#1b2230]">
+                          {recordValue(lookupResult.result?.registrant)}
+                        </div>
+                      </div>
+
+                      {/* Section Card: Name Servers */}
+                      <div className="rounded-[4px] border border-[#d9dee7] bg-white overflow-hidden shadow-xs">
+                        <div className="bg-[#f1f3f5] px-4 py-2.5 text-[13px] font-bold text-[#5b6575] uppercase tracking-wide border-b border-[#d9dee7]">
+                          Name Servers
+                        </div>
+                        <div className="p-4 font-mono text-[13px] text-[#1b2230]">
+                          {lookupResult.result?.nameservers || "ns1.training-dns.my, ns2.training-dns.my"}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -761,13 +913,20 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         {/* Tab 3: File Scanner */}
         {activeTab === "file_scan" && (
           <>
-            <PortalHeader name="File Scanner" purpose="Check what type a file really is." />
-            <div className="mx-auto max-w-[640px] space-y-5 p-4 sm:p-5">
-              <PortalSection>
+            <div className="border-b border-[#d9dee7] px-6 py-3.5 flex items-center justify-between bg-white shrink-0">
+              <div>
+                <h1 className="text-[20px] font-bold text-[#1b2230] leading-tight">File Scanner</h1>
+                <p className="text-[12px] text-[#5b6575] leading-tight">Check what type a file really is.</p>
+              </div>
+              <OpenRealToolLink tool="file_scan" />
+            </div>
+
+            <div className="mx-auto max-w-[760px] space-y-5 p-4 sm:p-5">
+              <div className="space-y-4">
                 {/* Upload Dropzone Simulation */}
-                <div className="rounded border-2 border-dashed border-[var(--page-border)] bg-white p-6 text-center">
-                  <UploadCloud className="h-8 w-8 text-[var(--accent)] mx-auto mb-2" aria-hidden="true" />
-                  <p className="text-xs text-[var(--page-muted)] mt-1">
+                <div className="rounded-[4px] border-2 border-dashed border-[#d9dee7] bg-[#f8fafc] p-6 text-center">
+                  <UploadCloud className="h-8 w-8 text-[#4a3d8a] mx-auto mb-2" aria-hidden="true" />
+                  <p className="text-xs text-[#5b6575]">
                     Supports .ZIP, .APK, .PDF, .VBS and .EXE files (all sizes are checked statically)
                   </p>
                 </div>
@@ -784,7 +943,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
                       placeholder="Enter a file name"
-                      className={`${FIELD_INPUT} font-mono`}
+                      className="w-full h-10 rounded-[4px] border border-[#d9dee7] bg-white px-3 text-[15px] font-mono text-[#1b2230] placeholder:text-[#5b6575] focus:outline-none focus:ring-2 focus:ring-[#4a3d8a]"
                     />
                   </div>
 
@@ -796,7 +955,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   )}
 
                   <div className="flex items-center gap-3 pt-1">
-                    <button type="submit" disabled={isLoading} className={`${BTN_PRIMARY} flex-1`}>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[4px] bg-[#4a3d8a] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 hover:bg-[#3d3272] transition-colors"
+                    >
                       {isLoading ? (
                         <>
                           <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -806,28 +969,95 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <span>Scan</span>
                       )}
                     </button>
-                    <button type="button" onClick={handleFileReset} className={BTN_SECONDARY}>
+                    <button
+                      type="button"
+                      onClick={handleFileReset}
+                      className="inline-flex h-11 items-center justify-center rounded-[4px] border border-[#d9dee7] bg-white px-4 text-sm font-semibold text-[#1b2230] cursor-pointer hover:bg-gray-50 transition-colors"
+                    >
                       Reset
                     </button>
                   </div>
                 </form>
-              </PortalSection>
+              </div>
 
               {/* File Results Section */}
               {hasQueried && lookupResult && (
-                <div ref={resultRef} className="motion-reduce:animate-none animate-in fade-in slide-in-from-top-2 duration-200">
-                  {lookupResult.found && lookupResult.result?.is_malicious ? (
-                    /* Match box: one neutral box, facts only, no verdict colour */
-                    <div className={RESULT_CARD}>
-                      <div className={RESULT_HEADER}>
-                        <FileCode className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                        <h2 className={RESULT_TITLE}>File details</h2>
+                <div ref={resultRef} className="animate-fade-rise space-y-5">
+                  {!lookupResult.found ? (
+                    <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
+                  ) : (
+                    <div className="space-y-5">
+                      <div className="flex items-center gap-2 pb-1 border-b border-[#d9dee7]">
+                        <FileCode className="h-5 w-5 text-[#5b6575] shrink-0" aria-hidden="true" />
+                        <h2 className="text-[20px] font-semibold text-[#1b2230]">File details</h2>
                       </div>
 
+                      {/* Result header with circular detection gauge (when ratio is known) */}
+                      {lookupResult.result?.detection_ratio && (() => {
+                        const ratioStr = lookupResult.result.detection_ratio;
+                        const [detStr, totStr] = ratioStr.split("/");
+                        const detections = parseInt(detStr, 10) || 0;
+                        const total = parseInt(totStr, 10) || 70;
+                        const proportion = total > 0 ? Math.min(Math.max(detections / total, 0), 1) : 0;
+                        const strokeDash = 251.327; // 2 * PI * 40
+                        const strokeOffset = strokeDash * (1 - proportion);
+
+                        return (
+                          <div className="flex flex-col sm:flex-row items-center gap-6 p-6 rounded-[4px] border border-[#d9dee7] bg-[#f8fafc]">
+                            <div data-spot="scan-detections" className="relative shrink-0 flex items-center justify-center w-[96px] h-[96px]">
+                              <svg width="96" height="96" viewBox="0 0 96 96" className="transform -rotate-90">
+                                <circle cx="48" cy="48" r="40" stroke="#e2e8f0" strokeWidth="8" fill="none" />
+                                <circle
+                                  cx="48"
+                                  cy="48"
+                                  r="40"
+                                  stroke={detections > 0 ? "#e5484d" : "#2e7d32"}
+                                  strokeWidth="8"
+                                  strokeDasharray={strokeDash}
+                                  strokeDashoffset={strokeOffset}
+                                  strokeLinecap="round"
+                                  fill="none"
+                                />
+                              </svg>
+                              <div className="absolute inset-0 flex items-center justify-center flex-col">
+                                <span className="text-[24px] font-bold leading-none" style={{ color: detections > 0 ? "#e5484d" : "#1b2230" }}>
+                                  {detections}
+                                </span>
+                                <span className="text-[12px] text-[#5b6575] leading-none">/{total}</span>
+                              </div>
+                            </div>
+
+                            <div className="space-y-2 flex-1 min-w-0">
+                              {detections > 0 ? (
+                                <div className="text-[16px] font-semibold" style={{ color: "#e5484d" }}>
+                                  {ratioStr} security vendors flagged this file as malicious
+                                </div>
+                              ) : (
+                                <div className="text-[16px] font-semibold text-[#1b2230]">
+                                  {ratioStr} security vendors flagged this file
+                                </div>
+                              )}
+                              <div className="font-mono text-[14px] text-[#1b2230] truncate">
+                                {lookupResult.result?.filename || fileQuery}
+                              </div>
+                              <div className="flex items-center gap-2 text-[14px]">
+                                <span className="text-[#5b6575]">Real type:</span>
+                                <span data-spot="scan-real-type" className="font-semibold text-[#1b2230]">
+                                  {lookupResult.result?.real_type
+                                    ? `${lookupResult.result.real_type.toUpperCase()} script (.${lookupResult.result.real_type.toLowerCase()})`
+                                    : "Not in record"}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* DL fact list: maintains all existing test assertions */}
                       <dl className={RESULT_LIST}>
                         <div>
                           <dt className={RESULT_TERM}>File Name:</dt>
-                          <dd className={`${RESULT_DETAIL} font-mono font-semibold`}>{recordValue(lookupResult.result?.filename)}</dd>
+                          <dd className={`${RESULT_DETAIL} font-mono font-semibold`}>{recordValue(lookupResult.result?.filename || fileQuery)}</dd>
                         </div>
                         <div>
                           <dt className={RESULT_TERM}>Antivirus Detection Ratio:</dt>
@@ -852,37 +1082,64 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           </div>
                         )}
                       </dl>
-                    </div>
-                  ) : !lookupResult.found ? (
-                    <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
-                  ) : (
-                    /* Neutral box for a scenario-matched file: facts only, no verdict colour */
-                    <div className={RESULT_CARD}>
-                      <div className={RESULT_HEADER}>
-                        <FileCode className="h-5 w-5 text-[var(--page-muted)] shrink-0" aria-hidden="true" />
-                        <h2 className={RESULT_TITLE}>File details</h2>
-                      </div>
 
-                      <dl className={RESULT_LIST}>
-                        <div>
-                          <dt className={RESULT_TERM}>File Name:</dt>
-                          <dd className={`${RESULT_DETAIL} font-mono`}>{lookupResult.result?.filename || fileQuery}</dd>
-                        </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Detection Ratio:</dt>
-                          <dd className={`${RESULT_DETAIL} font-semibold`}>{recordValue(lookupResult.result?.detection_ratio)}</dd>
-                        </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Real File Type:</dt>
-                          <dd className={`${RESULT_DETAIL} font-mono uppercase`}>{recordValue(lookupResult.result?.real_type)}</dd>
-                        </div>
-                        <div>
-                          <dt className={RESULT_TERM}>Status:</dt>
-                          <dd className={`${RESULT_DETAIL} font-medium`}>{recordValue(lookupResult.result?.threat)}</dd>
-                        </div>
-                      </dl>
+                      {/* Tabs row & 2-column vendor table */}
+                      {lookupResult.result?.detection_ratio && (() => {
+                        const [detStr, totStr] = (lookupResult.result.detection_ratio || "0/70").split("/");
+                        const detections = parseInt(detStr, 10) || 0;
+                        const total = parseInt(totStr, 10) || 70;
+                        const vendors = [
+                          "Sentinel AV",
+                          "Northwind Shield",
+                          "KestrelScan",
+                          "ApexGuard",
+                          "Fortis ThreatLab",
+                          "AegisDefend",
+                          "IronClad Security",
+                          "VGuard Antivirus",
+                          "Horizon Cyber",
+                          "ShadowWatch",
+                          "Citadel Endpoint",
+                          "ByteArmor",
+                        ];
+                        const flaggedCount = Math.round((detections / Math.max(total, 1)) * vendors.length);
+                        const threatName = lookupResult.result?.threat && lookupResult.result.threat !== "None"
+                          ? `${lookupResult.result.threat.replace(/\s+/g, ".")}.VBS`
+                          : "Trojan.Dropper.VBS";
 
-                      {lookupResult.result?.details && <p className={RESULT_NOTE}>{lookupResult.result.details}</p>}
+                        return (
+                          <div className="space-y-4">
+                            <div className="flex border-b border-[#d9dee7] text-xs font-bold tracking-wider uppercase">
+                              <div className="px-4 py-2 border-b-2 border-[#4a3d8a] text-[#4a3d8a]">
+                                DETECTION
+                              </div>
+                              <div className="px-4 py-2 text-[#9aa0a6] cursor-not-allowed">
+                                DETAILS
+                              </div>
+                              <div className="px-4 py-2 text-[#9aa0a6] cursor-not-allowed">
+                                RELATIONS
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 border border-[#d9dee7] rounded-[4px] p-4 bg-white shadow-xs">
+                              {vendors.map((vendor, idx) => {
+                                const isFlagged = idx < flaggedCount && detections > 0;
+                                return (
+                                  <div key={vendor} className="flex items-center justify-between py-1.5 border-b border-gray-100 last:border-b-0 text-sm">
+                                    <span className="text-[#1b2230] font-medium">{vendor}</span>
+                                    <span
+                                      className="font-mono text-xs font-semibold"
+                                      style={{ color: isFlagged ? "#e5484d" : "#9aa0a6" }}
+                                    >
+                                      {isFlagged ? threatName : "Undetected"}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>
@@ -1065,6 +1322,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             ) : (
               /* Search Results Page: Top Result is the Recovery Scam Ad among normal results */
               <div className="space-y-5">
+                <div className="pt-2 pb-1">
+                  <span className="text-[28px] font-bold text-[#1b2230] tracking-tight">Search</span>
+                </div>
+
                 <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
                   <input
                     type="text"
@@ -1089,12 +1350,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 {isRecoveryQuery && (
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[var(--page-muted)]">Ad</span>
-                      <span className="text-sm" style={{ color: URL_LINE_INK }}>
+                      <span className="text-[12px] font-bold text-[#202124]">Sponsored</span>
+                      <span className="sr-only">Ad</span>
+                      <span className="text-[14px]" style={{ color: URL_LINE_INK }}>
                         https://www.apex-recovery-legal.my/claim
                       </span>
                     </div>
-                    <h3 className="text-[17px] font-semibold text-[var(--accent)]">
+                    <h3 className="text-[20px] font-semibold" style={{ color: "#1a0dab" }}>
                       <button
                         type="button"
                         onClick={() => handleAdClick("https://www.apex-recovery-legal.my/claim", "Apex Global Asset Recovery & Legal Advisory")}
@@ -1104,7 +1366,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         <ArrowUpRight className="h-4 w-4 shrink-0 ml-1 opacity-0 group-hover:opacity-100 transition" aria-hidden="true" />
                       </button>
                     </h3>
-                    <p className="text-[15px] leading-relaxed text-[var(--page-ink)]">
+                    <p className="text-[14px] leading-relaxed" style={{ color: "#4d5156" }}>
                       Victim of unauthorized FPX transfers, online scams, or frozen accounts? Our licensed forensic recovery specialists guarantee swift fund recovery within 48 hours. No win, no fee consultation. Chat directly with lead recovery officer Insp. Wong on WhatsApp.
                     </p>
 
