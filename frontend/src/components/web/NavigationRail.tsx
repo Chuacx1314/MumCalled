@@ -1,9 +1,7 @@
 import React from "react";
-import { Settings, Globe, History } from "lucide-react";
+import { Settings, Globe, History, ListChecks, ClipboardList } from "lucide-react";
 import {
   WdsChatFilled,
-  WdsStatus,
-  WdsChannels,
   WdsPersonFilled,
 } from "./WhatsAppIcons";
 
@@ -52,31 +50,32 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
     }
   };
   return (
-    <aside className="w-16 shrink-0 h-full bg-[#1d1f1f] border-r border-[#2a3942]/60 flex flex-col items-center justify-between py-3 select-none z-20">
+    <aside aria-label="Main navigation" className="w-16 shrink-0 h-full bg-[#111b21] border-r border-[#2a3942]/60 flex flex-col items-center justify-between py-3 select-none z-20">
       {/* Top Navigation Group */}
       <div className="flex flex-col items-center space-y-2 w-full">
         {/* Chats Tab */}
         <div className="relative w-full flex justify-center">
           {activeTab === "chats" && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#25D366] rounded-r-md" />
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#00a884] rounded-r-md" />
           )}
           <button
             onClick={() => onSelectTab("chats")}
             className={`relative p-2.5 rounded-full transition cursor-pointer group ${
               activeTab === "chats"
-                ? "bg-[#2a3942] text-[#25D366]"
+                ? "bg-[#2a3942] text-[#00a884]"
                 : "text-[#8696a0] hover:bg-white/5 hover:text-[#d1d7db]"
             }`}
             title="Chats"
+            aria-label="Chats"
           >
             <WdsChatFilled size={24} />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-[#25D366] text-[10px] font-bold text-black ring-2 ring-[#1d1f1f]">
+              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-[#00a884] text-[10px] font-bold text-black ring-2 ring-[#1d1f1f]">
                 {unreadCount}
               </span>
             )}
             {hasActiveCall && (
-              <span className="absolute bottom-1 right-1 flex h-2 w-2 rounded-full bg-[#25D366] animate-ping" />
+              <span className="absolute bottom-1 right-1 flex h-2 w-2 rounded-full bg-[#8cc7ad]" />
             )}
           </button>
         </div>
@@ -84,21 +83,21 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
         {/* Status / Mission Hub */}
         <div className="relative w-full flex justify-center">
           {activeTab === "scenarios" && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#25D366] rounded-r-md" />
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#00a884] rounded-r-md" />
           )}
           <button
             onClick={() => onSelectTab("scenarios")}
             className={`relative p-2.5 rounded-full transition cursor-pointer group ${
               activeTab === "scenarios"
-                ? "bg-[#2a3942] text-[#25D366]"
+                ? "bg-[#2a3942] text-[#00a884]"
                 : "text-[#8696a0] hover:bg-white/5 hover:text-[#d1d7db]"
             }`}
             title="Mission Briefing Hub"
+            aria-label="Mission Briefing Hub"
           >
-            <WdsStatus size={24} />
+            <ListChecks className="h-6 w-6 stroke-[1.8]" />
             <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#25D366]"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00a884]"></span>
             </span>
           </button>
         </div>
@@ -106,16 +105,17 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
         {/* Training Browser Tab */}
         <div className="relative w-full flex justify-center">
           {activeTab === "browser" && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#3b82f6] rounded-r-md" />
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#00a884] rounded-r-md" />
           )}
           <button
             onClick={() => onSelectTab("browser")}
             className={`relative p-2.5 rounded-full transition cursor-pointer group ${
               activeTab === "browser"
-                ? "bg-[#2a3942] text-[#3b82f6]"
-                : "text-[#8696a0] hover:bg-white/5 hover:text-blue-400"
+                ? "bg-[#2a3942] text-[#00a884]"
+                : "text-[#8696a0] hover:bg-white/5 hover:text-[#d1d7db]"
             }`}
-            title="Training Browser (Semak Mule, WHOIS, File Scanner)"
+            title="Training Browser (Training copy)"
+            aria-label="Training Browser (Training copy)"
           >
             <Globe className="h-6 w-6 stroke-[1.8]" />
           </button>
@@ -125,14 +125,14 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
         {/* Past Calls & Skill Mastery */}
         <div className="relative w-full flex justify-center">
           {activeTab === "past_calls" && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-400 rounded-r-md" />
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#00a884] rounded-r-md" />
           )}
           <button
             onClick={() => onSelectTab("past_calls")}
             className={`relative p-2.5 rounded-full transition cursor-pointer group ${
               activeTab === "past_calls"
-                ? "bg-[#2a3942] text-emerald-400"
-                : "text-[#8696a0] hover:bg-white/5 hover:text-emerald-400"
+                ? "bg-[#2a3942] text-[#00a884]"
+                : "text-[#8696a0] hover:bg-white/5 hover:text-[#d1d7db]"
             }`}
             title="Past calls"
             aria-label="Past calls"
@@ -144,18 +144,19 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
         {/* Channels / Tactical Debrief */}
         <div className="relative w-full flex justify-center">
           {activeTab === "debrief" && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#25D366] rounded-r-md" />
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#00a884] rounded-r-md" />
           )}
           <button
             onClick={() => onSelectTab("debrief")}
             className={`relative p-2.5 rounded-full transition cursor-pointer group ${
               activeTab === "debrief"
-                ? "bg-[#2a3942] text-amber-400"
-                : "text-[#8696a0] hover:bg-white/5 hover:text-amber-400"
+                ? "bg-[#2a3942] text-[#00a884]"
+                : "text-[#8696a0] hover:bg-white/5 hover:text-[#d1d7db]"
             }`}
             title="Tactical Debrief"
+            aria-label="Tactical Debrief"
           >
-            <WdsChannels size={24} />
+            <ClipboardList className="h-6 w-6 stroke-[1.8]" />
           </button>
         </div>
       </div>
@@ -167,6 +168,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           onClick={onOpenSettings}
           className="p-2.5 rounded-full text-[#8696a0] hover:bg-white/5 hover:text-[#d1d7db] transition cursor-pointer"
           title="Settings"
+          aria-label="Settings"
         >
           <Settings className="h-6 w-6 stroke-[1.8]" />
         </button>
@@ -176,20 +178,17 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           <button
             type="button"
             onClick={handleAvatarClick}
-            className={`h-10 w-10 rounded-full bg-[#374151] flex items-center justify-center text-gray-300 ring-1 ring-white/10 overflow-hidden cursor-pointer transition active:scale-90 ${
+            className={`h-11 w-11 rounded-full bg-[#374151] flex items-center justify-center text-gray-300 ring-1 ring-white/10 overflow-hidden cursor-pointer transition active:scale-90 ${
               clickFeedback
-                ? "ring-2 ring-[#00a884] bg-[#00a884]/30 scale-110 shadow-[0_0_15px_rgba(0,168,132,0.5)]"
+                ? "ring-2 ring-[#00a884] bg-[#00a884]/30"
                 : "hover:ring-white/30"
             }`}
             title="You • Online"
+            aria-label="You • Online"
           >
             <WdsPersonFilled size={20} className={clickFeedback ? "text-[#25D366]" : "text-gray-300"} />
           </button>
-          <span
-            className={`absolute bottom-0.5 right-3 h-2.5 w-2.5 rounded-full ring-2 ring-[#1d1f1f] ${
-              clickFeedback ? "bg-[#00a884] animate-ping" : "bg-[#25D366]"
-            }`}
-          />
+          <span className="absolute bottom-0.5 right-3 h-2.5 w-2.5 rounded-full ring-2 ring-[#111b21] bg-[#25D366]" />
         </div>
       </div>
     </aside>

@@ -26,6 +26,10 @@ interface MissionHubModalProps {
   onLanguageChange?: (lang: string) => void;
 }
 
+// One rule for a scenario's phase. Falls back to the id for scenarios without a phase field.
+const phaseOf = (s: ScenarioSummary): string =>
+  s.phase || (s.id.includes("04") || s.id.includes("05") || s.id.includes("06") ? "pre_incident" : "post_incident");
+
 export const MissionHubModal: React.FC<MissionHubModalProps> = ({
   isOpen,
   onClose,
@@ -46,12 +50,9 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
   const handleSelectPhase = (phase: "pre_incident" | "post_incident") => {
     setSelectedPhase(phase);
     const currentScen = scenarios.find((s) => s.id === selectedId);
-    const currentScenPhase = currentScen?.phase || (currentScen?.id.includes("04") || currentScen?.id.includes("05") || currentScen?.id.includes("06") ? "pre_incident" : "post_incident");
+    const currentScenPhase = currentScen ? phaseOf(currentScen) : undefined;
     if (currentScenPhase !== phase) {
-      const firstInPhase = scenarios.find((s) => {
-        const sPhase = s.phase || (s.id.includes("04") || s.id.includes("05") || s.id.includes("06") ? "pre_incident" : "post_incident");
-        return sPhase === phase;
-      });
+      const firstInPhase = scenarios.find((s) => phaseOf(s) === phase);
       if (firstInPhase) {
         setSelectedId(firstInPhase.id);
       }
@@ -96,14 +97,9 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
 
   if (!isOpen) return null;
 
-  const filteredScenarios = scenarios.filter((s) => {
-    const sPhase = s.phase || (s.id.includes("04") || s.id.includes("05") || s.id.includes("06") ? "pre_incident" : "post_incident");
-    return sPhase === selectedPhase;
-  });
+  const filteredScenarios = scenarios.filter((s) => phaseOf(s) === selectedPhase);
 
   // Spoiler-free card text: only the call number and the situation, never the scam type.
-  const phaseOf = (s: ScenarioSummary) =>
-    s.phase || (s.id.includes("04") || s.id.includes("05") || s.id.includes("06") ? "pre_incident" : "post_incident");
   // Spec: 2 scenarios. "Already paid" (post-incident) is call 1; "not opened yet" (pre-incident) is call 2.
   const callNumber = (s: ScenarioSummary) => (phaseOf(s) === "post_incident" ? 1 : 2);
   const situationLabel = (s: ScenarioSummary) =>
@@ -116,8 +112,8 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
         {/* Top Header - WhatsApp Dialog Clean Header */}
         <div className="flex items-center justify-between border-b border-[#26353d] px-6 py-4 bg-[#202c33]">
           <div className="flex items-center space-x-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111b21] border border-[#2a3942] text-[#25D366]">
-              <WhatsAppLogo size={20} className="text-[#25D366]" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111b21] border border-[#2a3942] text-[#00a884]">
+              <WhatsAppLogo size={20} className="text-[#00a884]" />
             </div>
             <div>
               <h2 className="text-base font-semibold text-[#e9edef]">Crisis Scenarios</h2>
@@ -129,8 +125,9 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
 
           <button
             onClick={onClose}
-            className="rounded-full p-2 text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef] transition cursor-pointer"
+            className="rounded-full p-3 text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef] transition cursor-pointer"
             title="Close"
+            aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
@@ -143,9 +140,10 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
             <div className="flex items-center space-x-2">
               <button
                 onClick={() => handleSelectPhase("pre_incident")}
+                aria-pressed={selectedPhase === "pre_incident"}
                 className={`flex items-center space-x-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition cursor-pointer ${
                   selectedPhase === "pre_incident"
-                    ? "bg-[#103529] text-[#25D366] border border-[#25D366]/40"
+                    ? "bg-[#103529] text-[#00a884] border border-[#00a884]/40"
                     : "bg-transparent text-[#8696a0] hover:text-[#e9edef] hover:bg-[#202c33] border border-[#2a3942]"
                 }`}
               >
@@ -155,13 +153,14 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
 
               <button
                 onClick={() => handleSelectPhase("post_incident")}
+                aria-pressed={selectedPhase === "post_incident"}
                 className={`flex items-center space-x-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition cursor-pointer ${
                   selectedPhase === "post_incident"
-                    ? "bg-[#103529] text-[#25D366] border border-[#25D366]/40"
+                    ? "bg-[#103529] text-[#00a884] border border-[#00a884]/40"
                     : "bg-transparent text-[#8696a0] hover:text-[#e9edef] hover:bg-[#202c33] border border-[#2a3942]"
                 }`}
               >
-                <ShieldAlert className="h-3.5 w-3.5" />
+                <ShieldAlert className="h-3.5 w-3.5 text-[#d8bd86]" />
                 <span>Post-Incident</span>
               </button>
             </div>
@@ -170,7 +169,8 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
             <div className="flex items-center space-x-2">
               <button
                 onClick={() => onStartRandom(selectedPhase)}
-                className="flex items-center space-x-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#8696a0] hover:text-[#e9edef] hover:bg-[#202c33] border border-[#2a3942] transition active:scale-95 cursor-pointer"
+                disabled={isGenerating}
+                className="flex items-center space-x-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#8696a0] hover:text-[#e9edef] hover:bg-[#202c33] border border-[#2a3942] transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                 title="Pick a random scenario"
               >
                 <Dice5 className="h-3.5 w-3.5 text-[#8696a0]" />
@@ -183,13 +183,13 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                 className={`flex items-center space-x-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition active:scale-95 cursor-pointer ${
                   isGenerating || cooldownLeft > 0
                     ? "bg-[#202c33] text-[#8696a0] border border-[#2a3942] cursor-not-allowed"
-                    : "bg-[#202c33] hover:bg-[#2a3942] text-[#25D366] border border-[#25D366]/30"
+                    : "text-[#8696a0] hover:text-[#e9edef] hover:bg-[#202c33] border border-[#2a3942]"
                 }`}
                 title="Autonomously crawl live Malaysian scam reports from Google News MY / CCID"
               >
                 {isGenerating ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#25D366]" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00a884]" />
                     <span>Crawling...</span>
                   </>
                 ) : cooldownLeft > 0 ? (
@@ -251,7 +251,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                     {/* Header Row: Neutral Icon + Circular Checkbox (no scam type, no difficulty) */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2.5 min-w-0">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111b21] border border-[#2a3942] text-[#8696a0] group-hover:text-[#25D366] transition shrink-0">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111b21] border border-[#2a3942] text-[#8696a0] group-hover:text-[#00a884] transition shrink-0">
                           <Phone className="h-4 w-4" />
                         </div>
                       </div>
@@ -267,7 +267,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                     </div>
 
                     {/* Neutral card title: call number only (spoiler-free) */}
-                    <h3 className="text-sm font-semibold text-[#e9edef] group-hover:text-[#25D366] transition mt-3 min-h-[40px] line-clamp-2 leading-snug">
+                    <h3 className="text-sm font-semibold text-[#e9edef] group-hover:text-[#00a884] transition mt-3 min-h-[40px] line-clamp-2 leading-snug">
                       {`Call ${callNumber(scen)} of 2`}
                     </h3>
 
@@ -299,7 +299,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
         {/* Modal Footer - Refined & High-End */}
         <div className="flex flex-col sm:flex-row items-center justify-between border-t border-[#26353d] bg-[#202c33] px-6 py-4 gap-3">
           <div className="flex items-center space-x-2 text-xs text-[#8696a0]">
-            <span className="h-2 w-2 rounded-full bg-[#25D366] shrink-0" />
+            <span className="h-2 w-2 rounded-full bg-[#00a884] shrink-0" />
             <span className="text-[#8696a0]">Selected:</span>
             <strong className="text-[#e9edef] font-medium truncate max-w-[320px] sm:max-w-[420px]">
               {selectedScenarioObj
