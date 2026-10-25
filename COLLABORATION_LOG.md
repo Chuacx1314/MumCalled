@@ -922,3 +922,21 @@
   - `npx vitest run src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx src/components/web/ExpertTimelineLabels.test.tsx`: 28/28 passed (8 test files, 100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 23:28] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - In `getEventLabel`:
+      - S1: Stripped bracketed ElevenLabs audio tags (`[crying]`, `[gasps]`, etc.) and normalized excess whitespace from message text.
+      - S2: Separated tool queries/checks from system `tool_result` events so `tool_result` renders as `"<Tool Name> Result"` instead of duplicate `"Checked <Tool name>"`.
+      - S3: Formatted `link_clicked` as `"Clicked link: <label/url>"` and `action_taken` as `"Action: <Action Name>"`.
+- **2. Purpose & Why**:
+  - Refinements from critique round 1 for Ticket 40: ensures audio tags do not leak into helper timeline, avoids duplicate check actions on tool results, and makes link clicks and actions readable.
+- **3. How to Use / Usage**:
+  - Unchanged; `getEventLabel` handles formatting internally for all `CallEventItem` objects rendered in `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None. Internal presentation refinement.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.

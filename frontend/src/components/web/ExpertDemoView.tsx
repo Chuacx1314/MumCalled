@@ -65,7 +65,11 @@ function getEventLabel(item: CallEventItem): string {
       speaker = item.actor.charAt(0).toUpperCase() + item.actor.slice(1);
     }
 
-    const text = item.payload?.text ?? item.payload?.message ?? item.payload?.content ?? "";
+    const rawText = item.payload?.text ?? item.payload?.message ?? item.payload?.content ?? "";
+    const text = String(rawText)
+      .replace(/\[([a-z]+(?: [a-z]+)?)\]/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
     return text ? `${speaker}: ${text}` : speaker;
   }
 
@@ -75,12 +79,13 @@ function getEventLabel(item: CallEventItem): string {
   }
 
   // Tool events: Checked <Tool name> (Semak Mule, Domain WHOIS, File Scanner, Search)
-  if (
+  const isToolAction =
     (item.type as string) === "tool_used" ||
     item.type === "tool_opened" ||
     item.type === "tool_query" ||
-    item.payload?.tool
-  ) {
+    (!item.type && item.payload?.tool);
+
+  if (isToolAction || item.type === "tool_result") {
     const rawTool = item.payload?.tool || item.payload?.name || "";
     const key = String(rawTool).toLowerCase().replace(/[- ]/g, "_");
     let toolName = "";
@@ -95,7 +100,24 @@ function getEventLabel(item: CallEventItem): string {
     } else if (rawTool) {
       toolName = String(rawTool).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     }
+
+    if (item.type === "tool_result") {
+      return toolName ? `${toolName} Result` : "Tool Result";
+    }
+
     return toolName ? `Checked ${toolName}` : "Checked tool";
+  }
+
+  if (item.type === "link_clicked") {
+    const target = item.payload?.label || item.payload?.url;
+    return target ? `Clicked link: ${target}` : "Clicked link";
+  }
+
+  if (item.type === "action_taken" && (item.payload?.action_id || item.payload?.action)) {
+    const actionName = String(item.payload.action_id || item.payload.action)
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    return `Action: ${actionName}`;
   }
 
   if (item.payload?.label) return String(item.payload.label);
