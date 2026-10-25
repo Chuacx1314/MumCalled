@@ -50,7 +50,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
     }
   };
   return (
-    <aside className="w-16 shrink-0 h-full bg-[#1d1f1f] border-r border-[#2a3942]/60 flex flex-col items-center justify-between py-3 select-none z-20">
+    <aside aria-label="Main navigation" className="w-16 shrink-0 h-full bg-[#111b21] border-r border-[#2a3942]/60 flex flex-col items-center justify-between py-3 select-none z-20">
       {/* Top Navigation Group */}
       <div className="flex flex-col items-center space-y-2 w-full">
         {/* Chats Tab */}
@@ -178,9 +178,9 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           <button
             type="button"
             onClick={handleAvatarClick}
-            className={`h-10 w-10 rounded-full bg-[#374151] flex items-center justify-center text-gray-300 ring-1 ring-white/10 overflow-hidden cursor-pointer transition active:scale-90 ${
+            className={`h-11 w-11 rounded-full bg-[#374151] flex items-center justify-center text-gray-300 ring-1 ring-white/10 overflow-hidden cursor-pointer transition active:scale-90 ${
               clickFeedback
-                ? "ring-2 ring-[#00a884] bg-[#00a884]/30 scale-110 shadow-[0_0_15px_rgba(0,168,132,0.5)]"
+                ? "ring-2 ring-[#00a884] bg-[#00a884]/30"
                 : "hover:ring-white/30"
             }`}
             title="You • Online"
@@ -188,11 +188,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           >
             <WdsPersonFilled size={20} className={clickFeedback ? "text-[#25D366]" : "text-gray-300"} />
           </button>
-          <span
-            className={`absolute bottom-0.5 right-3 h-2.5 w-2.5 rounded-full ring-2 ring-[#1d1f1f] ${
-              clickFeedback ? "bg-[#00a884] animate-ping" : "bg-[#25D366]"
-            }`}
-          />
+          <span className="absolute bottom-0.5 right-3 h-2.5 w-2.5 rounded-full ring-2 ring-[#111b21] bg-[#25D366]" />
         </div>
       </div>
     </aside>

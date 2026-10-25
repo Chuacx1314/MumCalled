@@ -44,4 +44,15 @@ describe("NavigationRail polish (r1 nav-a)", () => {
     );
     expect(container.querySelector(".animate-ping")).toBeNull();
   });
+
+  it("names the rail landmark 'Main navigation'", () => {
+    render(
+      <NavigationRail
+        activeTab="chats"
+        onSelectTab={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("complementary", { name: "Main navigation" })).toBeTruthy();
+  });
 });
