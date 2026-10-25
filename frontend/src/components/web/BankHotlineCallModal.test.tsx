@@ -179,7 +179,7 @@ describe("BankHotlineCallModal freeze card (F04-P2)", () => {
     );
     expect(screen.getByText("MBB-FRD-123456")).toBeTruthy();
     expect(screen.getByTitle("Copy Reference Number")).toBeTruthy();
-    expect(screen.getByText("Hang Up & Return to Mum's Call")).toBeTruthy();
+    expect(screen.getByText("Hang up and return to Mum")).toBeTruthy();
     expect(screen.queryByText(/Bank Officer Instructions/i)).toBeNull();
     expect(screen.queryByText(/Lodge a police report today/i)).toBeNull();
     expect(screen.queryByText(/police report/i)).toBeNull();
@@ -332,5 +332,26 @@ describe("BankHotlineCallModal training copy (polish r1)", () => {
     const status = await waitFor(() => screen.getByRole("status"));
     expect(status.textContent).toBe("Officer Sarah is replying...");
     expect(document.body.textContent).not.toMatch(/executing emergency account freeze/i);
+  }, 10000);
+});
+
+describe("BankHotlineCallModal failed turn (bank-b r1)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("gives the unsent text back to the helper and keeps the busy line out of the officer transcript", async () => {
+    vi.mocked(sendHotlineTurn).mockRejectedValueOnce(new Error("network"));
+
+    render(<BankHotlineCallModal isOpen onClose={vi.fn()} onCompletedFreeze={vi.fn()} />);
+
+    fireEvent.click(await waitFor(() => screen.getByText(/Emergency Account Freeze/i), { timeout: 4000 }));
+    const input = await waitFor(() => screen.getByPlaceholderText("Speak to Bank Officer..."), { timeout: 4000 });
+    fireEvent.change(input, { target: { value: "I need help" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(screen.getByText("Line busy, please try again.")).toBeTruthy());
+    expect((screen.getByPlaceholderText("Speak to Bank Officer...") as HTMLInputElement).value).toBe("I need help");
+    expect(screen.queryByText("I need help")).toBeNull();
   }, 10000);
 });
