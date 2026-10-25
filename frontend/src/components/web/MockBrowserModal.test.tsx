@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MockBrowserView, MockBrowserModal } from "./MockBrowserModal";
 import { WhatsAppCallModal } from "./WhatsAppCallModal";
 import { lookupTrainingTool } from "../../services/api";
@@ -304,7 +304,7 @@ describe("Mock Browser & Semak Mule Training Copy (Ticket 08)", () => {
       expect(screen.getByText(/Were Your Funds Scammed/i)).toBeDefined();
 
       // Click back
-      const backBtn = screen.getByText(/Back to Search Results/i);
+      const backBtn = screen.getByText(/Back to results/i);
       fireEvent.click(backBtn);
 
       // Back to search results
@@ -813,7 +813,7 @@ describe("Training browser restyle, part 2: the four portal pages (y01b)", () =>
     fireEvent.click(screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i));
 
     const status = screen.getByText("Escrow Portal Active • SSL 256-Bit");
-    expect(screen.getByText("Back to Search Results").closest("div")!.contains(status)).toBe(true);
+    expect(screen.getByText("Back to results").closest("div")!.contains(status)).toBe(true);
   });
 });
 
@@ -871,5 +871,92 @@ describe("Missing values: 0 is shown as 0, only null or empty shows Not in recor
       expect(screen.getByText("0 Reports")).toBeDefined();
     });
     expect(screen.queryByText("Not in record")).toBeNull();
+  });
+});
+
+describe("File scanner Reset and the training search page (brw-c polish r1)", () => {
+  it("an old scan that answers after Reset and a new scan does not show under the new scan", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
+    const input = screen.getByPlaceholderText("Enter a file name");
+
+    // Scan 1 is left pending, then Reset, then scan 2 starts and stays pending
+    let resolveOld!: (value: unknown) => void;
+    let resolveNew!: (value: unknown) => void;
+    vi.mocked(lookupTrainingTool)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }) as any)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveNew = resolve; }) as any);
+
+    fireEvent.change(input, { target: { value: "notes.pdf" } });
+    fireEvent.submit(input.closest("form")!);
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+
+    fireEvent.change(screen.getByPlaceholderText("Enter a file name"), { target: { value: "other.zip" } });
+    fireEvent.submit(screen.getByPlaceholderText("Enter a file name").closest("form")!);
+    expect(screen.getByText(/scanning/i)).toBeDefined();
+
+    await act(async () => {
+      resolveOld({
+        tool: "file_scan",
+        input: "notes.pdf",
+        scenario_id: "pos_laju_fpx",
+        found: true,
+        result: { filename: "notes.pdf", detection_ratio: "0/70", threat: "None" },
+      });
+    });
+
+    // The old answer must not appear, and the new scan is still running
+    expect(screen.queryByText("0/70")).toBeNull();
+    expect(screen.queryByText("File details")).toBeNull();
+    expect(screen.getByText(/scanning/i)).toBeDefined();
+
+    await act(async () => {
+      resolveNew({
+        tool: "file_scan",
+        input: "other.zip",
+        scenario_id: "pos_laju_fpx",
+        found: true,
+        result: { filename: "other.zip", detection_ratio: "5/70", threat: "None" },
+      });
+    });
+    expect(screen.getByText("5/70")).toBeDefined();
+  });
+
+  it("Reset clears a scan that is still pending, so Scan is no longer stuck on Scanning", async () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="notes.pdf" />);
+    vi.mocked(lookupTrainingTool).mockImplementationOnce(() => new Promise(() => {}) as any);
+
+    fireEvent.submit(screen.getByPlaceholderText("Enter a file name").closest("form")!);
+    expect(screen.getByText(/scanning/i)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByRole("button", { name: "Scan" })).toBeDefined();
+  });
+
+  it("Reset puts the cursor back in the file name field", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" defaultQuery="notes.pdf" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Attachment File Name:"));
+  });
+
+  it("the file name field keeps the typed name exactly: no spell check, no autofill", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="file_scan" />);
+
+    const input = screen.getByLabelText("Attachment File Name:") as HTMLInputElement;
+    expect(input.getAttribute("spellcheck")).toBe("false");
+    expect(input.getAttribute("autocomplete")).toBe("off");
+  });
+
+  it("the WhatsApp confirmation takes keyboard focus after the button is pressed", () => {
+    render(<MockBrowserView scenarioId="pos_laju_fpx" initialTool="search" />);
+    const input = screen.getByPlaceholderText(/^search$/i);
+    fireEvent.change(input, { target: { value: "recover my money" } });
+    fireEvent.submit(input.closest("form")!);
+    fireEvent.click(screen.getByText(/Apex Global Asset Recovery & Legal Advisory - 100% Fund Retrieval Guaranteed/i));
+
+    fireEvent.click(screen.getByText("Contact Insp. Wong on WhatsApp Now (Priority Desk)"));
+
+    const confirmation = screen.getByText(/WhatsApp session connected/i).parentElement!;
+    expect(document.activeElement).toBe(confirmation);
   });
 });

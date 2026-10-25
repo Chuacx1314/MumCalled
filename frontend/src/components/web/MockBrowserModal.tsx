@@ -178,6 +178,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [claimPhone, setClaimPhone] = useState<string>("012-3984112");
   const [isClaimSubmitted, setIsClaimSubmitted] = useState<boolean>(false);
   const [isWhatsAppConnected, setIsWhatsAppConnected] = useState<boolean>(false);
+  // The button is replaced by the confirmation, so focus moves there instead of falling back to the page
+  const whatsAppStatusRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isWhatsAppConnected) whatsAppStatusRef.current?.focus();
+  }, [isWhatsAppConnected]);
 
   // Semak Mule Form State
   const [category, setCategory] = useState<"bank_account" | "phone_number">("bank_account");
@@ -190,6 +195,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   // File Scanner Form State
   const [fileQuery, setFileQuery] = useState<string>(initialTool === "file_scan" ? defaultQuery : "");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Each scan takes a number; Reset and newer scans move it on, so an older reply is ignored
+  const fileRequestRef = useRef(0);
 
   // Lookup state
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -352,13 +360,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     if (e) e.preventDefault();
     const targetFile = (overrideName || fileQuery).trim();
     if (!targetFile) {
-      setErrorMsg("Please enter or choose a file name to scan.");
+      setErrorMsg("Please enter a file name to scan.");
       return;
     }
     setErrorMsg(null);
     setLookupResult(null);
     setIsLoading(true);
     setHasQueried(true);
+    const requestId = ++fileRequestRef.current;
 
     try {
       const res = await lookupTrainingTool({
@@ -366,11 +375,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         input: targetFile,
         scenario_id: scenarioId,
       });
+      if (requestId !== fileRequestRef.current) return;
       setLookupResult(res);
     } catch (err: any) {
+      if (requestId !== fileRequestRef.current) return;
       setErrorMsg(err?.message || "File scan failed. Please try again shortly.");
     } finally {
-      setIsLoading(false);
+      if (requestId === fileRequestRef.current) setIsLoading(false);
     }
   };
 
@@ -390,10 +401,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   };
 
   const handleFileReset = () => {
+    // Any scan still running is now stale: its reply is ignored, and Scan is free again
+    fileRequestRef.current += 1;
+    setIsLoading(false);
     setFileQuery("");
     setLookupResult(null);
     setHasQueried(false);
     setErrorMsg(null);
+    fileInputRef.current?.focus();
   };
 
   // Reload only has something to re-run on the lookup tabs with a value typed in
@@ -713,7 +728,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         </div>
                         <div>
                           <dt className={RESULT_TERM}>Domain Age:</dt>
-                          <dd className={`${RESULT_DETAIL} font-semibold`}>
+                          <dd className={RESULT_DETAIL}>
                             {recordValue(lookupResult.result?.age_days, (n) => `${n} Days Old`)}
                           </dd>
                         </div>
@@ -747,9 +762,6 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 {/* Upload Dropzone Simulation */}
                 <div className="rounded border-2 border-dashed border-[var(--page-border)] bg-white p-6 text-center">
                   <UploadCloud className="h-8 w-8 text-[var(--accent)] mx-auto mb-2" aria-hidden="true" />
-                  <p className="text-sm font-semibold text-[var(--page-ink)]">
-                    Drag & drop a file here, or type the attachment file name below
-                  </p>
                   <p className="text-xs text-[var(--page-muted)] mt-1">
                     Supports .ZIP, .APK, .PDF, .VBS and .EXE files (all sizes are checked statically)
                   </p>
@@ -757,9 +769,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
                 <form onSubmit={handleFileSearch} className="space-y-4">
                   <div>
-                    <label className={FIELD_LABEL}>Attachment File Name:</label>
+                    <label htmlFor="file-query" className={FIELD_LABEL}>Attachment File Name:</label>
                     <input
+                      id="file-query"
+                      ref={fileInputRef}
                       type="text"
+                      spellCheck={false}
+                      autoComplete="off"
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
                       placeholder="Enter a file name"
@@ -779,7 +795,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       {isLoading ? (
                         <>
                           <RotateCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                          <span>Scanning File Contents (70 Engines)...</span>
+                          <span>Scanning...</span>
                         </>
                       ) : (
                         <span>Scan</span>
@@ -876,14 +892,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
             {isViewingAdPage ? (
               /* Convincing Recovery Agency Webpage (The Trap) - NO HINTS OR WARNINGS */
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--page-border)]">
+                <div className="flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={handleBack}
-                    className={`flex items-center gap-1.5 rounded border border-[var(--page-border)] bg-white px-3 py-1.5 text-sm text-[var(--page-ink)] cursor-pointer ${FOCUS_PAGE}`}
+                    className={`flex items-center gap-1.5 rounded border border-[var(--page-border)] bg-white px-3 py-1.5 text-sm text-[var(--page-ink)] cursor-pointer hover:bg-[var(--page-section)] ${FOCUS_PAGE}`}
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Back to Search Results</span>
+                    <span>Back to results</span>
                   </button>
                   <span className="text-xs font-mono text-[var(--page-muted)]">Escrow Portal Active • SSL 256-Bit</span>
                 </div>
@@ -942,7 +958,11 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       </p>
                     </div>
                     {isWhatsAppConnected ? (
-                      <div className="flex items-center gap-2 rounded border border-[var(--page-border)] bg-white p-3 text-sm text-[var(--page-ink)]">
+                      <div
+                        ref={whatsAppStatusRef}
+                        tabIndex={-1}
+                        className="flex items-center gap-2 rounded border border-[var(--page-border)] bg-white p-3 text-sm text-[var(--page-ink)] focus:outline-none"
+                      >
                         <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>WhatsApp session connected with Insp. Wong. The officer will contact you shortly to request a recovery administration fee.</span>
                       </div>
