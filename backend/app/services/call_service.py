@@ -68,6 +68,8 @@ class CallService:
         if not state:
             raise ValueError(f"Call '{call_id}' not found")
         state.events.append(event)
+        if event.type == "call_ended":
+            self._locks.pop(call_id, None)
         return event
 
     async def process_turn(

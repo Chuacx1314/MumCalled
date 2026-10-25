@@ -42,6 +42,19 @@ def resume_call(call_id: str):
         raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found")
     return state
 
+def _resolve_llm_override(
+    x_api_key: Optional[str] = None,
+    x_gemini_key: Optional[str] = None,
+    x_openai_key: Optional[str] = None,
+    x_model_provider: Optional[str] = None,
+    x_model_name: Optional[str] = None,
+) -> dict:
+    return {
+        "header_api_key": x_gemini_key or x_openai_key or x_api_key,
+        "header_provider": x_model_provider or ("gemini" if x_gemini_key else "openai" if x_openai_key else None),
+        "header_model": x_model_name,
+    }
+
 @router.post("/{call_id}/pressure", response_model=PressureResponse)
 async def send_pressure_events(
     call_id: str,
@@ -53,13 +66,18 @@ async def send_pressure_events(
     x_model_name: Optional[str] = Header(None, alias="X-Model-Name"),
 ):
     # Same key and provider mapping as /message, so scripted pressure uses the helper's own key.
+    llm_override = _resolve_llm_override(
+        x_api_key=x_api_key,
+        x_gemini_key=x_gemini_key,
+        x_openai_key=x_openai_key,
+        x_model_provider=x_model_provider,
+        x_model_name=x_model_name,
+    )
     try:
         return await call_service.process_pressure(
             call_id,
             t_ms=request.t_ms or 0,
-            header_api_key=x_gemini_key or x_openai_key or x_api_key,
-            header_provider=x_model_provider or ("gemini" if x_gemini_key else "openai" if x_openai_key else None),
-            header_model=x_model_name,
+            **llm_override,
         )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
@@ -75,6 +93,13 @@ async def send_call_message(
     x_model_provider: Optional[str] = Header(None, alias="X-Model-Provider"),
     x_model_name: Optional[str] = Header(None, alias="X-Model-Name"),
 ):
+    llm_override = _resolve_llm_override(
+        x_api_key=x_api_key,
+        x_gemini_key=x_gemini_key,
+        x_openai_key=x_openai_key,
+        x_model_provider=x_model_provider,
+        x_model_name=x_model_name,
+    )
     try:
         return await call_service.process_turn(
             call_id=call_id,
@@ -82,9 +107,7 @@ async def send_call_message(
             t_ms=request.t_ms or 0,
             conversation_history=request.conversation_history,
             interrupted_text=request.interrupted_text,
-            header_api_key=x_gemini_key or x_openai_key or x_api_key,
-            header_provider=x_model_provider or ("gemini" if x_gemini_key else "openai" if x_openai_key else None),
-            header_model=x_model_name,
+            **llm_override,
         )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
