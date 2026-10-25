@@ -45,3 +45,40 @@ describe("Incoming call screen (F01-P3)", () => {
     expect(onDecline).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("Call drawer guards (polish r1 call-e)", () => {
+  beforeEach(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+
+  const renderActiveCall = () =>
+    render(
+      <WhatsAppCallModal
+        status="active"
+        onAccept={vi.fn()}
+        onDecline={vi.fn()}
+        onEndCall={vi.fn()}
+        onMinimize={vi.fn()}
+        onExpand={vi.fn()}
+        callDuration="00:10"
+        scenarioId="pos_laju_fpx"
+      />
+    );
+
+  it("does not render a tactical chip row in the open call drawer", () => {
+    renderActiveCall();
+    // Guard against a vacuous pass: the drawer must be open before we check it is free of chips.
+    expect(screen.getByText("In-Call Transcript")).toBeTruthy();
+    expect(screen.queryByText(/tactical/i)).toBeNull();
+    expect(screen.queryByRole("group", { name: /tactical/i })).toBeNull();
+  });
+
+  it("shows an inline notice instead of a blocking alert when speech recognition is unavailable", () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    renderActiveCall();
+    fireEvent.click(screen.getByLabelText("Hands-free mic"));
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(screen.getByText("Voice input is not available in this browser.")).toBeTruthy();
+    alertSpy.mockRestore();
+  });
+});
