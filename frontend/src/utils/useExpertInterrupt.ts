@@ -36,6 +36,7 @@ export function useExpertInterrupt({
   const dispatchRef = useRef(dispatch);
   const pendingQuestionRef = useRef<boolean>(false);
   const isMountedRef = useRef<boolean>(true);
+  const requestCounterRef = useRef<number>(0);
 
   statusRef.current = status;
   currentStepRef.current = currentStep;
@@ -135,6 +136,8 @@ export function useExpertInterrupt({
       const stepSay = step?.say ?? "";
       const question = `Current step: "${stepSay}". Question: ${transcript}`;
 
+      const token = ++requestCounterRef.current;
+
       askDebriefQuestion(
         scenarioIdRef.current,
         question,
@@ -142,6 +145,12 @@ export function useExpertInterrupt({
       )
         .then((data) => {
           if (!isMountedRef.current) return;
+          if (
+            token !== requestCounterRef.current ||
+            statusRef.current !== "asking"
+          ) {
+            return;
+          }
           const answer = data?.answer ?? "";
           queueRef.current?.clear();
           audioManager.stopSpeaking();
@@ -159,6 +168,12 @@ export function useExpertInterrupt({
         })
         .catch((err) => {
           if (!isMountedRef.current) return;
+          if (
+            token !== requestCounterRef.current ||
+            statusRef.current !== "asking"
+          ) {
+            return;
+          }
           console.error("Debrief question failed:", err);
           queueRef.current?.clear();
           audioManager.stopSpeaking();
