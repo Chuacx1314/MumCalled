@@ -20,7 +20,7 @@ def _prompt_for(state, monkeypatch):
 
 def test_blocked_risky_action_escalates(monkeypatch):
     st = CallState(call_id="c", scenario_id="pos_laju_fpx",
-                   events=[CallEvent(type="tool_rejected", actor="victim", payload={})])
+                   events=[CallEvent(type="tool_rejected", actor="mum", payload={})])
     assert "push harder" in _prompt_for(st, monkeypatch)
 
 

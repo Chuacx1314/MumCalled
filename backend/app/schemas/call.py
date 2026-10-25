@@ -2,7 +2,7 @@ from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 
 # The five actors that can appear in a call's event log (same list as the frontend's EventActor).
-CallActor = Literal["helper", "mum", "nsrc", "bank", "system", "victim"]
+CallActor = Literal["helper", "mum", "nsrc", "bank", "system"]
 
 class CallEvent(BaseModel):
     type: str  # e.g. "fact_revealed", "evidence_sent", "call_ended", "action_taken", "tool_rejected", "link_clicked"
