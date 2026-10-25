@@ -902,3 +902,25 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:15] [Builder / t38] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Ticket 38a: Wrapped left column content (avatar, status badge, scam pressure cards, bank SMS alert, forwarded file card, live voice pill) in a scroll container `<div data-testid="call-left-scroll" className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center p-6">`. Pinned the bottom controls dock `<div data-testid="call-controls" className="shrink-0 p-4 pt-2 ...">` outside the scroll container, ensuring mic, keypad, browser, chat, and hang-up controls stay permanently reachable and clickable even as pressure cards pile up.
+    - Ticket 38b: Added `isMaximized` state to `WhatsAppCallModal`. Added `data-testid="call-window"` and `data-maximized={isMaximized ? "true" : "false"}` attributes. When maximized, the window applies `max-w-none w-full h-[100dvh] max-h-none rounded-none border-none` and removes outer backdrop padding (`p-0`). Updated title-bar maximize button with `title` and `aria-label` set to `isMaximized ? "Restore call window" : "Maximize call window"` and toggling `isMaximized` (switching between `Maximize2` and `Minimize2` icons) instead of toggling the chat drawer. Chat drawer keeps its toggle button in the bottom controls bar.
+- **2. Purpose & Why (改动用处)**:
+  - Ticket 38a: Resolves player report where two pressure cards plus forwarded-file card pushed the hang-up button below a ~680px-high window. Controls dock is now pinned outside the scrolling stage.
+  - Ticket 38b: Resolves player report that "the fullscreen button is buggy" and toggled in-call chat instead of maximizing. The title bar button now properly toggles true window maximization to fill the viewport.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In active call, scroll container scrolls card overflows while call controls bar remains pinned at the bottom.
+  - Click title bar maximize icon to toggle viewport maximization (`data-maximized="true"` / `"false"`).
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only layout and component state fix. No backend changes or prop contract changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/CallWindowLayout.test.tsx`: 3/3 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/WhatsAppCallModal`: 6/6 passed (100%).
+  - `cd frontend && npm run build`: 0 errors.
+  - Browser verification with Python Playwright at viewport 965x683: verified active call, waited for 2+ pressure cards, verified hang-up button is visible within viewport (`bbox["y"] + bbox["height"] <= 683`) and clickable, clicked maximize (`data-maximized="true"`), clicked restore (`data-maximized="false"`), clicked hang-up. Screenshots saved to `shots/fix38-*.png`.
+  - `git diff --check`: 0 whitespace/LF warnings.

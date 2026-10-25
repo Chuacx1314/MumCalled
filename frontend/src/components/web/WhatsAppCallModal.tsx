@@ -11,6 +11,7 @@ import {
   Send,
   Minus,
   Maximize2,
+  Minimize2,
   X,
   Heart,
   User,
@@ -234,6 +235,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, [isCrisisActive]);
 
   const [isChatDrawerOpen, setIsChatDrawerOpen] = React.useState(true);
+  const [isMaximized, setIsMaximized] = React.useState(false);
   const [sendError, setSendError] = React.useState<string | null>(null);
   const [pressureCards, setPressureCards] = React.useState<PressureCard[]>([]);
   const pressureInFlightRef = React.useRef(false);
@@ -1614,17 +1616,23 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       : "Mum: calm";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs animate-in fade-in ${
+      isMaximized ? "p-0" : "p-2 sm:p-4"
+    }`}>
       {/* Main Calling Window Frame */}
       <div
-        className={`relative flex flex-col rounded-3xl border border-white/10 bg-[#111b21] shadow-2xl overflow-hidden transition-all duration-300 w-full ${
+        data-testid="call-window"
+        data-maximized={isMaximized ? "true" : "false"}
+        className={`relative flex flex-col border border-white/10 bg-[#111b21] shadow-2xl overflow-hidden transition-all duration-300 w-full ${
           isShaking ? "call-shake" : ""
         } ${
-          isBrowserOpen
-            ? "max-w-[1240px] h-[94vh] max-h-[720px]"
+          isMaximized
+            ? "max-w-none w-full h-[100dvh] max-h-none rounded-none border-none"
+            : isBrowserOpen
+            ? "max-w-[1240px] h-[94vh] max-h-[720px] rounded-3xl"
             : isChatDrawerOpen
-            ? "max-w-[880px] h-[92vh] max-h-[640px]"
-            : "max-w-[620px] h-[540px]"
+            ? "max-w-[880px] h-[92vh] max-h-[640px] rounded-3xl"
+            : "max-w-[620px] h-[540px] rounded-3xl"
         }`}
         onAnimationEnd={(e) => {
           if (e.animationName === "call-shake") {
@@ -1637,7 +1645,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           data-testid="panic-glow"
           data-level={effectiveLevel}
           aria-hidden="true"
-          className={`absolute inset-0 rounded-3xl pointer-events-none z-[5] ${
+          className={`absolute inset-0 pointer-events-none z-[5] ${
+            isMaximized ? "rounded-none" : "rounded-3xl"
+          } ${
             effectiveLevel === "red" && !isCrisisFlash ? "panic-breathe" : ""
           }`}
           style={{
@@ -1678,11 +1688,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <Minus className="h-3.5 w-3.5" />
             </button>
             <button
-              onClick={() => setIsChatDrawerOpen(!isChatDrawerOpen)}
+              onClick={() => setIsMaximized(!isMaximized)}
               className="rounded-full hover:text-white p-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-              title={isChatDrawerOpen ? "Close In-Call Chat" : "Open In-Call Chat"}
+              title={isMaximized ? "Restore call window" : "Maximize call window"}
+              aria-label={isMaximized ? "Restore call window" : "Maximize call window"}
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              {isMaximized ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
             <button
               onClick={() => {
@@ -1728,8 +1739,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         <div className="flex flex-1 min-h-0 overflow-hidden relative">
           
           {/* Left / Center Call Stage (Screenshot 2 Match) */}
-          <div className="flex-1 flex flex-col items-center justify-between p-6 relative bg-white/[0.03]">
-            {/* Top status indicator badge with real-time AI capsule */}
+          <div className="flex-1 flex flex-col min-h-0 relative bg-white/[0.03] overflow-hidden">
+            {/* Scrollable content area: avatar, status, pressure cards, forwarded card */}
+            <div
+              data-testid="call-left-scroll"
+              className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center p-6"
+            >
+              {/* Top status indicator badge with real-time AI capsule */}
             <div className="flex items-center space-x-2 z-10 flex-wrap justify-center gap-y-1">
               <span className="sr-only">{srPanicText}</span>
               <span className="text-[10px] font-mono text-[#00a884] font-semibold bg-[#00a884]/10 px-2 py-0.5 rounded-full border border-[#00a884]/20">
@@ -1923,9 +1939,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 </button>
               </div>
             )}
+            </div>
 
             {/* Bottom Floating Control Dock (1:1 with Screenshot 2) */}
-            <div className="flex flex-wrap items-center justify-center gap-3 min-w-0 max-w-full z-10 pb-2">
+            <div
+              data-testid="call-controls"
+              className="shrink-0 p-4 pt-2 flex flex-wrap items-center justify-center gap-3 min-w-0 max-w-full z-10 pb-2"
+            >
               {/* Mic Toggle Pill (Hands-Free Continuous Mic Toggle) */}
               <button
                 onClick={toggleSpeechRecognition}
