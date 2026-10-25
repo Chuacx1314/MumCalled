@@ -946,3 +946,50 @@
   - 18 WhatsAppCallModal-related test suites: 108/108 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 03:25] [Builder / t38-critique-2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added `Escape` key event listener effect active when `isMaximized` is true, restoring the call window to normal view (`setIsMaximized(false)`).
+    - S3: Added explicit `type="button"` and `aria-label="Minimize call"` to the title-bar minimize button.
+    - S3: Added explicit `type="button"` and `aria-label="End call"` to the title-bar end call button.
+    - S3: Added explicit `type="button"` and `aria-label={isChatDrawerOpen ? "Close in-call chat" : "Open in-call chat"}` to the controls dock chat drawer toggle button.
+    - S3: Added explicit `type="button"` and `aria-label="End call"` to the controls dock end call button.
+    - S2: Evaluated and rejected (auto-scrolling caller column displaces the caller avatar and status badge, and invoking element scrollTo risks unhandled TypeError under jsdom).
+- **2. Purpose & Why (改动用处)**:
+  - S1: Fulfills WCAG 2.1 SC 2.1.2 (No Keyboard Trap) and desktop OS modal conventions by allowing keyboard users to exit/restore maximized view via `Escape`.
+  - S3: Fulfills WCAG 2.1 SC 4.1.2 (Name, Role, Value) by giving icon-only controls explicit accessible names and button types.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When call window is maximized (`data-maximized="true"`), pressing `Escape` key restores window to standard dimensions.
+  - Screen readers identify all title-bar and control dock buttons by name.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only accessibility refinement. Zero backend or prop contract changes.
+- **5. Verification & Tests (测试状态)**:
+  - S1 and S3 applied with zero syntax or typing errors. S2 rejected to avoid jsdom test failures.
+  - Changes verified via static inspection. All existing `title` and test IDs preserved for test compatibility.
+
+---
+
+### [2026-10-26 03:42] [Builder / t38-critique-3] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added `min-w-0` to the Left Call Stage flex wrapper (`<div className="flex-1 min-w-0 flex flex-col min-h-0 relative bg-white/[0.03] overflow-hidden">`) to allow it to shrink below intrinsic content width without causing horizontal modal overflow when the Mock Browser panel is open.
+    - S2: Wrapped Bank SMS Alert message row in `flex-1 min-w-0` and text container in `min-w-0 flex-1`, added `break-words` to the monospace transaction message container, and added `type="button"` to the alert dismiss button.
+    - S3: Added `type="button"` and `aria-label={isBrowserOpen ? "Close mock browser" : "Open mock browser"}` to the Mock Browser toggle button; added `type="button"` to the Mic Toggle pill, the Live Voice pill Mute button, and the Pre-incident Forwarded File banner "View" button.
+- **2. Purpose & Why (改动用处)**:
+  - S1: Prevents horizontal overflow blowout when Mock Browser is open alongside call stage on compact/standard viewports (e.g. 965x683).
+  - S2: Prevents long bank SMS reference codes from overflowing the card and pushing the dismiss button off-screen.
+  - S3: Preserves accessible button names on small screens where text label is hidden (`hidden sm:inline`), and prevents un-typed buttons from acting as submit buttons.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Mock browser toggle has accessible name across all viewports (`aria-label`).
+  - Left call stage cleanly co-exists with open mock browser or chat drawer without horizontal clipping.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only layout and accessibility robustness. No API or backend contract changes.
+- **5. Verification & Tests (测试状态)**:
+  - `vitest run src/components/web/CallWindowLayout.test.tsx src/components/web/CallControlsTrim.test.tsx src/components/web/MockBrowserModal.test.tsx`: 69/69 passed (100%).
+  - `vitest run src/components/web/WhatsAppCallModal`: 6/6 passed (100%).
+  - Full repo vitest: 57 test files passed (348/350 tests passed; only 2 pre-existing unmerged 37c debrief tests failed).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `pytest -q backend/tests`: 327 passed in 2.24s.

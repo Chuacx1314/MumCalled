@@ -236,6 +236,19 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   const [isChatDrawerOpen, setIsChatDrawerOpen] = React.useState(true);
   const [isMaximized, setIsMaximized] = React.useState(false);
+
+  // Ticket 38b / Critique 2 S1: Restore maximized call window via Escape key
+  React.useEffect(() => {
+    if (!isMaximized) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setIsMaximized(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMaximized]);
   const [sendError, setSendError] = React.useState<string | null>(null);
   const [pressureCards, setPressureCards] = React.useState<PressureCard[]>([]);
   const pressureInFlightRef = React.useRef(false);
@@ -1681,13 +1694,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           {/* Right: Window Controls */}
           <div className="flex items-center space-x-3 text-gray-400">
             <button
+              type="button"
               onClick={onMinimize}
               className="rounded-full hover:text-white p-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               title="Minimize call"
+              aria-label="Minimize call"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
             <button
+              type="button"
               onClick={() => setIsMaximized(!isMaximized)}
               className="rounded-full hover:text-white p-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               title={isMaximized ? "Restore call window" : "Maximize call window"}
@@ -1696,12 +1712,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               {isMaximized ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
             <button
+              type="button"
               onClick={() => {
                 isEndingCallRef.current = false;
                 handleEndCall();
               }}
               className="rounded-full hover:text-[#e2a0a0] p-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               title="End call"
+              aria-label="End call"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1739,7 +1757,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         <div className="flex flex-1 min-h-0 overflow-hidden relative">
           
           {/* Left / Center Call Stage (Screenshot 2 Match) */}
-          <div className="flex-1 flex flex-col min-h-0 relative bg-white/[0.03] overflow-hidden">
+          <div className="flex-1 min-w-0 flex flex-col min-h-0 relative bg-white/[0.03] overflow-hidden">
             {/* Scrollable content area: avatar, status, pressure cards, forwarded card */}
             <div
               data-testid="call-left-scroll"
@@ -1857,23 +1875,24 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   data-testid="bank-sms-alert"
                   className="mt-3.5 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 flex items-start justify-between gap-2.5 animate-in slide-in-from-top-2 fade-in duration-300"
                 >
-                  <div className="flex items-start space-x-2.5">
+                  <div className="flex-1 min-w-0 flex items-start space-x-2.5">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] text-[#d8bd86] shrink-0 border border-white/10">
                       <MessageSquare className="h-4.5 w-4.5" />
                     </div>
-                    <div className="text-left">
+                    <div className="text-left min-w-0 flex-1">
                       <div className="text-xs font-bold text-[#d8bd86] flex items-center space-x-1.5">
                         <span>Bank SMS Alert</span>
                         <span className="text-[9px] bg-white/[0.04] text-[#e2a0a0] px-1.5 py-0.5 rounded border border-white/10 font-semibold">
                           Transaction
                         </span>
                       </div>
-                      <div className="text-[11px] text-gray-200 mt-1 leading-snug font-mono select-text">
+                      <div className="text-[11px] text-gray-200 mt-1 leading-snug font-mono select-text break-words">
                         {bankSmsAlert}
                       </div>
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setBankSmsAlert(null)}
                     className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                     title="Dismiss SMS alert"
@@ -1902,6 +1921,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       if (onInspectFile) {
                         onInspectFile();
@@ -1933,6 +1953,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   {interimTranscript || "Listening"}
                 </span>
                 <button
+                  type="button"
                   onClick={toggleSpeechRecognition}
                   className="ml-2 text-xs text-gray-400 hover:text-white px-2.5 min-h-6 rounded bg-white/10 shrink-0 cursor-pointer"
                   aria-label="Mute microphone"
@@ -1949,6 +1970,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             >
               {/* Mic Toggle Pill (Hands-Free Continuous Mic Toggle) */}
               <button
+                type="button"
                 onClick={toggleSpeechRecognition}
                 className={`flex items-center rounded-full px-3.5 py-2 space-x-1.5 shadow-md transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21] ${
                   !isContinuousVoice
@@ -1988,6 +2010,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Mock Browser Toggle Button (opens browser alongside call) */}
               <button
+                type="button"
                 onClick={() => {
                   const nextState = !isBrowserOpen;
                   setIsBrowserOpen(nextState);
@@ -2001,6 +2024,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     : "bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942]"
                 }`}
                 title={isBrowserOpen ? "Close Mock Browser" : "Open Mock Browser alongside call"}
+                aria-label={isBrowserOpen ? "Close mock browser" : "Open mock browser"}
                 aria-pressed={isBrowserOpen}
               >
                 <Globe className={`h-4 w-4 ${isBrowserOpen ? "text-black" : "text-[#a8bccb]"}`} />
@@ -2009,6 +2033,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Chat Drawer Toggle Button */}
               <button
+                type="button"
                 onClick={() => {
                   const nextState = !isChatDrawerOpen;
                   setIsChatDrawerOpen(nextState);
@@ -2023,6 +2048,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     : "bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942]"
                 }`}
                 title={isChatDrawerOpen ? "Close In-Call Chat" : "Open In-Call Chat"}
+                aria-label={isChatDrawerOpen ? "Close in-call chat" : "Open in-call chat"}
                 aria-pressed={isChatDrawerOpen}
               >
                 <MessageSquare className="h-4 w-4" />
@@ -2039,9 +2065,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Large Red Pill End Call Button */}
               <button
+                type="button"
                 onClick={handleEndCall}
                 className="flex items-center justify-center rounded-full bg-[#ea4335] text-white px-5 py-2.5 shadow-lg hover:bg-[#d93025] active:scale-95 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
                 title="End Call"
+                aria-label="End call"
               >
                 <PhoneOff className="h-5 w-5" />
               </button>
