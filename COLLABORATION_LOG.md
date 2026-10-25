@@ -924,3 +924,22 @@
   - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
   - `cd frontend && npm run build`: passed (0 errors).
   - `git diff --check`: 0 warnings, LF line endings preserved.
+
+---
+
+### [2026-10-25 23:18] [Builder / t39b] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/utils/cameraTransform.ts`:
+    - S1: Added validation for non-positive viewport dimensions (`w <= 0 || h <= 0`), returning identity `{ scale: 1, x: 0, y: 0 }`.
+    - S2: Ensured minimum scale invariant by computing `effectiveMaxScale = Math.max(1, maxScale)` before clamping.
+    - S3: Added finite number checks (`Number.isFinite(...)`) for all viewport and target inputs as well as `maxScale`, returning identity `{ scale: 1, x: 0, y: 0 }` if any value is non-finite.
+- **2. Purpose & Why**:
+  - Addresses critique round 1 (S1, S2, S3): prevents off-screen transforms during zero-size layout measurement, protects against negative or sub-unity `maxScale` violating the scale >= 1 invariant, and prevents `NaN`/`Infinity` from breaking CSS transform strings.
+- **3. How to Use / Usage**:
+  - Function interface unchanged. `cameraTransform(view, target, maxScale)` safely returns identity on invalid or unmounted dimensions.
+- **4. Impact on the other side**:
+  - Frontend-only utility hardening.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed (0 errors).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
