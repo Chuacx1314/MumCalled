@@ -26,6 +26,8 @@ import {
   FileText,
   ExternalLink,
   Globe,
+  Grid3x3,
+  Sparkles,
 } from "lucide-react";
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
@@ -1581,11 +1583,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <button
                 type="button"
                 onClick={onTriggerDialer997}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-[#8cc7ad] hover:text-white hover:bg-[#2a3942] transition cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
                 title="Open Phone Dialer"
                 aria-label="Open Phone Dialer"
               >
-                <PhoneCall className="h-4 w-4" />
+                <Grid3x3 className="h-4 w-4" />
               </button>
 
               {/* Mock Browser Toggle Button (opens browser alongside call) */}
@@ -1599,12 +1601,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 }}
                 className={`relative flex items-center space-x-1.5 px-3.5 h-10 rounded-full transition cursor-pointer text-xs font-semibold ${
                   isBrowserOpen
-                    ? "bg-blue-600 text-white shadow-lg ring-2 ring-white/15"
+                    ? "bg-[#00a884] text-black"
                     : "bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942]"
                 }`}
                 title={isBrowserOpen ? "Close Mock Browser" : "Open Mock Browser alongside call"}
+                aria-pressed={isBrowserOpen}
               >
-                <Globe className={`h-4 w-4 ${isBrowserOpen ? "text-white" : "text-[#a8bccb]"}`} />
+                <Globe className={`h-4 w-4 ${isBrowserOpen ? "text-black" : "text-[#a8bccb]"}`} />
                 <span className="hidden sm:inline">Browser</span>
               </button>
 
@@ -1620,6 +1623,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     : "bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942]"
                 }`}
                 title={isChatDrawerOpen ? "Close In-Call Chat" : "Open In-Call Chat"}
+                aria-pressed={isChatDrawerOpen}
               >
                 <MessageSquare className="h-4 w-4" />
                 {hasNewMessagePing && !isChatDrawerOpen && (
@@ -1629,11 +1633,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   </span>
                 )}
               </button>
+              <span className="sr-only" aria-live="polite">
+                {hasNewMessagePing && !isChatDrawerOpen ? "New message" : ""}
+              </span>
 
               {/* Large Red Pill End Call Button */}
               <button
                 onClick={handleEndCall}
-                className="flex items-center justify-center rounded-full bg-[#ea4335] text-white px-5 py-2.5 shadow-lg hover:bg-red-600 active:scale-95 transition cursor-pointer"
+                className="flex items-center justify-center rounded-full bg-[#ea4335] text-white px-5 py-2.5 shadow-lg hover:bg-[#d93025] active:scale-95 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
                 title="End Call"
               >
                 <PhoneOff className="h-5 w-5" />
@@ -1651,14 +1658,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     {language === "chinese" ? "实时通话记录" : "In-Call Transcript"}
                   </span>
                   <span
-                    className={`text-[9px] font-semibold px-2 py-0.5 rounded-full border ${
-                      ttsEngine === "elevenlabs"
-                        ? "border-white/10 bg-white/[0.04] text-[#a8bccb]"
-                        : "border-white/10 bg-white/[0.04] text-[#8cc7ad]"
+                    className={`inline-flex items-center gap-1 text-[9px] font-semibold ${
+                      ttsEngine === "elevenlabs" ? "text-[#a8bccb]" : "text-[#8cc7ad]"
                     }`}
                     title="TTS speech engine (switch in Settings)"
                   >
-                    {ttsEngine === "elevenlabs" ? "✨ ElevenLabs" : "🔊 Web Speech"}
+                    {ttsEngine === "elevenlabs" ? (
+                      <Sparkles className="h-2.5 w-2.5" />
+                    ) : (
+                      <Volume2 className="h-2.5 w-2.5" />
+                    )}
+                    {ttsEngine === "elevenlabs" ? "ElevenLabs" : "Web Speech"}
                   </span>
                 </div>
 
@@ -1669,18 +1679,19 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                       if (isSpeakerOn) audioManager.stopSpeaking();
                       setIsSpeakerOn(!isSpeakerOn);
                     }}
-                    className={`p-1.5 rounded-md border text-[10px] font-semibold transition cursor-pointer ${
+                    className={`flex h-8 w-8 items-center justify-center rounded-md border text-[10px] font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#202c33] ${
                       isSpeakerOn
                         ? "border-white/10 bg-white/[0.04] text-[#00a884]"
                         : "border-white/10 bg-white/5 text-gray-400"
                     }`}
                     title="Toggle Voice (TTS)"
+                    aria-pressed={isSpeakerOn}
                   >
                     {isSpeakerOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
                   </button>
                   <button
                     onClick={() => setIsChatDrawerOpen(false)}
-                    className="p-1 text-gray-400 hover:text-white transition cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-white/10 hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#202c33]"
                     title="Close drawer"
                   >
                     <X className="h-4 w-4" />
