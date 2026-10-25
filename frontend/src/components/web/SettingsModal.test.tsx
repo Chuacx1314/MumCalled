@@ -144,3 +144,24 @@ describe("SettingsModal masked_by labels (F10-P4)", () => {
     expect(screen.queryByText(/gateway unavailable/)).toBeNull();
   });
 });
+
+describe("SettingsModal voice preset chips (SET-16..19)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("marks the selected preset with aria-pressed and shows Voice ID not saved until Save", () => {
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Bella/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /Matilda/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByText("Voice ID not saved")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Matilda/ }));
+    expect(screen.getByRole("button", { name: /Matilda/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Voice ID not saved")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Save"));
+    expect(screen.queryByText("Voice ID not saved")).toBeNull();
+    expect(localStorage.getItem("elevenlabs_voice_id")).toBe("XrExE9yKIg1WjnnlVkGX");
+  });
+});
