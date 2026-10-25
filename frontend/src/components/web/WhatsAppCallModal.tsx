@@ -36,6 +36,7 @@ import type { CallEventItem, CallEvent, CallState, PressureEventItem } from "../
 import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
 import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
 import { panicGlowLevel } from "../../utils/panicGlow";
+import { useCrisisFlash } from "../../utils/useCrisisFlash";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
@@ -169,23 +170,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const [currentPhase, setCurrentPhase] = React.useState(phase);
   const isCrisisActive = isCrisisEscalated || currentPhase === "post_incident";
 
-  // Ticket 07 & 08: Crisis Alert & Panic Glow states
+  // Ticket 07, 08 & 20: Crisis Alert & Panic Glow states
   const isEmergencyBannerVisible = Boolean(isCrisisActive && callMode !== "callback_mum");
-  const [hasBannerAppeared, setHasBannerAppeared] = React.useState(false);
-  const [isShaking, setIsShaking] = React.useState(false);
-  const [isCrisisFlash, setIsCrisisFlash] = React.useState(false);
-
-  React.useEffect(() => {
-    if (isEmergencyBannerVisible && !hasBannerAppeared) {
-      setHasBannerAppeared(true);
-      setIsShaking(true);
-      setIsCrisisFlash(true);
-      const timer = setTimeout(() => {
-        setIsCrisisFlash(false);
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [isEmergencyBannerVisible, hasBannerAppeared]);
+  const {
+    flash: isCrisisFlash,
+    shake: isShaking,
+    endShake,
+    reset: resetCrisisFlash,
+  } = useCrisisFlash(isEmergencyBannerVisible);
   const [isConnectingOutgoing, setIsConnectingOutgoing] = React.useState<boolean>(Boolean(isOutgoingCall));
   const [internalEvidence, setInternalEvidence] = React.useState<{
     mule_bank: string;
@@ -243,8 +235,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   // Live state tracking
   const [emotionalState, setEmotionalState] = React.useState<string>("PANIC_MAX");
-  const [_emotionalLabel, setEmotionalLabel] = React.useState<string>(language === "chinese" || language === "zh" ? "极度恐慌" : "Critical Panic");
-  const [_panicIndex, setPanicIndex] = React.useState<number>(currentPhase === "pre_incident" ? 90 : 100);
   const [disclosedFacts, setDisclosedFacts] = React.useState<string[]>([]);
   const [turnCount, setTurnCount] = React.useState<number>(1);
   const [suggestHangup, setSuggestHangup] = React.useState<boolean>(false);
@@ -410,9 +400,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setPressureCards([]);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
-      setHasBannerAppeared(false);
-      setIsShaking(false);
-      setIsCrisisFlash(false);
+      resetCrisisFlash();
       clearAllCallTimers();
       stopListening();
       if (hangupTimerRef.current) {
@@ -488,18 +476,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setBankSmsAlert(null);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
-      setHasBannerAppeared(false);
-      setIsShaking(false);
-      setIsCrisisFlash(false);
+      resetCrisisFlash();
 
       if (callMode === "callback_mum") {
         setEmotionalState("ANXIOUS");
-        setEmotionalLabel(language === "chinese" ? "焦急等待" : "Anxious Waiting");
-        setPanicIndex(50);
       } else {
         setEmotionalState("PANIC_MAX");
-        setEmotionalLabel(language === "chinese" ? "极度恐慌" : "Critical Panic");
-        setPanicIndex(currentPhase === "pre_incident" ? 90 : 100);
       }
     }
   }, [scenarioId, language, currentOpener, status, currentPhase, callMode, stopListening]);
@@ -642,10 +624,34 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               }, 1800);
             }
 
+            // Ticket 21: On same-scenario callback (transcript already has turns), do NOT speak or append currentOpener.
+            // Instead append and speak a short fixed callback greeting from Mum.
+            const isSameScenarioCallback =
+              callMode !== "callback_mum" &&
+              (transcriptRef.current.some((t) => t.sender === "user" || t.sender === "system") ||
+                transcriptRef.current.length > 1);
+
+            const callbackGreeting = "Hello? Boy, you called back! What should mummy do now?";
+            if (isSameScenarioCallback) {
+              const callbackTime = formatTimer(seconds || 1);
+              const updatedTranscript: TranscriptEntry[] = [
+                ...transcriptRef.current,
+                { sender: "mum" as const, text: callbackGreeting, time: callbackTime },
+              ];
+              transcriptRef.current = updatedTranscript;
+              setTranscript(updatedTranscript);
+              globalEventLogger.recordMessage("mum", callbackGreeting, seconds * 1000);
+            }
+
+            const textToSpeak = isSameScenarioCallback ? callbackGreeting : currentOpener;
+            const speakEmotion = isSameScenarioCallback
+              ? (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX")
+              : (callMode === "callback_mum" ? "ANXIOUS" : (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX"));
+
             if (isSpeakerOn && !isMuted) {
               audioManager.speak(
-                currentOpener,
-                { emotionalState: callMode === "callback_mum" ? "ANXIOUS" : (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX"), isMuted: false },
+                textToSpeak,
+                { emotionalState: speakEmotion, isMuted: false },
                 () => {
                   setIsSpeaking(true);
                   isSpeakingRef.current = true;
@@ -1070,8 +1076,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     try {
       let replyContent = "";
       let emotionalStateVal = "DISTRESSED";
-      let emotionalLabelVal = language === "chinese" ? "焦急" : "Distressed";
-      let panicIndexVal: number | null = 75;
       let suggestHangupVal = false;
       let mumEnded = false;
 
@@ -1116,8 +1120,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         replyContent = res.reply;
         emotionalStateVal = res.emotional_state;
-        if (res.emotional_label) emotionalLabelVal = res.emotional_label;
-        if (typeof res.panic_index === "number") panicIndexVal = res.panic_index;
         suggestHangupVal = res.suggest_hangup;
 
         if (res.crisis_escalated) {
@@ -1163,8 +1165,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setTranscript(withMumReply);
 
       setEmotionalState(emotionalStateVal);
-      if (emotionalLabelVal) setEmotionalLabel(emotionalLabelVal);
-      if (typeof panicIndexVal === "number") setPanicIndex(panicIndexVal);
       setTurnCount((prev) => prev + 1);
 
       if (onTurnComplete) {
@@ -1550,7 +1550,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }`}
         onAnimationEnd={(e) => {
           if (e.animationName === "call-shake") {
-            setIsShaking(false);
+            endShake();
           }
         }}
       >
@@ -1620,7 +1620,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         </div>
 
         {/* Dynamic Crisis Escalation Alert Banner */}
-        {isCrisisActive && callMode !== "callback_mum" && (
+        {isEmergencyBannerVisible && (
           <EmergencyAlertBanner
             loss={escalatedLoss || initialLoss || ""}
             countdownSeconds={nsrcCountdown}

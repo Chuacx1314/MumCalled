@@ -390,3 +390,33 @@
 - **5. Verification & Tests (测试状态)**:
   - `frontend/src/utils/bargeIn.test.ts`: passes. `python -m pytest -q backend/tests`: 308 passed. `npm run build`: passes.
   - Frontend full suite: remaining failures are in other tickets (CallbackOpener/21, DebriefPanels/11, debriefScore and useCrisisFlash suites).
+---
+
+### [2026-10-25 17:45] [Agent / Builder] [Scope: Frontend / Call Realism (Tickets 01, 02, 03, 04, 07, 08, 10, 20, 21, 22)]
+- **1. What was changed (改动内容)**:
+  - **Ticket 01 (Text Selection)**: Removed global `user-select: none` from `index.css` and `select-none` on modal and chat containers, permitting text selection and copying of accounts, links, and filenames across chat and tool views.
+  - **Ticket 02 (Session Persistence)**: Preserved transcript and call state across hang-up and callback; kept golden window countdown running; only resets on new scenario.
+  - **Ticket 03 (Call Controls)**: Removed non-functional camera, emoji, screen-share, and add-person buttons from `WhatsAppCallModal.tsx`, keeping core controls (mic, keypad, browser, chat drawer, hang up).
+  - **Ticket 04 (Remove Hints)**: Removed Ready-to-Hang-Up banner and goodbye-keyword detection logic to avoid unsolicited hints.
+  - **Ticket 07 (Emergency Alert Banner)**: Added `EmergencyAlertBanner.tsx` featuring animated slide-in, prominent loss readout, and dynamic golden-window countdown shifting colors with urgency.
+  - **Ticket 08 (Panic Edge Glow)**: Created `panicGlow.ts` and ambient edge glow overlay on the call modal reacting to emotional panic levels, replacing the numerical panic percentage chip.
+  - **Ticket 10 (Realistic Mock Tools)**: Revamped `MockBrowserModal.tsx` with browser window chrome (tabs, back/forward navigation, realistic URL bar) and restyled Semak Mule, WHOIS, file scanner, and search views to match authentic Malaysian investigation interfaces.
+  - **Ticket 20 (Crisis Flash Hook & Red Glow Bugfix)**: Created `frontend/src/utils/useCrisisFlash.ts` hook exporting `useCrisisFlash(visible)`. Replaced inline `hasBannerAppeared`/`isShaking`/`isCrisisFlash` state in `WhatsAppCallModal.tsx` with a ref-based timer cleared only on unmount, fixing the issue where panic glow was permanently stuck on red after initial loss.
+  - **Ticket 21 (Callback Opener Replay Fix)**: In `WhatsAppCallModal.tsx`, on same-scenario callbacks with existing turns, outgoing call auto-answer connect now appends and speaks Mum's callback greeting (`"Hello? Boy, you called back! What should mummy do now?"`) instead of replaying `currentOpener`.
+  - **Ticket 22 (Review 1 Cleanup)**: Removed dead `_emotionalLabel` and `_panicIndex` state variables and Chinese literals; deduped emergency banner visibility check; normalised loss formatting in `EmergencyAlertBanner.tsx` without `.includes("lost")` sniffing; documented call-realism tickets.
+- **2. Purpose & Why (改动用处)**:
+  - Eliminate game hints, enforce realistic call flow across callbacks without awkward dialogue loops, restore authentic visual immersion through responsive edge glow vignettes and emergency banners, and clean up dead state and language discrepancies.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `useCrisisFlash(visible: boolean): { flash: boolean; shake: boolean; endShake(): void; reset(): void }`:
+    ```tsx
+    const { flash, shake, endShake, reset } = useCrisisFlash(isEmergencyBannerVisible);
+    ```
+  - `EmergencyAlertBanner`:
+    ```tsx
+    <EmergencyAlertBanner loss="RM 3,800.00" countdownSeconds={3534} />
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only updates. No backend schema modifications or breaking changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/useCrisisFlash.test.ts src/components/web/CallbackOpener.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed.
+  - `cd frontend && npm run build`: passed (`tsc -b && vite build` built in 286ms, 0 errors).
