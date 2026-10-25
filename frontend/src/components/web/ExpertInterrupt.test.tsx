@@ -91,7 +91,7 @@ describe("Interrupt the expert by voice (13e)", () => {
 
   it("helper speech stops the expert and the line ending no longer advances", async () => {
     await startView();
-    act(() => FakeRecognition.last!.onspeechstart?.());
+    act(() => { const r: any = [{ transcript: "wait a second" }]; r.isFinal = false; FakeRecognition.last!.onresult?.({ resultIndex: 0, results: [r] }); });
     expect(audioManager.stopSpeaking).toHaveBeenCalled();
     speakCalls[0].onEnd?.();
     await new Promise((r) => setTimeout(r, 20));
