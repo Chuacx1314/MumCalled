@@ -198,6 +198,19 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
     }
   };
 
+  // One exit for the header pill, the header X and the footer hang-up.
+  // The hang-up tone plays only once the call has connected.
+  const handleReturnToMum = () => {
+    audioManager.stopOutgoingRingtone();
+    audioManager.stopSpeaking();
+    if (stage !== "dialing") audioManager.playDisconnectTone();
+    if (onReturnToMum) {
+      onReturnToMum();
+    } else {
+      onClose();
+    }
+  };
+
   const handleFinishAndCallback = () => {
     if (dialTimeoutRef.current) clearTimeout(dialTimeoutRef.current);
     if (speakTimeoutRef.current) clearTimeout(speakTimeoutRef.current);
@@ -212,8 +225,8 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-black/85 backdrop-blur-md animate-fade-in select-none">
-      <div className="relative w-full max-w-md h-[580px] bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border border-blue-500/40 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-black/85 backdrop-blur-md animate-fade-in">
+      <div className="relative w-full max-w-md h-[580px] bg-slate-950 border border-slate-800 rounded-3xl flex flex-col overflow-hidden">
         {/* Top Header Bar */}
         <div className="px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -225,49 +238,31 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                 <span className="font-bold text-white text-sm tracking-wide">
                   NSRC 997 Hotline
                 </span>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                  Gov Joint Ops
-                </span>
               </div>
-              <span className="text-[11px] text-slate-400 flex items-center gap-1">
+              <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
                 <span>PDRM CCID • BNM • MCMC</span>
+                <span className="text-[10px] text-slate-300 border border-slate-700 px-1.5 py-px rounded">Training copy</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => {
-                audioManager.stopOutgoingRingtone();
-                audioManager.stopSpeaking();
-                if (onReturnToMum) {
-                  onReturnToMum();
-                } else {
-                  onClose();
-                }
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-medium transition cursor-pointer"
+              onClick={handleReturnToMum}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
               title="Return to Mum's Call"
-              aria-label="Return to Mum's Call"
             >
-              <PhoneCall size={12} className="text-emerald-400" />
+              <PhoneCall size={12} className="text-slate-400" />
               <span>Return to Mum</span>
             </button>
             <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
               {stage === "dialing" ? "Calling..." : formatTimer(callSeconds)}
             </span>
             <button
-              onClick={() => {
-                audioManager.stopOutgoingRingtone();
-                audioManager.stopSpeaking();
-                if (onReturnToMum) {
-                  onReturnToMum();
-                } else {
-                  onClose();
-                }
-              }}
+              onClick={handleReturnToMum}
               className="p-1.5 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition cursor-pointer"
               title="Close and Return to Mum"
+              aria-label="Close and return to Mum"
             >
               <X size={18} />
             </button>
@@ -279,10 +274,10 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
           <div className="flex-1 flex flex-col items-center justify-between p-8 text-center animate-fade-in">
             <div className="pt-8 flex flex-col items-center">
               <div className="relative flex items-center justify-center mb-6">
-                <div className="absolute w-36 h-36 rounded-full bg-blue-500/10 animate-ping" />
-                <div className="absolute w-28 h-28 rounded-full bg-blue-500/20 animate-pulse" />
-                <div className="relative w-20 h-20 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center shadow-xl ring-4 ring-blue-500/30">
-                  <ShieldAlert className="w-10 h-10 text-white" />
+                <div className="absolute w-36 h-36 rounded-full border border-slate-800" />
+                <div className="absolute w-28 h-28 rounded-full border border-slate-700" />
+                <div className="relative w-20 h-20 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center">
+                  <ShieldAlert className="w-10 h-10 text-slate-200" />
                 </div>
               </div>
 
@@ -290,12 +285,9 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
               <p className="text-sm font-medium text-blue-400 mt-1">
                 National Scam Response Centre
               </p>
-              <p className="text-xs text-slate-400 mt-0.5 font-mono">
-                Pusat Respons Scam Kebangsaan
-              </p>
 
-              <div className="mt-6 flex items-center space-x-2 text-xs text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1 rounded-full animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <div className="mt-6 flex items-center space-x-2 text-xs text-[#8cc7ad] font-semibold bg-[#8cc7ad]/10 border border-[#8cc7ad]/30 px-3.5 py-1 rounded-full">
+                <span className="w-2 h-2 rounded-full bg-[#8cc7ad]" />
                 <span>Connecting to NSRC Hotline...</span>
               </div>
             </div>
@@ -307,12 +299,13 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                   audioManager.stopOutgoingRingtone();
                   onClose();
                 }}
-                className="w-14 h-14 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-lg transition active:scale-95 cursor-pointer"
-                title="Cancel Call"
+                className="w-14 h-14 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer"
+                title="Cancel call"
+                aria-label="Cancel call"
               >
                 <PhoneOff size={24} />
               </button>
-              <span className="text-[11px] text-slate-400 font-medium block mt-1.5">Cancel</span>
+              <span className="text-xs text-slate-400 font-medium block mt-1.5">Cancel</span>
             </div>
           </div>
         )}
@@ -335,20 +328,24 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
             {/* Conversation Messages */}
             <div
               ref={chatScrollRef}
-              className="flex-1 overflow-y-auto space-y-2.5 p-2 bg-slate-900/60 rounded-2xl border border-slate-800/80 mb-2"
+              className="flex-1 overflow-y-auto select-text space-y-2.5 p-2 bg-slate-900/60 rounded-2xl border border-slate-800/80 mb-2"
             >
               {messages.map((m, idx) => {
                 const isOfficer = m.role === "officer";
+                // Show the sender label once per run of messages from the same sender.
+                const startsRun = idx === 0 || messages[idx - 1].role !== m.role;
                 return (
                   <div
                     key={idx}
                     className={`flex flex-col ${isOfficer ? "items-start" : "items-end"}`}
                   >
-                    <span className="text-[10px] text-slate-400 mb-0.5 px-1">
-                      {isOfficer ? "Insp. Rozlan (NSRC)" : "You"}
-                    </span>
+                    {startsRun && (
+                      <span className="text-[10px] text-slate-400 mb-0.5 px-1">
+                        {isOfficer ? "Insp. Rozlan (NSRC)" : "You"}
+                      </span>
+                    )}
                     <div
-                      className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed shadow-sm ${
+                      className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words shadow-sm ${
                         isOfficer
                           ? "bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-xs"
                           : "bg-blue-600 text-white rounded-tr-xs"
@@ -361,9 +358,9 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
               })}
 
               {isLoading && (
-                <div className="flex items-center gap-2 text-xs text-blue-300 italic p-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping" />
-                  <span>Dispatching PayNet inter-bank stop-payment order...</span>
+                <div role="status" className="flex items-center gap-2 text-xs text-slate-400 p-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-slate-500" />
+                  <span>Insp. Rozlan is replying...</span>
                 </div>
               )}
             </div>
@@ -420,15 +417,7 @@ export const NSRCHotlineCallModal: React.FC<NSRCHotlineCallModalProps> = ({
                   <Send size={15} />
                 </button>
                 <button
-                  onClick={() => {
-                    audioManager.stopSpeaking();
-                    audioManager.playDisconnectTone();
-                    if (onReturnToMum) {
-                      onReturnToMum();
-                    } else {
-                      onClose();
-                    }
-                  }}
+                  onClick={handleReturnToMum}
                   className="p-2 rounded-xl bg-red-600 hover:bg-red-500 text-white transition active:scale-95 cursor-pointer"
                   title="Hang Up and Return to Mum"
                 >
