@@ -947,3 +947,27 @@
   - `npx vitest run src/components/web/MockToolSpots.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/MockToolsRealism.test.tsx`: 73/73 passed (100%).
   - `npm --prefix frontend run build`: passed (0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-25 23:35] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added `role="alert"` to `#semak-error` and `#domain-error` validation containers (Critique 2 S1).
+    - Added request sequence tracking (`semakRequestRef`, `domainRequestRef`) to Semak Mule and Domain WHOIS, guarding async callbacks and resetting `isLoading` on Reset and tab change (Critique 2 S2).
+    - Added `semakInputRef` to `<input id="semak-query" data-spot="semak-input">` and restored focus to `semak-query` upon Reset in `handleReset` (Critique 2 S3).
+- **2. Purpose & Why**:
+  - Addressed critique round 2 suggestions:
+    - S1 ensures screen readers announce dynamic validation errors on Semak Mule and Domain WHOIS.
+    - S2 eliminates race conditions where lingering `isLoading` or delayed async replies could leak into results after Reset or tab switching.
+    - S3 provides consistent keyboard and screen reader focus restoration to Semak Mule query input on Reset.
+- **3. How to Use / Usage**:
+  - Users resetting Semak Mule will have keyboard focus returned to `#semak-query`.
+  - Stale in-flight requests in Semak Mule and Domain WHOIS are discarded if the user resets or switches tabs.
+  - Screen readers announce validation errors dynamically via `role="alert"`.
+- **4. Impact on the other side**:
+  - Zero visual regression, strictly improves accessibility and state management parity across tools.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/MockToolSpots.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/MockToolsRealism.test.tsx`: 73/73 passed (100%).
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - Full Vitest run (`npx vitest run` in `frontend/`): All baseline green tests remained green (348 passed); ticket 39d tests green. Pre-existing unrelated red tests (tickets 37c, 38a, 38b, 39b, 39c, 39e, 40) unaffected.
+  - `git diff --check`: 0 whitespace/LF warnings.
