@@ -500,3 +500,24 @@
   - `npx vitest run` (all 39 files excluding unbuilt ticket 27): 275/275 passed.
   - `npm run build`: built in 280ms, 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 19:10] [Builder / t13c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - Created `frontend/src/utils/expertPlayer.ts` exporting:
+    - `ExpertPlayerStatus`: `"playing" | "paused" | "asking" | "done"`.
+    - `ExpertPlayerState<T>`: `{ steps: T[], index: number, status: ExpertPlayerStatus }`.
+    - `ExpertPlayerAction`: union of action types (`lineEnded`, `pause`, `resume`, `next`, `prev`, `askStart`, `askEnd`).
+    - `initialExpertPlayer(steps)`: creates initial state at index 0 with status `"done"` if empty, or `"playing"` if steps are present.
+    - `expertPlayerReducer(state, action)`: pure reducer supporting `lineEnded` (advances only while playing, sets status to `"done"` when finishing last step), `pause` (sets status to `"paused"` unless done), `resume` (sets status to `"playing"` unless done), `next`/`prev` (clamped navigation preserving status), `askStart` (sets status to `"asking"`, ignoring lineEnded), and `askEnd` (leaves state paused on the current step).
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills Ticket 13c (Expert player state) by providing a pure, testable state machine for the Watch the Expert debrief mode without audio or React couplings.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `import { initialExpertPlayer, expertPlayerReducer } from "./utils/expertPlayer";`
+  - `const state = initialExpertPlayer([{ say: "Line 1" }, { say: "Line 2" }]);`
+  - `const nextState = expertPlayerReducer(state, { type: "lineEnded" });`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only utility; no backend or existing component breakage.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/expertPlayer.test.ts`: 8/8 tests passed.
+  - `npm run build`: `tsc -b && vite build` built successfully with 0 errors.
+  - `git diff --check`: 0 whitespace or line ending issues.
