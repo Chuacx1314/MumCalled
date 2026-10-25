@@ -65,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <div
-      className={`flex h-full w-full md:w-[380px] lg:w-[420px] shrink-0 flex-col border-r border-[#222d34]/70 bg-[#111b21] text-[#e9edef] select-none ${className}`}
+      className={`flex h-full w-full md:w-[380px] lg:w-[420px] shrink-0 flex-col border-r border-[#222d34]/70 bg-[#111b21] text-[#e9edef] ${className}`}
     >
       {/* 1. Official WhatsApp Top Header (64px) */}
       <div className="flex h-16 items-center justify-between px-4 py-2 bg-[#111b21]">

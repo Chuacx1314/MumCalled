@@ -106,7 +106,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
     phaseOf(s) === "post_incident" ? "Mum already paid" : "Mum has not opened it yet";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-5 backdrop-blur-sm select-none animate-in fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-5 backdrop-blur-sm animate-in fade-in">
       <div className="relative flex flex-col max-h-[90vh] w-full max-w-4xl rounded-2xl border border-[#26353d] bg-[#111b21] text-[#e9edef] shadow-2xl overflow-hidden">
         {/* Top Header - WhatsApp Dialog Clean Header */}
         <div className="flex items-center justify-between border-b border-[#26353d] px-6 py-4 bg-[#202c33]">

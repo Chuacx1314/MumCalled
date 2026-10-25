@@ -1219,7 +1219,7 @@ export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none motion-reduce:animate-none animate-in fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 motion-reduce:animate-none animate-in fade-in">
       <div
         role="dialog"
         aria-modal="true"
