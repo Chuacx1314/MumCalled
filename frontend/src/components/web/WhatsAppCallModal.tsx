@@ -8,19 +8,14 @@ import {
   MicOff,
   Volume2,
   VolumeX,
-  Video,
-  VideoOff,
   Send,
   Minus,
   Maximize2,
   X,
   Heart,
   User,
-  Smile,
-  UserPlus,
   MessageSquare,
   ChevronDown,
-  Monitor,
   AlertTriangle,
   ShieldAlert,
   FileText,
@@ -113,7 +108,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const [seconds, setSeconds] = React.useState(0);
   const [isMuted, setIsMuted] = React.useState(false);
   const [isSpeechUnsupported, setIsSpeechUnsupported] = React.useState(false);
-  const [isVideoOn, setIsVideoOn] = React.useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = React.useState(true);
   const [isSpeaking, setIsSpeaking] = React.useState(false);
   const [inputText, setInputText] = React.useState("");
@@ -936,20 +930,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         setHasNewMessagePing(true);
       }
 
-      // Check if Mum achieved resolution or said goodbye
-      const replyLower = (replyContent || "").toLowerCase();
-      const userTextLower = text.toLowerCase();
-      const isGoodbye =
-        suggestHangupVal ||
-        callMode === "callback_mum" ||
-        ["bye", "byebye", "拜拜", "再见", "挂了", "盖电话", "挂电话", "快点来", "等下见", "先这样", "路上小心"].some(
-          (k) => replyLower.includes(k)
-        ) ||
-        ["bye", "byebye", "拜拜", "再见", "挂了", "先挂", "挂电话", "去弄吧", "快去弄", "你先挂", "等下见"].some(
-          (k) => userTextLower.includes(k)
-        );
-
-      if (isGoodbye) {
+      // Backend-driven hangup suggestion
+      if (suggestHangupVal || callMode === "callback_mum") {
         setSuggestHangup(true);
         // Play reply completely. NEVER auto-hangup the user without their action!
         audioManager.speak(
@@ -1467,19 +1449,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                   </button>
                 </div>
               )}
-
-              {/* Ready to Hang Up / Guidance Complete Banner */}
-              {suggestHangup && (
-                <div className="mt-3 inline-flex items-center space-x-2 text-xs font-semibold px-4 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[#8cc7ad]">
-                  <span className="w-2 h-2 rounded-full bg-[#5fae8c]" />
-                  <span>
-                    {callMode === "callback_mum"
-                      ? "Mum is fully relieved."
-                      : "Mum is ready."
-                    }
-                  </span>
-                </div>
-              )}
             </div>
 
             {/* Live Voice Recording Pill (Hands-Free Live Voice Conversation) */}
@@ -1505,19 +1474,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
             {/* Bottom Floating Control Dock (1:1 with Screenshot 2) */}
             <div className="flex flex-wrap items-center justify-center gap-3 min-w-0 max-w-full z-10 pb-2">
-              {/* Video Toggle Pill with Down Arrow */}
-              <button
-                onClick={() => setIsVideoOn(!isVideoOn)}
-                className={`flex h-10 w-10 items-center justify-center rounded-full shadow-md transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21] ${
-                  isVideoOn ? "bg-[#2a3942] text-white hover:bg-[#33444f]" : "bg-[#202c33] text-white hover:bg-[#2a3942]"
-                }`}
-                title={isVideoOn ? "Turn off camera" : "Turn on camera"}
-                aria-label="Camera"
-                aria-pressed={isVideoOn}
-              >
-                {isVideoOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
-              </button>
-
               {/* Mic Toggle Pill (Hands-Free Continuous Mic Toggle) */}
               <button
                 onClick={toggleSpeechRecognition}
@@ -1552,42 +1508,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 <ChevronDown className={`h-3 w-3 ${isListening ? "text-black" : "text-gray-400"}`} />
               </button>
 
-              {/* Reactions Emoji Button */}
-              <button
-                aria-disabled="true"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 cursor-default transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
-                title="Reactions"
-                aria-label="Reactions"
-              >
-                <Smile className="h-4 w-4" />
-              </button>
-
-              {/* Screen Share Button */}
-              <button
-                aria-disabled="true"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 cursor-default transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
-                title="Share Screen"
-              >
-                <Monitor className="h-4 w-4" />
-              </button>
-
-              {/* Add Participant Button */}
-              <button
-                aria-disabled="true"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 cursor-default transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
-                title="Add People"
-                aria-label="Add people"
-              >
-                <UserPlus className="h-4 w-4" />
-              </button>
-
               {/* Phone Dialer Button (Always-available dialer) */}
               <button
                 type="button"
                 onClick={onTriggerDialer997}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
-                title="Open Phone Dialer"
-                aria-label="Open Phone Dialer"
+                title="Keypad"
+                aria-label="Keypad"
               >
                 <Grid3x3 className="h-4 w-4" />
               </button>
