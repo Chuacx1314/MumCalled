@@ -798,3 +798,22 @@
   - `cd frontend && npx vitest run src/components/web/ExpertDemoView.test.tsx`: 9 passed (100%).
   - Full vitest run: 51 test files passed (328 tests passed), exactly the 2 expected test files (`ExpertEcho.test.tsx`, `ExpertRecognizerError.test.tsx`) remain red for other tickets.
   - `git diff --check`: 0 whitespace/LF errors.
+
+### [2026-10-25 21:35] [Builder / t34c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useExpertInterrupt.ts`:
+    - Added `lastErrorRef`, `micDeniedRef`, and `restartTimerRef`.
+    - `onerror` records `event?.error` to `lastErrorRef.current`. If `error` is `"not-allowed"` or `"service-not-allowed"`, sets `micDeniedRef.current = true` and clears any pending restart timer.
+    - `onend` checks `!isMountedRef.current || micDeniedRef.current` and aborts restarting. Otherwise restarts asynchronously via `setTimeout(~300ms)`.
+    - Clears `restartTimerRef.current` on component unmount in cleanup return.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 34c: Prevents SpeechRecognition restart loop when microphone access is denied ("not-allowed" or "service-not-allowed") and ensures normal onend restarts are delayed rather than firing synchronously in the same tick.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal SpeechRecognition lifecycle behavior in `useExpertInterrupt`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only fix. No backend changes.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/components/web/ExpertRecognizerError.test.tsx`: 3/3 passed.
+  - Full vitest run across all 53 test suites: 53 passed (333/333 passed).
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
