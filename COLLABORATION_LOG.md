@@ -923,3 +923,20 @@
   - `npx vitest run`: all 57 previously passing test suites continue to pass.
   - `npm --prefix frontend run build`: passed (0 TS errors, clean Vite production bundle).
   - `git diff --check`: 0 warnings, LF line endings preserved.
+
+### [2026-10-25 23:24] [Builder / t39a-critique-1] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/GhostCursor.tsx`:
+    - Refactored `isReducedMotion` to direct state initialized lazily via `matchMedia`, updated via event listener (S1).
+    - Added finite number guards `safeX` and `safeY` against `NaN` and `Infinity` (S2).
+    - Added `willChange: isReducedMotion ? "auto" : "transform"` for GPU compositing layer promotion (S3).
+- **2. Purpose & Why**:
+  - Addressed Critique Round 1: avoids repetitive media query parsing on high-frequency coordinate renders, prevents invalid CSS transform syntax on non-finite coordinates, and promotes the cursor overlay to GPU layer to prevent repaint stutter.
+- **3. How to Use / Usage**:
+  - `<GhostCursor x={120} y={45} clicking={isClicking} />` (unaltered API).
+- **4. Impact on the other side**:
+  - Zero external breaking changes; strictly performance, rendering, and edge case resilience improvements.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
+  - `npx vitest run`: all 57 test suites continue to pass.
+  - `npm run build`: built cleanly with 0 TypeScript errors.

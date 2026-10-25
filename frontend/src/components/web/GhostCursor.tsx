@@ -7,18 +7,19 @@ export interface GhostCursorProps {
 }
 
 export function GhostCursor({ x, y, clicking = false }: GhostCursorProps) {
-  const [, setMediaTick] = useState(0);
-
-  const isReducedMotion =
+  const [isReducedMotion, setIsReducedMotion] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      : false;
+      : false
+  );
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     try {
       const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-      const onChange = () => setMediaTick((t) => t + 1);
+      const onChange = (e: MediaQueryListEvent | MediaQueryList) => {
+        setIsReducedMotion(Boolean(e.matches));
+      };
       if (mql.addEventListener) {
         mql.addEventListener("change", onChange);
         return () => mql.removeEventListener("change", onChange);
@@ -31,6 +32,9 @@ export function GhostCursor({ x, y, clicking = false }: GhostCursorProps) {
     }
   }, []);
 
+  const safeX = Number.isFinite(x) ? x : 0;
+  const safeY = Number.isFinite(y) ? y : 0;
+
   return (
     <div
       data-testid="ghost-cursor"
@@ -42,7 +46,8 @@ export function GhostCursor({ x, y, clicking = false }: GhostCursorProps) {
         left: 0,
         zIndex: 9999,
         pointerEvents: "none",
-        transform: `translate(${x}px, ${y}px)`,
+        willChange: isReducedMotion ? "auto" : "transform",
+        transform: `translate(${safeX}px, ${safeY}px)`,
         transition: isReducedMotion ? "none" : "transform 600ms ease",
       }}
     >
