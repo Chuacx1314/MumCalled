@@ -924,3 +924,25 @@
   - `cd frontend && npm run build`: 0 errors.
   - Browser verification with Python Playwright at viewport 965x683: verified active call, waited for 2+ pressure cards, verified hang-up button is visible within viewport (`bbox["y"] + bbox["height"] <= 683`) and clickable, clicked maximize (`data-maximized="true"`), clicked restore (`data-maximized="false"`), clicked hang-up. Screenshots saved to `shots/fix38-*.png`.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:28] [Builder / t38-critique-1] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Moved the closing tag of `<div data-testid="call-left-scroll">` to before `{isListening && (`, docking the live voice recording pill (`self-center shrink-0`) outside the scrollable stage directly above the pinned controls dock.
+    - S2: In the Chat Drawer toggle button `onClick`, added `if (nextState) setIsBrowserOpen(false);` so opening the chat drawer closes the mock browser, maintaining mutual exclusivity and preventing horizontal layout collapse.
+    - S3: Added `w-full max-w-sm` and `min-h-0` to the avatar and pressure card container inside `call-left-scroll`, preventing flex child clipping and ensuring uniform card widths across all pressure notifications.
+- **2. Purpose & Why (改动用处)**:
+  - S1: Ensures live speech transcript and mute toggle remain visible and accessible when pressure cards accumulate.
+  - S2: Prevents mock browser and chat drawer from rendering simultaneously at 965x683 viewport, which squeezed the call stage down to ~25px.
+  - S3: Ensures cards fill consistent max-w-sm widths and content doesn't clip at top scroll coordinates.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Existing props and interfaces unchanged.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend internal component layout refinement only. No backend impact.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/CallWindowLayout.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/WhatsAppCallModal.test.tsx`: 69/69 passed (100%).
+  - 18 WhatsAppCallModal-related test suites: 108/108 passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.

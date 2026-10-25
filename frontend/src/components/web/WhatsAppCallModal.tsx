@@ -1760,7 +1760,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             </div>
 
             {/* Center Stage: Large Avatar & Contact Info */}
-            <div className="flex flex-col items-center justify-center my-auto z-10">
+            <div className="w-full max-w-sm flex flex-col items-center justify-center my-auto min-h-0 z-10">
               <div className="relative flex items-center justify-center">
                 {/* Speaking Wave Ripple */}
                 {isSpeaking && (
@@ -1919,9 +1919,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               )}
             </div>
 
+            </div>
+
             {/* Live Voice Recording Pill (Hands-Free Live Voice Conversation) */}
             {isListening && (
-              <div className="flex items-center space-x-2.5 bg-black/85 border border-[#00a884] rounded-full px-4 py-2 backdrop-blur-md shadow-2xl z-20 text-xs text-[#8cc7ad] animate-in fade-in max-w-[90%] mb-1">
+              <div className="self-center flex items-center space-x-2.5 bg-black/85 border border-[#00a884] rounded-full px-4 py-2 backdrop-blur-md shadow-2xl z-20 text-xs text-[#8cc7ad] animate-in fade-in max-w-[90%] mb-1 shrink-0">
                 <span className="flex h-3 w-3 relative shrink-0">
                   <span className=" absolute inline-flex h-full w-full rounded-full bg-[#5fae8c] opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-[#00a884]"></span>
@@ -1939,7 +1941,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 </button>
               </div>
             )}
-            </div>
 
             {/* Bottom Floating Control Dock (1:1 with Screenshot 2) */}
             <div
@@ -2009,7 +2010,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               {/* Chat Drawer Toggle Button */}
               <button
                 onClick={() => {
-                  setIsChatDrawerOpen(!isChatDrawerOpen);
+                  const nextState = !isChatDrawerOpen;
+                  setIsChatDrawerOpen(nextState);
+                  if (nextState) {
+                    setIsBrowserOpen(false);
+                  }
                   setHasNewMessagePing(false);
                 }}
                 className={`relative flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
