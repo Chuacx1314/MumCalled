@@ -63,6 +63,7 @@ export function App() {
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [browserInitialTool, setBrowserInitialTool] = React.useState<BrowserToolType>("semak_mule");
   const [browserDefaultQuery, setBrowserDefaultQuery] = React.useState<string | undefined>(undefined);
+  const [browserDefaultCategory, setBrowserDefaultCategory] = React.useState<"phone_number" | "bank_account" | undefined>(undefined);
   const [isPastCallsOpen, setIsPastCallsOpen] = React.useState(false);
   const [viewingPastDebrief, setViewingPastDebrief] = React.useState<PastCallRecord | null>(null);
   const [nsrcFreezeOrder, setNsrcFreezeOrder] = React.useState<NSRCTurnResponse | HotlineTurnResponse | null>(null);
@@ -667,9 +668,10 @@ export function App() {
             onBackToChats={() => setMobileView("chats")}
             language={language}
             hasForwardedFile={hasForwardedFile}
-            onCheckForward={(forward) => {
-              setBrowserInitialTool(forward.tool);
-              setBrowserDefaultQuery(forward.query);
+            onCheckForward={(target) => {
+              setBrowserInitialTool(target.tool);
+              setBrowserDefaultQuery(target.query);
+              setBrowserDefaultCategory(target.category);
               setIsBrowserOpen(true);
             }}
             scamCardData={
@@ -839,16 +841,17 @@ export function App() {
       {/* Security Threat Sandbox Modal */}
       {/* Removed for ticket 05 - replaced by mock browser training tools in ticket 08-09 */}
       <MockBrowserModal
-        key={`${browserInitialTool}-${browserDefaultQuery ?? ""}`}
         isOpen={isBrowserOpen}
         onClose={() => {
           setIsBrowserOpen(false);
+          setBrowserDefaultCategory(undefined);
           setActiveNavTab("chats");
         }}
         scenarioId={activeScenarioId}
         callId={currentCallId}
         initialTool={browserInitialTool}
         defaultQuery={browserDefaultQuery}
+        defaultCategory={browserDefaultCategory}
       />
 
       {/* Past Calls & Skill Mastery Modal */}

@@ -21,8 +21,9 @@ import {
 } from "lucide-react";
 import { lookupTrainingTool, type ToolLookupResponse, type CallEventItem } from "../../services/api";
 import { recordEvent, globalEventLogger } from "../../services/eventLogger";
+import type { ForwardTarget } from "../../utils/forwardTarget";
 
-export type BrowserToolType = "semak_mule" | "domain_lookup" | "file_scan" | "search";
+export type BrowserToolType = ForwardTarget["tool"] | "search";
 
 interface MockBrowserProps {
   scenarioId?: string;
@@ -30,12 +31,20 @@ interface MockBrowserProps {
   callStartTime?: number;
   initialTool?: BrowserToolType;
   defaultQuery?: string;
+  defaultCategory?: "bank_account" | "phone_number";
   onClose?: () => void;
   onRecordEvent?: (event: CallEventItem) => void;
   className?: string;
 }
 
 const SEARCH_HOME_URL = "https://search.training-browser.my/";
+
+const TOOL_START_URLS: Record<BrowserToolType, string> = {
+  semak_mule: "https://semakmule.training-browser.my/training",
+  domain_lookup: "https://whois.training-browser.my/training",
+  file_scan: "https://filescan.training-browser.my/training",
+  search: SEARCH_HOME_URL,
+};
 
 const searchUrl = (term: string) =>
   term ? `${SEARCH_HOME_URL}?q=${encodeURIComponent(term)}` : SEARCH_HOME_URL;
@@ -187,20 +196,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   callStartTime: _callStartTime,
   initialTool = "semak_mule",
   defaultQuery = "",
+  defaultCategory,
   onClose,
   onRecordEvent,
   className = "",
 }) => {
   const [activeTab, setActiveTab] = useState<BrowserToolType>(initialTool);
-  const [urlInput, setUrlInput] = useState<string>(
-    initialTool === "search"
-      ? SEARCH_HOME_URL
-      : initialTool === "domain_lookup"
-      ? "https://whois.training-browser.my/training"
-      : initialTool === "file_scan"
-      ? "https://filescan.training-browser.my/training"
-      : "https://semakmule.training-browser.my/training"
-  );
+  const [urlInput, setUrlInput] = useState<string>(TOOL_START_URLS[initialTool]);
 
   // Search Page & Recovery Trap State
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -220,9 +222,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   // Semak Mule Form State
   const [category, setCategory] = useState<"bank_account" | "phone_number">(
-    initialTool === "semak_mule" && defaultQuery && defaultQuery.startsWith("0")
-      ? "phone_number"
-      : "bank_account"
+    defaultCategory ?? "bank_account"
   );
   const [selectedBank, setSelectedBank] = useState<string>("");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
@@ -259,14 +259,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setErrorMsg(null);
     globalEventLogger.recordToolOpened(tool);
     setIsViewingAdPage(false);
-    if (tool === "semak_mule") {
-      setUrlInput("https://semakmule.training-browser.my/training");
-    } else if (tool === "domain_lookup") {
-      setUrlInput("https://whois.training-browser.my/training");
-    } else if (tool === "file_scan") {
-      setUrlInput("https://filescan.training-browser.my/training");
-    } else {
+    if (tool === "search") {
       setUrlInput(searchUrl(activeSearchTerm));
+    } else {
+      setUrlInput(TOOL_START_URLS[tool]);
     }
   };
 
@@ -1465,6 +1461,7 @@ interface MockBrowserModalProps {
   callStartTime?: number;
   initialTool?: BrowserToolType;
   defaultQuery?: string;
+  defaultCategory?: "bank_account" | "phone_number";
   onRecordEvent?: (event: CallEventItem) => void;
 }
 
@@ -1476,6 +1473,7 @@ export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
   callStartTime,
   initialTool = "semak_mule",
   defaultQuery,
+  defaultCategory,
   onRecordEvent,
 }) => {
   // Escape closes the browser. The view lets Escape through its stopPropagation, so this window listener sees it.
@@ -1499,12 +1497,13 @@ export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
         className="relative flex flex-col h-[94vh] max-h-[850px] w-full max-w-[1100px] rounded-2xl bg-[#1e222d] border border-white/10 shadow-2xl overflow-hidden"
       >
         <MockBrowserView
-          key={`${initialTool}-${defaultQuery ?? ""}`}
+          key={`${initialTool}-${defaultQuery ?? ""}-${defaultCategory ?? ""}`}
           scenarioId={scenarioId}
           callId={callId}
           callStartTime={callStartTime}
           initialTool={initialTool}
           defaultQuery={defaultQuery}
+          defaultCategory={defaultCategory}
           onClose={onClose}
           onRecordEvent={onRecordEvent}
         />
