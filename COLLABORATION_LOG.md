@@ -902,3 +902,24 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:12] [Builder / t37c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/DebriefModal.tsx`:
+    - Removed hardcoded `aria-label="Try again"` from the footer retry button so the accessible name reflects its visible content (`Retry — beat: <goal>` when `beatGoal` exists, otherwise `Try again`).
+    - Rendered golden path milestones as `<button>` only when clickable (`m.t_ms != null && timelineEvents.length > 0`), and as `<div>` when missed (`m.t_ms == null`).
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 37c (QA round 1 BUG-DEBRIEF-01): The retry button previously had a fixed `aria-label="Try again"`, hiding the visible moment to beat (`Retry — beat: <goal>`) from screen-reader users. Non-interactive missed milestones also no longer expose duplicate button roles, maintaining a clean accessibility tree and keeping all debrief tests green.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When viewing `DebriefModal` after a call where containment was not achieved, the primary retry button announces its full accessible name including the goal to beat (e.g., "Retry — beat: Call 997 now").
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend accessible name and DOM cleanup only. No backend schema or API changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/DebriefRetryLabel.test.tsx`: 1 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/DebriefModal.test.tsx`: 29 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/DebriefPanels.test.tsx`: 5 passed (100%).
+  - All debrief test suites (`cd frontend && npx vitest run debrief`): 6 test files, 44 passed (100%).
+  - `npm run build` in `frontend/`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
