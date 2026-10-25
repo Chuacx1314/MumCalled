@@ -1,8 +1,9 @@
 import React from "react";
 import { AlertTriangle } from "lucide-react";
+import { formatRM } from "../../utils/money";
 
 export interface EmergencyAlertBannerProps {
-  loss: string | number;
+  loss: number;
   countdownSeconds: number;
 }
 
@@ -27,16 +28,6 @@ function formatGoldenCountdown(countdownSeconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-function normalizeLoss(loss?: string | number): string {
-  if (loss === undefined || loss === null || loss === "") return "RM 0.00";
-  if (typeof loss === "number") {
-    return `RM ${loss.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-  const trimmed = loss.trim();
-  if (!trimmed) return "RM 0.00";
-  return trimmed.startsWith("RM") ? trimmed : `RM ${trimmed}`;
-}
-
 export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
   loss,
   countdownSeconds,
@@ -45,7 +36,7 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
   const urgencyColor = URGENCY_COLORS[urgency];
   const formattedCountdown = formatGoldenCountdown(countdownSeconds);
 
-  const displayLoss = normalizeLoss(loss);
+  const displayLoss = formatRM(loss);
 
   return (
     <div

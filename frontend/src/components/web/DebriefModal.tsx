@@ -31,6 +31,7 @@ import {
   getPastSummaries,
 } from "../../services/pastCallsService";
 import { computeDebriefScore, momentToBeat, tierFromScore } from "../../utils/debriefScore";
+import { formatRM } from "../../utils/money";
 
 interface DebriefModalProps {
   isOpen: boolean;
@@ -397,7 +398,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const showHeroDuration = Boolean(heroDurationText) && heroDurationText !== "00:00";
 
   const totalMoneyLost = computeMoneyLost(debriefEval, eventLog);
-  const moneyLostText = totalMoneyLost > 0 ? `RM ${totalMoneyLost.toLocaleString()} lost` : "No money lost";
+  const moneyLostText = totalMoneyLost > 0 ? `${formatRM(totalMoneyLost)} lost` : "No money lost";
 
   const beat = momentToBeat(debriefEval?.milestones);
   const beatGoal = beat?.goal;
