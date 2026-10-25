@@ -811,3 +811,49 @@ export async function askDebriefQuestion(
 
   return res.json();
 }
+
+export type ExpertToolType = "semak_mule" | "domain_lookup" | "file_scan";
+
+export type ExpertSpotType =
+  | "semak-reports"
+  | "whois-registrar"
+  | "whois-age"
+  | "scan-detections"
+  | "scan-real-type";
+
+export interface ExpertStep {
+  say: string;
+  tool?: ExpertToolType | null;
+  spot?: ExpertSpotType | string | null;
+  caption?: string | null;
+}
+
+export interface ExpertScriptRequest {
+  scenario_id: string;
+  helper_timeline?: any[];
+}
+
+export interface ExpertScriptResponse {
+  steps: ExpertStep[];
+}
+
+export async function fetchExpertScript(
+  scenarioId: string,
+  helperTimeline?: any[]
+): Promise<ExpertScriptResponse> {
+  const res = await fetch(`${API_BASE}/api/debrief/expert-script`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({
+      scenario_id: scenarioId,
+      helper_timeline: helperTimeline,
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Expert script request failed: ${res.status}`);
+  }
+
+  return res.json();
+}

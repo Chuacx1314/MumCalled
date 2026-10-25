@@ -30,7 +30,7 @@ def test_llm_steps_are_returned_and_bad_spots_dropped(fake_llm):
 def test_helper_timeline_goes_into_the_prompt(fake_llm):
     fake_llm.set_responses([json.dumps({"steps": [{"say": "ok"}]})])
     _post({"scenario_id": "pos_laju_fpx", "helper_timeline": [{"type": "link_clicked", "actor": "mum", "payload": {"url": "poslaju-fee.com"}}]})
-    sent = json.dumps(fake_llm.last_call())
+    sent = json.dumps(fake_llm.last_call)
     assert "link_clicked" in sent
 
 

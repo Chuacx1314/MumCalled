@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 
 def format_ms_to_clock(t_ms: Optional[int]) -> str:
@@ -84,3 +84,16 @@ class DebriefQuestionResponse(BaseModel):
     call_id: Optional[str] = None
     question: str
     answer: str
+
+class ExpertStep(BaseModel):
+    say: str
+    tool: Optional[Literal["semak_mule", "domain_lookup", "file_scan"]] = None
+    spot: Optional[str] = None
+    caption: Optional[str] = None
+
+class ExpertScriptRequest(BaseModel):
+    scenario_id: str
+    helper_timeline: Optional[List[Dict[str, Any]]] = None
+
+class ExpertScriptResponse(BaseModel):
+    steps: List[ExpertStep] = Field(default_factory=list)

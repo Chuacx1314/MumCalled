@@ -536,3 +536,26 @@
 - **5. Verification & Tests (测试状态)**:
   - `npx vitest run src/components/web/SpotlightOverlay.test.tsx`: 5/5 passed.
   - `npm --prefix frontend run build`: passed (built in 304ms, 0 errors).
+### [2026-10-25 19:15] [Builder / t13b] [Scope: Fullstack]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/debrief.py`: Added `ExpertScriptRequest`, `ExpertStep`, and `ExpertScriptResponse` schemas.
+  - `backend/app/services/llm_client.py`: Enhanced `ScriptedFakeLLM.last_call` with `_CallableDict` so it is both callable and subscriptable.
+  - `backend/app/services/expert_script_service.py`: Added `ExpertScriptService` implementing `generate_expert_script` with LLM generation, `ALLOWED_SPOTS` filtering, and deterministic scripted fallbacks for `pos_laju_fpx` (5 steps), `pdrm_saman_vbs_zip` (5 steps), and generic scenarios (4 steps).
+  - `backend/app/api/debrief.py`: Added `POST /api/debrief/expert-script` route with scenario validation (404 on missing scenario) and header / LLM override passthrough.
+  - `frontend/src/services/api.ts`: Added `fetchExpertScript(scenarioId, helperTimeline)` function and exported `ExpertStep`, `ExpertToolType`, `ExpertSpotType`, `ExpertScriptRequest`, and `ExpertScriptResponse` interfaces.
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills Ticket 13b (Expert script API): provides automated, step-by-step coaching scripts along the official scenario golden path with tool checks and spotlight targeting, resilient to LLM failure via rich scripted fallbacks.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Backend API:
+    `POST /api/debrief/expert-script`
+    Body: `{"scenario_id": "pos_laju_fpx", "helper_timeline": [{"type": "link_clicked", "actor": "mum", "payload": {"url": "poslaju-fee.com"}}]}`
+    Response: `{"steps": [{"say": "...", "tool": "domain_lookup", "spot": "whois-age", "caption": "Domain registered only 3 days ago"}, ...]}`
+  - Frontend client:
+    `import { fetchExpertScript } from "./services/api";`
+    `const { steps } = await fetchExpertScript("pos_laju_fpx", timelineEvents);`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend receives structured steps with optional tools and spot target identifiers matching the `SpotlightOverlay` component.
+- **5. Verification & Tests (测试状态)**:
+  - `python -m pytest -q backend/tests/test_expert_script.py`: 5/5 passed.
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.

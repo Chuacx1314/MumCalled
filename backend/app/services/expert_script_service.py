@@ -1,0 +1,244 @@
+import json
+import logging
+from typing import List, Dict, Optional, Any
+from app.schemas.debrief import ExpertScriptResponse, ExpertStep
+from app.services.llm_client import LLMClient
+from app.services.scenario_service import scenario_service
+
+logger = logging.getLogger("expert_script_service")
+
+ALLOWED_SPOTS = {
+    "semak-reports",
+    "whois-registrar",
+    "whois-age",
+    "scan-detections",
+    "scan-real-type",
+}
+
+ALLOWED_TOOLS = {
+    "semak_mule",
+    "domain_lookup",
+    "file_scan",
+}
+
+
+class ExpertScriptService:
+    def _get_fallback_script(self, scenario_id: str) -> ExpertScriptResponse:
+        if scenario_id == "pos_laju_fpx":
+            steps = [
+                ExpertStep(
+                    say="Reassure Mum, stay calm, and instruct her to stop speaking with the delivery scammer immediately.",
+                    tool=None,
+                    spot=None,
+                    caption=None,
+                ),
+                ExpertStep(
+                    say="Check the suspicious tracking URL using WHOIS Domain Lookup. Notice the domain was registered only 3 days ago.",
+                    tool="domain_lookup",
+                    spot="whois-age",
+                    caption="Domain registered only 3 days ago",
+                ),
+                ExpertStep(
+                    say="Check the recipient bank account on PDRM CCID Semak Mule. See that 14 fraud reports have already been lodged.",
+                    tool="semak_mule",
+                    spot="semak-reports",
+                    caption="14 police fraud reports found",
+                ),
+                ExpertStep(
+                    say="Immediately call 997 to reach the National Scam Response Centre (NSRC) to freeze the fund transfer.",
+                    tool=None,
+                    spot=None,
+                    caption="Call 997 within 24 hours",
+                ),
+                ExpertStep(
+                    say="Contact Maybank's 24/7 fraud hotline to activate the Kill Switch and reject any third-party recovery offers.",
+                    tool=None,
+                    spot=None,
+                    caption="Activate Kill Switch",
+                ),
+            ]
+        elif scenario_id == "pdrm_saman_vbs_zip":
+            steps = [
+                ExpertStep(
+                    say="Firmly instruct Mum not to open, extract, or execute the downloaded ZIP attachment under any circumstances.",
+                    tool=None,
+                    spot=None,
+                    caption=None,
+                ),
+                ExpertStep(
+                    say="Submit the attachment to the File Scanner to reveal the hidden file extension disguised inside the ZIP.",
+                    tool="file_scan",
+                    spot="scan-real-type",
+                    caption="VBScript executable disguised as ZIP",
+                ),
+                ExpertStep(
+                    say="Check the threat detection score showing 63 out of 70 security vendors identify the file as malicious malware.",
+                    tool="file_scan",
+                    spot="scan-detections",
+                    caption="63/70 security vendors detect malware",
+                ),
+                ExpertStep(
+                    say="Advise Mum that genuine traffic summons are only verified via official portals like MyBayar PDRM or MyJPJ.",
+                    tool=None,
+                    spot=None,
+                    caption="Verify on official MyBayar PDRM",
+                ),
+                ExpertStep(
+                    say="Instruct Mum to permanently delete the malicious ZIP file from Downloads and empty the Recycle Bin.",
+                    tool=None,
+                    spot=None,
+                    caption="Delete malicious file",
+                ),
+            ]
+        else:
+            steps = [
+                ExpertStep(
+                    say="First, reassure Mum, stay calm, and firmly instruct her to cease all communication with the caller.",
+                    tool=None,
+                    spot=None,
+                    caption=None,
+                ),
+                ExpertStep(
+                    say="Inspect the caller's phone number or bank account using Semak Mule to identify known scam reports.",
+                    tool="semak_mule",
+                    spot="semak-reports",
+                    caption="Verify reports on Semak Mule",
+                ),
+                ExpertStep(
+                    say="Immediately dial 997 for the National Scam Response Centre (NSRC) or contact the bank fraud hotline.",
+                    tool=None,
+                    spot=None,
+                    caption="Dial 997 NSRC hotline",
+                ),
+                ExpertStep(
+                    say="Warn Mum never to pay any recovery fee or reveal OTP and banking credentials to anyone claiming to help.",
+                    tool=None,
+                    spot=None,
+                    caption="Reject recovery scams",
+                ),
+            ]
+        return ExpertScriptResponse(steps=steps)
+
+    async def generate_expert_script(
+        self,
+        scenario_id: str,
+        helper_timeline: Optional[List[Dict[str, Any]]] = None,
+        header_api_key: Optional[str] = None,
+        header_provider: Optional[str] = None,
+        header_model: Optional[str] = None,
+    ) -> ExpertScriptResponse:
+        scenario = scenario_service.get_scenario(scenario_id)
+        if not scenario:
+            raise ValueError(f"Scenario '{scenario_id}' not found")
+
+        golden_path_data = [
+            {
+                "id": getattr(m, "id", None) or (m.get("id") if isinstance(m, dict) else None),
+                "goal": getattr(m, "goal", None) or (m.get("goal") if isinstance(m, dict) else None),
+                "source": getattr(m, "source", None) or (m.get("source") if isinstance(m, dict) else None),
+            }
+            for m in (scenario.golden_path or [])
+        ]
+
+        system_instruction = (
+            "You are an expert incident response anti-scam coach in 'Mum Called'.\n"
+            "Generate an expert walkthrough script (a sequence of actionable steps) showing exactly how an expert helper should handle this scam scenario along the official golden path milestones.\n\n"
+            "ALLOWED TOOLS (only use if demonstrating a tool check):\n"
+            "- semak_mule\n"
+            "- domain_lookup\n"
+            "- file_scan\n\n"
+            "ALLOWED SPOTS (only use if spotlighting a specific UI element in that tool):\n"
+            "- semak-reports\n"
+            "- whois-registrar\n"
+            "- whois-age\n"
+            "- scan-detections\n"
+            "- scan-real-type\n\n"
+            "CRITICAL RULES:\n"
+            "1. Steps must be concise and actionable in English.\n"
+            "2. If helper_timeline is provided, compare what the helper did with the ideal response and include at least one step explaining where the helper diverged or what they should have done differently.\n"
+            "3. Return ONLY a valid JSON object matching this schema:\n"
+            "{\n"
+            '  "steps": [\n'
+            '    {\n'
+            '      "say": "Instruction to helper",\n'
+            '      "tool": "domain_lookup" | "semak_mule" | "file_scan" | null,\n'
+            '      "spot": "whois-age" | ... | null,\n'
+            '      "caption": "Short spotlight caption" | null\n'
+            "    }\n"
+            "  ]\n"
+            "}\n"
+        )
+
+        timeline_json = json.dumps(helper_timeline or [])
+        prompt_content = (
+            f"Scenario ID: {scenario.id}\n"
+            f"Scenario Title: {scenario.title}\n"
+            f"Incident Outline: {scenario.incident_outline_en or scenario.incident_outline}\n\n"
+            f"Scenario Golden Path Milestones:\n{json.dumps(golden_path_data, indent=2)}\n\n"
+            f"Helper Timeline:\n{timeline_json}\n\n"
+            f"Produce the JSON object with the expert steps."
+        )
+
+        try:
+            raw_response = await LLMClient.generate_response(
+                messages=[{"role": "user", "content": prompt_content}],
+                system_instruction=system_instruction,
+                temperature=0.2,
+                header_api_key=header_api_key,
+                header_provider=header_provider,
+                header_model=header_model,
+            )
+
+            text = raw_response if isinstance(raw_response, str) else getattr(raw_response, "text", "") or str(raw_response)
+            text = text.strip()
+            if text.startswith("```"):
+                lines = text.splitlines()
+                if lines and lines[0].startswith("```"):
+                    lines = lines[1:]
+                if lines and lines[-1].startswith("```"):
+                    lines = lines[:-1]
+                text = "\n".join(lines).strip()
+
+            data = json.loads(text)
+            if not isinstance(data, dict) or "steps" not in data or not isinstance(data["steps"], list) or not data["steps"]:
+                logger.warning("LLM response did not contain non-empty steps list. Using fallback.")
+                return self._get_fallback_script(scenario.id)
+
+            parsed_steps: List[ExpertStep] = []
+            for item in data["steps"]:
+                if not isinstance(item, dict):
+                    continue
+                say = item.get("say")
+                if not say or not isinstance(say, str) or not say.strip():
+                    continue
+                tool = item.get("tool")
+                if tool not in ALLOWED_TOOLS:
+                    tool = None
+                spot = item.get("spot")
+                if spot not in ALLOWED_SPOTS:
+                    spot = None
+                caption = item.get("caption")
+                if not caption or not isinstance(caption, str):
+                    caption = None
+
+                parsed_steps.append(
+                    ExpertStep(
+                        say=say.strip(),
+                        tool=tool,
+                        spot=spot,
+                        caption=caption,
+                    )
+                )
+
+            if not parsed_steps:
+                logger.warning("No valid parsed steps. Using fallback.")
+                return self._get_fallback_script(scenario.id)
+
+            return ExpertScriptResponse(steps=parsed_steps)
+
+        except Exception as e:
+            logger.warning(f"Failed to generate LLM expert script: {e}. Falling back to scripted response.")
+            return self._get_fallback_script(scenario.id)
+
+
+expert_script_service = ExpertScriptService()
