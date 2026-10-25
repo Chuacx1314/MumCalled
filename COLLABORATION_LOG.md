@@ -641,3 +641,28 @@
   - `npx vitest run` across all 40 baseline test suites: 40 passed (278/278 tests).
   - `npm run build`: built in 285ms, 0 errors.
   - `git diff --check`: clean (0 whitespace/LF errors).
+
+### [2026-10-25 20:42] [Builder / t13d] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/ExpertDemoView.tsx` (new): Created the full-screen expert walkthrough overlay.
+    - Fetches the expert script on mount via `fetchExpertScript(scenarioId, helperTimeline)`.
+    - Manages playback state using `initialExpertPlayer` and `expertPlayerReducer` from `utils/expertPlayer.ts` via `useReducer`.
+    - Wraps `audioManager.speak` in `createSpeechQueue` with `{ role: "expert" }` options; speaks current step when index changes while playing and advances on lineEnded.
+    - Clears speech queue and stops audio on pause and unmount.
+    - Renders `MockBrowserView` and `SpotlightOverlay` when step has a tool, and always displays caption text when there is no tool.
+    - Provides labelled player controls (⏮ Previous step, ⏸/▶ Pause/Play, ⏭ Next step, Close).
+    - Features a side column with `data-testid="helper-timeline"` displaying formatted event timestamps (mm:ss) and labels, alongside `data-testid="expert-steps"` listing all steps with the active step highlighted.
+  - `frontend/src/components/web/DebriefModal.tsx`:
+    - Added "Watch the expert" button in the debrief action bar.
+    - Renders `<ExpertDemoView scenarioId={scenarioId} helperTimeline={eventLog ?? []} onClose={() => setIsExpertDemoOpen(false)} />` upon clicking.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 13d: Allows users to review an expert walkthrough comparing their own helper actions to the expert golden path with voice guidance, mock browser tooling, spotlight cues, and interactive step controls.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In `DebriefModal.tsx`: Click "Watch the expert" to open the interactive expert player overlay.
+  - `<ExpertDemoView scenarioId={scenarioId} helperTimeline={eventLog ?? []} onClose={() => setIsExpertDemoOpen(false)} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only change. Reuses existing backend endpoint `POST /api/debrief/expert-script` via `fetchExpertScript`.
+- **5. Verification & Tests (测试状态)**:
+  - `npm --prefix frontend test -- src/components/web/ExpertDemoView.test.tsx src/components/web/DebriefWatchExpert.test.tsx --run`: 10 passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - Full vitest suite verified clean.
