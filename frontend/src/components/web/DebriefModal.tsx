@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Clock,
   ShieldCheck,
-  Quote,
   Lightbulb,
   Printer,
   Send,
@@ -21,6 +20,7 @@ import {
   type GradeResponse,
   type ChatMessageItem,
   type DebriefEvaluationResponse,
+  type DebriefMilestoneResult,
 } from "../../services/api";
 import type { CallEventItem } from "../../services/api";
 import {
@@ -29,6 +29,7 @@ import {
   extractKeyMilestoneTime,
   getPastSummaries,
 } from "../../services/pastCallsService";
+import { computeDebriefScore, momentToBeat } from "../../utils/debriefScore";
 
 interface DebriefModalProps {
   isOpen: boolean;
@@ -61,6 +62,8 @@ const TIMELINE_ACTOR_LABELS: Record<string, string> = {
   nsrc: "997",
   bank: "Bank",
   mum: "Mum",
+  helper: "Helper",
+  system: "System",
 };
 
 const tierFromDebrief = (debrief: DebriefEvaluationResponse | null): string => {
@@ -85,6 +88,43 @@ const cleanRepeatedMistake = (text: string): string =>
 const cleanSkippedResult = (text: string): string =>
   text.replace(/^(?:\s*(?:[A-Za-z][A-Za-z ]*?\s+)?would have shown:\s*)+/i, "").trim();
 
+const computeMoneyLost = (
+  debrief: DebriefEvaluationResponse | null,
+  events?: CallEventItem[]
+): number => {
+  let total = 0;
+  if (events && events.length > 0) {
+    for (const e of events) {
+      if (typeof (e.payload as any)?.cost === "number") total += (e.payload as any).cost;
+      else if (typeof (e.payload as any)?.money_lost === "number") total += (e.payload as any).money_lost;
+      else if (typeof (e.payload as any)?.amount === "number") total += (e.payload as any).amount;
+    }
+  }
+  if (debrief?.timeline) {
+    for (const t of debrief.timeline) {
+      if (typeof (t.payload as any)?.cost === "number") total = Math.max(total, (t.payload as any).cost);
+      else if (typeof (t.payload as any)?.money_lost === "number") total = Math.max(total, (t.payload as any).money_lost);
+      else if (typeof (t.payload as any)?.amount === "number") total = Math.max(total, (t.payload as any).amount);
+    }
+  }
+  return total;
+};
+
+const usePrefersReducedMotion = () => {
+  const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPrefersReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener?.("change", handler);
+    return () => mq.removeEventListener?.("change", handler);
+  }, []);
+
+  return prefersReducedMotion;
+};
+
 export const DebriefModal: React.FC<DebriefModalProps> = ({
   isOpen,
   onClose,
@@ -100,6 +140,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   phase,
   scenarioTitle,
 }) => {
+  const prefersReducedMotion = usePrefersReducedMotion();
+
   // Legacy grade scorecard: the /api/grade fallback was removed, so this stays null.
   const [data] = React.useState<GradeResponse | null>(null);
   const [debriefEval, setDebriefEval] = React.useState<DebriefEvaluationResponse | null>(null);
@@ -112,6 +154,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const [currentQuestion, setCurrentQuestion] = React.useState<string>("");
   const [isAsking, setIsAsking] = React.useState<boolean>(false);
   const [qaError, setQaError] = React.useState<string | null>(null);
+
+  // Scrubber & timeline interactive state
+  const [scrubberTime, setScrubberTime] = React.useState<number>(0);
+  const [selectedEventIndex, setSelectedEventIndex] = React.useState<number>(0);
+  const eventRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+
   // Used only when the parent gives no callId. Kept in a ref so every re-run of loadDebrief
   // uses the same id, which lets the call exclude itself and dedupe on save.
   const fallbackCallIdRef = React.useRef<string | null>(null);
@@ -218,9 +266,110 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     }
   }, [isCertModalOpen]);
 
+  const timelineEvents = debriefEval?.timeline ?? [];
+  const maxTimelineMs = React.useMemo(() => {
+    let max = 0;
+    for (const e of timelineEvents) {
+      if (typeof e.t_ms === "number" && e.t_ms > max) max = e.t_ms;
+    }
+    return max;
+  }, [timelineEvents]);
+
+  // Reset selected event when timeline changes
+  React.useEffect(() => {
+    if (timelineEvents.length > 0) {
+      setSelectedEventIndex(0);
+      setScrubberTime(timelineEvents[0]?.t_ms || 0);
+    }
+  }, [timelineEvents]);
+
+  // Scroll highlighted event into view smoothly
+  React.useEffect(() => {
+    if (selectedEventIndex >= 0 && eventRefs.current[selectedEventIndex]) {
+      eventRefs.current[selectedEventIndex]?.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "nearest",
+      });
+    }
+  }, [selectedEventIndex, prefersReducedMotion]);
+
+  const handleScrubberChange = (val: number) => {
+    setScrubberTime(val);
+    if (timelineEvents.length === 0) return;
+    let bestIdx = 0;
+    for (let i = 0; i < timelineEvents.length; i++) {
+      if (timelineEvents[i].t_ms <= val) {
+        bestIdx = i;
+      } else {
+        break;
+      }
+    }
+    setSelectedEventIndex(bestIdx);
+  };
+
+  const handleMilestoneClick = (m: DebriefMilestoneResult) => {
+    if (m.t_ms != null && timelineEvents.length > 0) {
+      setScrubberTime(m.t_ms);
+      let bestIdx = 0;
+      for (let i = 0; i < timelineEvents.length; i++) {
+        if (timelineEvents[i].t_ms <= m.t_ms) {
+          bestIdx = i;
+        } else {
+          break;
+        }
+      }
+      setSelectedEventIndex(bestIdx);
+    }
+  };
+
+  // Score count-up animation
+  const computedScore = React.useMemo(() => {
+    if (!debriefEval) return 0;
+    return computeDebriefScore({
+      milestones: debriefEval.milestones,
+      harmful_advice: debriefEval.harmful_advice,
+    });
+  }, [debriefEval]);
+
+  const [displayScore, setDisplayScore] = React.useState<number>(0);
+
+  React.useEffect(() => {
+    if (!debriefEval) {
+      setDisplayScore(0);
+      return;
+    }
+
+    if (prefersReducedMotion) {
+      setDisplayScore(computedScore);
+      return;
+    }
+
+    let rafId: number;
+    const startTime = performance.now();
+    const duration = 900;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      // Ease-out cubic: 1 - (1 - t)^3
+      const easeOut = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(easeOut * computedScore);
+      setDisplayScore(current);
+
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setDisplayScore(computedScore);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [debriefEval, computedScore, prefersReducedMotion]);
+
   if (!isOpen) return null;
 
-  const tier =data?.tier_rank || tierFromDebrief(debriefEval);
+  const tier = data?.tier_rank || tierFromDebrief(debriefEval);
   // Hang-up time from the timeline (same clock as the timeline), else the call timer.
   const hangUpEvent = [...(debriefEval?.timeline ?? [])].reverse().find((t) => t.type === "call_ended");
   const heroDuration = hangUpEvent?.time_formatted || callDuration;
@@ -258,9 +407,44 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const heroDurationText = data?.call_duration || heroDuration;
   const showHeroDuration = Boolean(heroDurationText) && heroDurationText !== "00:00";
 
+  const totalMoneyLost = computeMoneyLost(debriefEval, eventLog);
+  const moneyLostText = totalMoneyLost > 0 ? `RM ${totalMoneyLost.toLocaleString()} lost` : "No money lost";
+
+  const beat = momentToBeat(debriefEval?.milestones);
+  const beatGoal = beat?.goal;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
-      <div className="relative flex flex-col max-h-[92vh] w-full max-w-xl rounded-3xl border border-white/10 bg-[#121b22] text-white shadow-2xl overflow-hidden select-text">
+      <style>{`
+        @keyframes tickIn {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes flipIn {
+          from {
+            opacity: 0;
+            transform: perspective(600px) rotateX(90deg);
+          }
+          to {
+            opacity: 1;
+            transform: perspective(600px) rotateX(0deg);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-tick-in, .animate-flip-in {
+            animation: none !important;
+            transform: none !important;
+            opacity: 1 !important;
+          }
+        }
+      `}</style>
+      <div className="relative flex flex-col max-h-[92vh] w-full max-w-xl lg:max-w-6xl rounded-3xl border border-white/10 bg-[#111b21] text-white shadow-2xl overflow-hidden select-text">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-white/10 px-6 pt-5 pb-4">
           <div className="min-w-0">
@@ -322,7 +506,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             </div>
           ) : (
             <>
-              {/* Tactical Tier Hero Banner (SSS / SS / S / A / B / C) */}
+              {/* Tactical Tier Hero Banner (SSS / SS / S / A / B / C) & Score */}
               <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-5">
                 <div className="flex items-end gap-4">
                   {/* Grade letter: the largest thing on the page */}
@@ -330,7 +514,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     {tier}
                   </span>
 
-                  {/* The only heading in the hero: the outcome in plain words */}
+                  {/* Outcome and factual details */}
                   <div className="min-w-0 break-words pb-1">
                     <h4 data-testid="hero-outcome" className="text-xl font-semibold text-gray-100">
                       {(data?.containment_status?.match(/\((.*?)\)/)?.[1] || data?.containment_status || TIER_CONTAINMENT_LABEL[tier] || "No Debrief Data")}
@@ -341,41 +525,28 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                         <span data-testid="hero-duration" className="tabular-nums text-gray-200">{heroDurationText}</span>
                       </p>
                     )}
+                    <p className="mt-1 text-xs text-gray-400">
+                      {moneyLostText}
+                    </p>
                   </div>
+                </div>
+
+                {/* Score counting up from 0 to computeDebriefScore over 900ms */}
+                <div className="text-right">
+                  <div className="flex items-baseline justify-end gap-1">
+                    <span
+                      data-testid="debrief-score"
+                      className="text-4xl font-bold tabular-nums text-gray-100"
+                    >
+                      {displayScore}
+                    </span>
+                    <span className="text-xs text-gray-400 font-medium">/100</span>
+                  </div>
+                  <span className="text-[11px] text-gray-500 uppercase tracking-wider block mt-0.5">
+                    Score
+                  </span>
                 </div>
               </div>
-
-              {/* Harmful Advice Alert Banner */}
-              {debriefEval?.harmful_advice && debriefEval.harmful_advice.length > 0 && (
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 space-y-2">
-                  <div className="flex items-center space-x-2 text-[#e2a0a0]">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <h4 className="text-sm font-semibold">
-                      Harmful Advice Identified
-                    </h4>
-                  </div>
-                  <ul className="space-y-1 pl-6 list-disc text-xs text-gray-300">
-                    {debriefEval.harmful_advice.map((item, idx) => (
-                      <li key={idx} className="leading-relaxed">
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* AI Debrief Tactical Appraisal */}
-              {data?.debrief_summary && (
-                <div className="rounded-2xl border border-white/10 bg-[#182229] p-3.5">
-                  <h4 className="flex items-center space-x-2 text-base font-semibold text-gray-100 mb-1.5">
-                    <Quote className="h-4 w-4 text-[#00a884]" />
-                    <span>Tactical After-Action Review</span>
-                  </h4>
-                  <p className="text-sm leading-relaxed text-gray-300">
-                    {data.debrief_summary}
-                  </p>
-                </div>
-              )}
 
               {/* Repeated Mistakes Alert Banner */}
               {debriefEval?.repeated_mistakes && debriefEval.repeated_mistakes.length > 0 && (
@@ -396,153 +567,82 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 </div>
               )}
 
-              {/* Debrief Agent Critique: Key Corrections (2-3 items) */}
-              {debriefEval?.critique && debriefEval.critique.length > 0 && (
-                <section className="space-y-3">
-                  <h4 className="text-base font-semibold text-gray-100">
-                    Debrief Critique (Key Corrections)
-                  </h4>
-                  <div className="space-y-2.5">
-                    {debriefEval.critique.map((crit, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-white/10 p-4 space-y-2"
-                      >
-                        {/* Order: timestamp, mistake, what to do instead, skipped check, source */}
-                        <span className="block font-mono text-xs text-gray-400">
-                          {crit.time_formatted || "00:00"}
-                        </span>
-                        <div className="text-[15px] font-medium leading-relaxed text-gray-100">
-                          {crit.what_happened}
-                        </div>
-                        <div className="text-sm leading-relaxed text-gray-200">
-                          <span className="font-bold text-[#00a884]">What to do instead: </span>
-                          {crit.what_to_do_instead}
-                        </div>
-                        {crit.skipped_check_result && (
-                          <div className="mt-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-sm text-gray-300">
-                            <span className="font-bold text-[#a8bccb]">Skipped check would have shown: </span>
-                            {cleanSkippedResult(crit.skipped_check_result)}
-                          </div>
-                        )}
-                        {crit.source && (
-                          <details className="text-xs text-gray-400">
-                            <summary className="cursor-pointer">Source</summary>
-                            <p className="mt-1 italic">{crit.source}</p>
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Golden Path Milestones Section (Deterministic) */}
-              {debriefEval?.milestones && debriefEval.milestones.length > 0 && (
-                <section className="space-y-3">
-                  <div className="flex items-baseline justify-between">
+              {/* Three Panels Side by Side (Desktop >= 1024px) / Stacked (< 1024px) */}
+              <div className="flex flex-col lg:flex-row gap-6">
+                {/* 1. Call timeline (left, 34%) */}
+                <section
+                  role="region"
+                  aria-label="Call timeline"
+                  className="w-full lg:w-[34%] space-y-3 flex flex-col"
+                >
+                  <div className="flex items-center justify-between">
                     <h4 className="text-base font-semibold text-gray-100">
-                      Golden Path Milestones
+                      Call Timeline
                     </h4>
-                    <span className="text-sm tabular-nums text-gray-400">
-                      {debriefEval.reached_count}/{debriefEval.total_milestones} Reached
-                      {debriefEval.late_count > 0 && ` • ${debriefEval.late_count} Late`}
-                    </span>
                   </div>
 
-                  <div className="rounded-xl border border-white/10 divide-y divide-white/10">
-                    {debriefEval.milestones.map((m) => {
-                      const isReached = m.status === "reached";
-                      const isLate = m.status === "late";
-                      const isMissed = m.status === "missed";
+                  {/* Scrubber */}
+                  {timelineEvents.length > 0 && (
+                    <div className="rounded-xl border border-white/10 bg-[#182229] p-3 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-gray-400 font-mono">
+                        <span>Scrub timeline</span>
+                        <span>Time: {timelineEvents[selectedEventIndex]?.time_formatted || "00:00"}</span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="Scrub timeline"
+                        min={0}
+                        max={maxTimelineMs || 100}
+                        value={scrubberTime}
+                        onChange={(e) => handleScrubberChange(Number(e.target.value))}
+                        className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#00a884]"
+                      />
+                    </div>
+                  )}
 
-                      return (
-                        <div key={m.id} className="px-4 py-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-start space-x-2">
-                              {isReached ? (
-                                <CheckCircle2 className="h-4 w-4 text-[#00a884] shrink-0 mt-0.5" />
-                              ) : isLate ? (
-                                <Clock className="h-4 w-4 text-[#d8bd86] shrink-0 mt-0.5" />
-                              ) : (
-                                <XCircle className="h-4 w-4 text-[#e2a0a0] shrink-0 mt-0.5" />
-                              )}
-                              <div>
-                                <div className="text-sm font-semibold text-gray-100">{m.goal}</div>
-                                {m.details && (
-                                  <p className="mt-1 text-sm text-gray-300 leading-relaxed">
-                                    {m.details}
-                                  </p>
-                                )}
-                                {m.source && (
-                                  <div className="mt-1.5 flex items-center space-x-1 text-xs text-gray-400">
-                                    <span className="font-semibold">Source:</span>
-                                    <span>{m.source}</span>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
+                  {/* Timeline events vertical list */}
+                  {timelineEvents.length > 0 ? (
+                    <div className="relative border-l border-white/10 ml-2 pl-3 space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
+                      {timelineEvents.map((item, idx) => {
+                        const isHelper = item.actor === "helper";
+                        const isMum = item.actor === "mum";
+                        const isHotline = item.actor === "nsrc" || item.actor === "bank";
+                        const isSelected = idx === selectedEventIndex;
 
-                            {/* Status Badge */}
-                            <div className="shrink-0 text-right">
-                              <span
-                                className={`text-xs font-semibold tabular-nums ${
-                                  isReached ? "text-[#8cc7ad]" : isLate ? "text-[#d8bd86]" : "text-[#e2a0a0]"
-                                }`}
-                              >
-                                {isReached && (
-                                  <span>Reached {m.time_formatted ? `at ${m.time_formatted}` : ""}</span>
-                                )}
-                                {isLate && (
-                                  <span>Late {m.time_formatted ? `at ${m.time_formatted}` : ""}</span>
-                                )}
-                                {isMissed && <span>Missed</span>}
-                              </span>
-                              {m.deadline_seconds != null && m.deadline_seconds > 0 && (
-                                <div className="text-xs text-gray-400 font-mono mt-0.5">
-                                  Deadline: {Math.floor(m.deadline_seconds / 60)}:{(m.deadline_seconds % 60).toString().padStart(2, "0")}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-
-              {/* Count-Up Call Timeline Section */}
-              {debriefEval?.timeline && debriefEval.timeline.length > 0 && (
-                <section className="space-y-3">
-                  <h4 className="text-base font-semibold text-gray-100">
-                    Call Timeline
-                  </h4>
-
-                  <div className="relative border-l border-white/15 ml-1.5 pl-4 space-y-3">
-                    {debriefEval.timeline.map((item, idx) => {
-                      const isHelper = item.actor === "helper";
-                      const isMum = item.actor === "mum";
-                      const isHotline = item.actor === "nsrc" || item.actor === "bank";
-
-                      return (
-                        <div key={idx} className="relative group">
-                          {/* Timeline Dot */}
+                        return (
                           <div
-                            className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#121b22] ${
-                              isHelper
-                                ? "bg-[#00a884]"
-                                : isMum
-                                ? "bg-[#d8bd86]"
-                                : isHotline
-                                ? "bg-[#7f9bb0]"
-                                : "bg-gray-400"
+                            key={idx}
+                            ref={(el) => {
+                              eventRefs.current[idx] = el;
+                            }}
+                            aria-current={isSelected ? "true" : undefined}
+                            onClick={() => {
+                              setSelectedEventIndex(idx);
+                              setScrubberTime(item.t_ms);
+                            }}
+                            className={`group relative rounded-xl p-2.5 transition cursor-pointer select-text ${
+                              isSelected
+                                ? "border-l-2 border-[#00a884] bg-[#182229]"
+                                : "border-l-2 border-transparent hover:bg-white/[0.02]"
                             }`}
-                          />
+                          >
+                            {/* Dot on the rail */}
+                            <div
+                              className={`absolute -left-[18px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] ${
+                                isSelected
+                                  ? "bg-[#00a884] ring-2 ring-[#00a884]/40"
+                                  : isHelper
+                                  ? "bg-[#00a884]"
+                                  : isMum
+                                  ? "bg-[#d8bd86]"
+                                  : isHotline
+                                  ? "bg-[#7f9bb0]"
+                                  : "bg-gray-400"
+                              }`}
+                            />
 
-                          <div>
                             <div className="flex items-baseline gap-2">
-                              <span className="font-mono text-xs text-gray-400">
+                              <span className="font-mono text-[12px] text-gray-400">
                                 {item.time_formatted}
                               </span>
                               <span
@@ -559,19 +659,234 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                                 {TIMELINE_ACTOR_LABELS[item.actor] ?? item.actor}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-sm text-gray-200 leading-relaxed">
+                            <p className="mt-1 text-sm text-gray-200 leading-relaxed">
                               {item.description}
                             </p>
                           </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-white/10 bg-[#182229] p-4 text-xs text-gray-400">
+                      No timeline events recorded.
+                    </div>
+                  )}
+                </section>
+
+                {/* 2. Golden path (middle, 33%) */}
+                <section
+                  role="region"
+                  aria-label="Golden path"
+                  className="w-full lg:w-[33%] space-y-3 flex flex-col"
+                >
+                  <div className="flex items-baseline justify-between">
+                    <h4 className="text-base font-semibold text-gray-100">
+                      Golden Path Milestones
+                    </h4>
+                    {debriefEval && (
+                      <span className="text-sm tabular-nums text-gray-400">
+                        {debriefEval.reached_count}/{debriefEval.total_milestones} Reached
+                        {debriefEval.late_count > 0 && ` • ${debriefEval.late_count} Late`}
+                      </span>
+                    )}
+                  </div>
+
+                  {debriefMilestones.length > 0 ? (
+                    <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
+                      {debriefMilestones.map((m, idx) => {
+                        const isReached = m.status === "reached";
+                        const isLate = m.status === "late";
+                        const isMissed = m.status === "missed";
+
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            aria-label={m.goal}
+                            onClick={() => handleMilestoneClick(m)}
+                            className="w-full text-left rounded-xl border border-white/10 bg-[#182229] p-3.5 transition hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 cursor-pointer animate-tick-in select-text"
+                            style={
+                              prefersReducedMotion
+                                ? { opacity: 1 }
+                                : {
+                                    animation: `tickIn 220ms ease-out forwards`,
+                                    animationDelay: `${idx * 120}ms`,
+                                    opacity: 0,
+                                  }
+                            }
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start space-x-2">
+                                {isReached ? (
+                                  <CheckCircle2 className="h-4 w-4 text-[#00a884] shrink-0 mt-0.5" />
+                                ) : isLate ? (
+                                  <Clock className="h-4 w-4 text-[#f5b74a] shrink-0 mt-0.5" />
+                                ) : (
+                                  <XCircle className="h-4 w-4 text-[#ff6b6b] shrink-0 mt-0.5" />
+                                )}
+                                <div>
+                                  <div className="text-sm font-semibold text-gray-100">{m.goal}</div>
+                                  {m.details && (
+                                    <p className="mt-1 text-xs text-gray-300 leading-relaxed">
+                                      {m.details}
+                                    </p>
+                                  )}
+                                  {m.source && (
+                                    <div className="mt-1.5 flex items-center space-x-1 text-xs text-gray-400">
+                                      <span className="font-semibold">Source:</span>
+                                      <span>{m.source}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Status Badge */}
+                              <div className="shrink-0 text-right">
+                                <span
+                                  className={`text-xs font-semibold tabular-nums ${
+                                    isReached ? "text-[#00a884]" : isLate ? "text-[#f5b74a]" : "text-[#ff6b6b]"
+                                  }`}
+                                >
+                                  {isReached && (
+                                    <span>Reached {m.time_formatted ? `at ${m.time_formatted}` : ""}</span>
+                                  )}
+                                  {isLate && (
+                                    <span>Late {m.time_formatted ? `at ${m.time_formatted}` : ""}</span>
+                                  )}
+                                  {isMissed && <span>Missed</span>}
+                                </span>
+                                {m.deadline_seconds != null && m.deadline_seconds > 0 && (
+                                  <div className="text-xs text-gray-400 font-mono mt-0.5">
+                                    Deadline: {Math.floor(m.deadline_seconds / 60)}:{(m.deadline_seconds % 60).toString().padStart(2, "0")}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-white/10 bg-[#182229] p-4 text-xs text-gray-400">
+                      No milestones recorded.
+                    </div>
+                  )}
+                </section>
+
+                {/* 3. Key corrections (right, 33%) */}
+                <section
+                  role="region"
+                  aria-label="Key corrections"
+                  className="w-full lg:w-[33%] space-y-3 flex flex-col"
+                >
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-base font-semibold text-gray-100">
+                      Debrief Critique (Key Corrections)
+                    </h4>
+                  </div>
+
+                  <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1">
+                    {/* Harmful Advice Alert Banner at Top */}
+                    {debriefEval?.harmful_advice && debriefEval.harmful_advice.length > 0 && (
+                      <div className="rounded-xl border border-[#ff6b6b]/60 bg-red-950/20 p-3.5 space-y-2">
+                        <div className="flex items-center space-x-2 text-[#ff6b6b]">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          <h4 className="text-sm font-semibold">
+                            Harmful Advice Identified
+                          </h4>
                         </div>
-                      );
-                    })}
+                        <ul className="space-y-1 pl-6 list-disc text-xs text-gray-300">
+                          {debriefEval.harmful_advice.map((item, idx) => (
+                            <li key={idx} className="leading-relaxed">
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Critique Cards */}
+                    {debriefEval?.critique && debriefEval.critique.length > 0 ? (
+                      debriefEval.critique.map((crit, idx) => {
+                        const milestonesFinishMs =
+                          debriefMilestones.length > 0
+                            ? (debriefMilestones.length - 1) * 120 + 220
+                            : 0;
+                        const delayMs = milestonesFinishMs + idx * 150;
+
+                        return (
+                          <div
+                            key={idx}
+                            className="rounded-xl border border-white/10 bg-[#182229] p-3.5 space-y-2 animate-flip-in select-text"
+                            style={
+                              prefersReducedMotion
+                                ? { opacity: 1 }
+                                : {
+                                    animation: `flipIn 260ms ease-out forwards`,
+                                    animationDelay: `${delayMs}ms`,
+                                    opacity: 0,
+                                    transformOrigin: "top",
+                                  }
+                            }
+                          >
+                            {/* Time chip */}
+                            <span className="font-mono text-[12px] text-gray-400 block">
+                              {crit.time_formatted || "00:00"}
+                            </span>
+
+                            {/* What happened */}
+                            <div>
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-0.5">
+                                What happened
+                              </div>
+                              <div className="text-sm font-medium leading-relaxed text-gray-100">
+                                {crit.what_happened}
+                              </div>
+                            </div>
+
+                            {/* Do instead */}
+                            <div>
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#00a884] mb-0.5">
+                                Do instead
+                              </div>
+                              <div className="text-sm leading-relaxed text-gray-200">
+                                <span className="font-bold text-[#00a884]">What to do instead: </span>
+                                {crit.what_to_do_instead}
+                              </div>
+                            </div>
+
+                            {/* Skipped check result */}
+                            {crit.skipped_check_result && (
+                              <div className="mt-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-sm text-gray-300">
+                                <span className="font-bold text-[#a8bccb]">
+                                  Skipped check would have shown:{" "}
+                                </span>
+                                {cleanSkippedResult(crit.skipped_check_result)}
+                              </div>
+                            )}
+
+                            {/* Source in 11px muted */}
+                            {crit.source && (
+                              <div className="text-[11px] text-gray-400 italic">
+                                {crit.source}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      !debriefEval?.harmful_advice?.length && (
+                        <div className="rounded-xl border border-white/10 bg-[#182229] p-4 text-xs text-gray-400">
+                          No critique items recorded.
+                        </div>
+                      )
+                    )}
                   </div>
                 </section>
-              )}
+              </div>
 
               {/* Ask Debrief Agent Question Box (Always Available) */}
-              <section className="rounded-xl border border-white/10 p-4 space-y-3">
+              <section className="rounded-xl border border-white/10 bg-[#182229] p-4 space-y-3">
                 <div>
                   <h4 className="text-base font-semibold text-gray-100">
                     Ask Debrief Agent (About This Call)
@@ -640,71 +955,71 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
 
               {/* Rubric Criteria Breakdown (Qualitative Badges) */}
               {hasRubric && (
-              <div className="space-y-2.5">
-                <h4 className="text-base font-semibold text-gray-100">
-                  {phase === "pre_incident"
-                    ? "Pre-Incident Defense Rubric"
-                    : "Post-Incident Containment Rubric"}
-                </h4>
+                <div className="space-y-2.5">
+                  <h4 className="text-base font-semibold text-gray-100">
+                    {phase === "pre_incident"
+                      ? "Pre-Incident Defense Rubric"
+                      : "Post-Incident Containment Rubric"}
+                  </h4>
 
-                <div className="rounded-xl border border-white/10 divide-y divide-white/10">
-                  {data?.criteria_breakdown?.map((crit) => {
-                    const isExcellent = crit.status === "EXCELLENT" || crit.status === "PASS";
-                    const isEffective = crit.status === "EFFECTIVE";
-                    const isPartial = crit.status === "PARTIAL";
+                  <div className="rounded-xl border border-white/10 divide-y divide-white/10 bg-[#182229]">
+                    {data?.criteria_breakdown?.map((crit) => {
+                      const isExcellent = crit.status === "EXCELLENT" || crit.status === "PASS";
+                      const isEffective = crit.status === "EFFECTIVE";
+                      const isPartial = crit.status === "PARTIAL";
 
-                    const badgeLabel = isExcellent ? "PASSED" : isEffective ? "EFFECTIVE" : isPartial ? "PARTIAL" : "MISSED";
+                      const badgeLabel = isExcellent ? "PASSED" : isEffective ? "EFFECTIVE" : isPartial ? "PARTIAL" : "MISSED";
 
-                    const displayTitle = crit.title.includes("(") ? crit.title.split("(")[1].replace(")", "") : crit.title;
+                      const displayTitle = crit.title.includes("(") ? crit.title.split("(")[1].replace(")", "") : crit.title;
 
-                    return (
-                      <div key={crit.id} className="px-4 py-3">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            {isExcellent || isEffective ? (
-                              <CheckCircle2 className="h-4 w-4 text-[#00a884] shrink-0" />
-                            ) : isPartial ? (
-                              <AlertTriangle className="h-4 w-4 text-[#d8bd86] shrink-0" />
-                            ) : (
-                              <XCircle className="h-4 w-4 text-[#e2a0a0] shrink-0" />
-                            )}
-                            <span className="text-xs font-bold text-gray-100">
-                              {displayTitle}
+                      return (
+                        <div key={crit.id} className="px-4 py-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                              {isExcellent || isEffective ? (
+                                <CheckCircle2 className="h-4 w-4 text-[#00a884] shrink-0" />
+                              ) : isPartial ? (
+                                <AlertTriangle className="h-4 w-4 text-[#d8bd86] shrink-0" />
+                              ) : (
+                                <XCircle className="h-4 w-4 text-[#e2a0a0] shrink-0" />
+                              )}
+                              <span className="text-xs font-bold text-gray-100">
+                                {displayTitle}
+                              </span>
+                            </div>
+
+                            {/* Qualitative Achievement Badge */}
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                isExcellent || isEffective
+                                  ? "bg-white/[0.04] text-[#00a884] border border-white/10"
+                                  : isPartial
+                                  ? "bg-white/[0.04] text-[#d8bd86] border border-white/10"
+                                  : "bg-white/[0.04] text-[#e2a0a0] border border-white/10"
+                              }`}
+                            >
+                              {badgeLabel.charAt(0) + badgeLabel.slice(1).toLowerCase()}
                             </span>
                           </div>
 
-                          {/* Qualitative Achievement Badge */}
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                              isExcellent || isEffective
-                                ? "bg-white/[0.04] text-[#00a884] border border-white/10"
-                                : isPartial
-                                ? "bg-white/[0.04] text-[#d8bd86] border border-white/10"
-                                : "bg-white/[0.04] text-[#e2a0a0] border border-white/10"
-                            }`}
-                          >
-                            {badgeLabel.charAt(0) + badgeLabel.slice(1).toLowerCase()}
-                          </span>
+                          <p className="mt-1.5 text-sm text-gray-300 pl-6 leading-relaxed">
+                            {crit.feedback}
+                          </p>
+
+                          {/* Dialogue quote citation */}
+                          {crit.quote && (
+                            <div className="mt-2 ml-6 rounded-lg bg-black/40 border border-white/5 px-2.5 py-1 text-xs text-gray-400 italic">
+                              <span className="text-gray-500 not-italic font-mono">
+                                {"Call Transcript Quote: "}
+                              </span>
+                              {crit.quote}
+                            </div>
+                          )}
                         </div>
-
-                        <p className="mt-1.5 text-sm text-gray-300 pl-6 leading-relaxed">
-                          {crit.feedback}
-                        </p>
-
-                        {/* Dialogue quote citation */}
-                        {crit.quote && (
-                          <div className="mt-2 ml-6 rounded-lg bg-black/40 border border-white/5 px-2.5 py-1 text-xs text-gray-400 italic">
-                            <span className="text-gray-500 not-italic font-mono">
-                              {"Call Transcript Quote: "}
-                            </span>
-                            {crit.quote}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
               )}
 
               {/* Actionable Tips */}
@@ -762,10 +1077,11 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                 </button>
                 <button
                   onClick={onRetry}
-                  className="flex min-h-11 items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95"
+                  aria-label="Try again"
+                  className="flex min-h-11 items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Try again</span>
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span>{beatGoal ? `Retry — beat: ${beatGoal}` : "Try again"}</span>
                 </button>
               </>
             ) : (
@@ -836,7 +1152,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               </div>
 
               {/* Performance Metrics Cards */}
-              {/* Performance metrics: one divided list; the grade is the only large value */}
               <div className="divide-y divide-white/10 border-y border-white/10">
                 <div className="flex items-center justify-between gap-4 py-3">
                   <div className="space-y-0.5">
@@ -912,4 +1227,3 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     </div>
   );
 };
-
