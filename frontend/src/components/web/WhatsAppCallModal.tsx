@@ -21,7 +21,6 @@ import {
   MessageSquare,
   ChevronDown,
   Monitor,
-  AlertTriangle,
   ShieldAlert,
   FileText,
   ExternalLink,
@@ -37,6 +36,8 @@ import { sendChatTurn, sendCallMessage, type ChatMessageItem } from "../../servi
 import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem } from "../../services/api";
 import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
+import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
+import { panicGlowLevel } from "../../utils/panicGlow";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
@@ -149,6 +150,24 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const [nsrcCountdown, setNsrcCountdown] = React.useState(3600); // 1-Hour Golden Window (3600s)
   const [currentPhase, setCurrentPhase] = React.useState(phase);
   const isCrisisActive = isCrisisEscalated || currentPhase === "post_incident";
+
+  // Ticket 07 & 08: Crisis Alert & Panic Glow states
+  const isEmergencyBannerVisible = Boolean(isCrisisActive && callMode !== "callback_mum");
+  const [hasBannerAppeared, setHasBannerAppeared] = React.useState(false);
+  const [isShaking, setIsShaking] = React.useState(false);
+  const [isCrisisFlash, setIsCrisisFlash] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isEmergencyBannerVisible && !hasBannerAppeared) {
+      setHasBannerAppeared(true);
+      setIsShaking(true);
+      setIsCrisisFlash(true);
+      const timer = setTimeout(() => {
+        setIsCrisisFlash(false);
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isEmergencyBannerVisible, hasBannerAppeared]);
   const [isConnectingOutgoing, setIsConnectingOutgoing] = React.useState<boolean>(Boolean(isOutgoingCall));
   const [internalEvidence, setInternalEvidence] = React.useState<{
     mule_bank: string;
@@ -179,11 +198,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return () => clearInterval(timer);
   }, [isCrisisActive]);
 
-  const formatCountdown = (totalSecs: number) => {
-    const mins = Math.floor(totalSecs / 60);
-    const secs = totalSecs % 60;
-    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-  };
   const [isChatDrawerOpen, setIsChatDrawerOpen] = React.useState(true);
   const [sendError, setSendError] = React.useState<string | null>(null);
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
@@ -207,10 +221,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, [injectedAdvice]);
 
   // Live state tracking
-  const isZh = language === "chinese" || language === "zh";
   const [emotionalState, setEmotionalState] = React.useState<string>("PANIC_MAX");
-  const [emotionalLabel, setEmotionalLabel] = React.useState<string>(isZh ? "极度恐慌" : "Critical Panic");
-  const [panicIndex, setPanicIndex] = React.useState<number>(currentPhase === "pre_incident" ? 90 : 100);
+  const [_emotionalLabel, setEmotionalLabel] = React.useState<string>(language === "chinese" || language === "zh" ? "极度恐慌" : "Critical Panic");
+  const [_panicIndex, setPanicIndex] = React.useState<number>(currentPhase === "pre_incident" ? 90 : 100);
   const [disclosedFacts, setDisclosedFacts] = React.useState<string[]>([]);
   const [turnCount, setTurnCount] = React.useState<number>(1);
   const [suggestHangup, setSuggestHangup] = React.useState<boolean>(false);
@@ -362,6 +375,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       isEndingCallRef.current = false;
       setSuggestHangup(false);
       suggestHangupRef.current = false;
+      setHasBannerAppeared(false);
+      setIsShaking(false);
+      setIsCrisisFlash(false);
       clearAllCallTimers();
       stopListening();
       if (hangupTimerRef.current) {
@@ -409,6 +425,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setBankSmsAlert(null);
       setSuggestHangup(false);
       suggestHangupRef.current = false;
+      setHasBannerAppeared(false);
+      setIsShaking(false);
+      setIsCrisisFlash(false);
 
       if (callMode === "callback_mum") {
         setEmotionalState("ANXIOUS");
@@ -1015,55 +1034,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     handleSendTurnRef.current = handleSendTurn;
   });
 
-  const sanitizeBadgeText = (text: string | null | undefined, fallback: string) => {
-    if (!text) return fallback;
-    if (!isZh && /[\u4e00-\u9fa5]/.test(text)) {
-      if (text.includes("恐慌") || text.includes("危")) return "Critical Panic";
-      if (text.includes("焦") || text.includes("犹")) return "Anxious";
-      if (text.includes("平") || text.includes("稳")) return "Calming Down";
-      if (text.includes("险") || text.includes("脱") || text.includes("定") || text.includes("止")) return "Secured";
-      if (text.includes("安装") || text.includes("威胁")) return "Unknown Threat • Hesitating";
-      if (text.includes("删除") || text.includes("劝阻")) return "Deterred • Deleting payload";
-      if (text.includes("止付") || text.includes("安全")) return "Freeze Order Active • Secured";
-      return fallback;
-    }
-    return text;
-  };
-
-  const getEmotionalBadge = () => {
-    switch (emotionalState) {
-      case "PANIC_MAX":
-      case "PANIC_HIGH":
-      case "DISTRESSED":
-        return {
-          label: sanitizeBadgeText(emotionalLabel, isZh ? "极度恐慌" : "Critical Panic"),
-          color: "bg-white/[0.04] text-[#e2a0a0] border-white/10",
-        };
-      case "PANIC_ANXIOUS":
-      case "ANXIOUS":
-      case "SUSPICIOUS":
-        return {
-          label: sanitizeBadgeText(emotionalLabel, isZh ? "焦急犹豫" : "Anxious"),
-          color: "bg-white/[0.04] text-[#d8bd86] border-white/10",
-        };
-      case "CALMED":
-        return {
-          label: sanitizeBadgeText(emotionalLabel, isZh ? "逐渐平静" : "Calming Down"),
-          color: "bg-white/[0.04] text-[#a8bccb] border-white/10",
-        };
-      case "RESOLVED":
-        return {
-          label: sanitizeBadgeText(emotionalLabel, isZh ? "脱离险境" : "Secured"),
-          color: "bg-white/[0.04] text-[#8cc7ad] border-white/10",
-        };
-      default:
-        return {
-          label: sanitizeBadgeText(emotionalLabel, isZh ? "通话中" : "In Call"),
-          color: "bg-white/[0.04] text-[#8cc7ad] border-white/10",
-        };
-    }
-  };
-
   if (status === "hidden") return null;
 
   // 1. WhatsApp Web Ringing Notification Card (1:1 Native Desktop/Web Design matching official WhatsApp)
@@ -1229,15 +1199,56 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }
 
   // 3. Authentic 1:1 Desktop WhatsApp Calling Window (Screenshot 2 Match)
-  const badge = getEmotionalBadge();
+  const glowLevel = panicGlowLevel(emotionalState);
+  const effectiveLevel = isCrisisFlash ? "red" : glowLevel;
+  const srPanicText =
+    glowLevel === "red"
+      ? "Mum: panicking"
+      : glowLevel === "amber"
+      ? "Mum: worried"
+      : "Mum: calm";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in">
       {/* Main Calling Window Frame */}
-      <div className={`relative flex flex-col rounded-3xl border border-white/10 bg-[#111b21] shadow-2xl overflow-hidden transition-all duration-300 w-full ${isBrowserOpen ? "max-w-[1240px] h-[94vh] max-h-[720px]" : isChatDrawerOpen ? "max-w-[880px] h-[92vh] max-h-[640px]" : "max-w-[620px] h-[540px]"}`}>
-        
+      <div
+        className={`relative flex flex-col rounded-3xl border border-white/10 bg-[#111b21] shadow-2xl overflow-hidden transition-all duration-300 w-full ${
+          isShaking ? "call-shake" : ""
+        } ${
+          isBrowserOpen
+            ? "max-w-[1240px] h-[94vh] max-h-[720px]"
+            : isChatDrawerOpen
+            ? "max-w-[880px] h-[92vh] max-h-[640px]"
+            : "max-w-[620px] h-[540px]"
+        }`}
+        onAnimationEnd={(e) => {
+          if (e.animationName === "call-shake") {
+            setIsShaking(false);
+          }
+        }}
+      >
+        {/* Ticket 08: Panic edge glow overlay */}
+        <div
+          data-testid="panic-glow"
+          data-level={effectiveLevel}
+          aria-hidden="true"
+          className={`absolute inset-0 rounded-3xl pointer-events-none z-[5] ${
+            effectiveLevel === "red" && !isCrisisFlash ? "panic-breathe" : ""
+          }`}
+          style={{
+            boxShadow:
+              effectiveLevel === "red"
+                ? "inset 0 0 64px 10px rgba(255,64,64,.38)"
+                : effectiveLevel === "amber"
+                ? "inset 0 0 48px 6px rgba(245,180,60,.28)"
+                : "inset 0 0 0 0 transparent",
+            transition: isCrisisFlash ? "none" : "box-shadow 1200ms ease",
+            opacity: isCrisisFlash ? 1 : undefined,
+          }}
+        />
+
         {/* Top Window Titlebar (Screenshot 2 Match: WhatsApp, Lock, Window controls) */}
-        <div className="flex h-10 items-center justify-between px-4 bg-[#182229] border-b border-white/5 select-none shrink-0">
+        <div className="flex h-10 items-center justify-between px-4 bg-[#182229] border-b border-white/5 select-none shrink-0 relative z-10">
           {/* Left: WhatsApp Brand Icon & Text */}
           <div className="flex items-center space-x-2">
             <div className="flex h-4 w-4 items-center justify-center rounded-full bg-[#00a884] text-black">
@@ -1283,23 +1294,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         {/* Dynamic Crisis Escalation Alert Banner */}
         {isCrisisActive && callMode !== "callback_mum" && (
-          <div className="bg-[#2a1a1c] border-b border-[#4a2b2e] px-4 py-2 flex flex-wrap items-center justify-between text-xs text-[#e2a0a0] shrink-0 gap-2">
-            <div className="flex items-center space-x-2">
-              <AlertTriangle className="h-4 w-4 text-[#e2a0a0] shrink-0" />
-              <span className="font-bold">
-                {language === "chinese"
-                  ? `紧急险情: 遭遇盗刷转账!${(escalatedLoss || initialLoss) ? ` 涉案损失: ${escalatedLoss || initialLoss}` : ""}`
-                  : `Emergency alert: fraudulent transfer detected!${(escalatedLoss || initialLoss) ? ` Loss: ${escalatedLoss || initialLoss}` : ""}`}
-              </span>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <div className="flex items-center space-x-1.5 font-mono text-[11px] bg-black/60 px-2.5 py-0.5 rounded-full border border-white/10 text-[#e2a0a0]">
-                <span className="text-gray-400 font-sans">Golden Window:</span>
-                <span className="font-bold text-[#d8bd86]">{formatCountdown(nsrcCountdown)}</span>
-              </div>
-            </div>
-          </div>
+          <EmergencyAlertBanner
+            loss={escalatedLoss || initialLoss || ""}
+            countdownSeconds={nsrcCountdown}
+          />
         )}
 
         {/* Callback Mum Success Banner during Outgoing Call */}
@@ -1330,9 +1328,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           <div className="flex-1 flex flex-col items-center justify-between p-6 relative bg-white/[0.03]">
             {/* Top status indicator badge with real-time AI capsule */}
             <div className="flex items-center space-x-2 z-10 flex-wrap justify-center gap-y-1">
-              <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-all duration-300 shadow-xs ${badge.color}`}>
-                {badge.label} {panicIndex !== null && panicIndex !== undefined ? `• ${panicIndex}%` : ""}
-              </span>
+              <span className="sr-only">{srPanicText}</span>
               <span className="text-[10px] font-mono text-[#00a884] font-semibold bg-[#00a884]/10 px-2 py-0.5 rounded-full border border-[#00a884]/20">
                 {formatTimer(seconds)}
               </span>
