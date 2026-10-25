@@ -251,6 +251,9 @@ class AudioManager {
   private currentAudio: HTMLAudioElement | null = null;
   private resumeTimer: number | null = null;
   private activeEngine: "elevenlabs" | "webspeech" = "webspeech";
+  // Web Speech progress: characters of the current utterance already reached (from onboundary).
+  private webSpeechLength = 0;
+  private webSpeechCharIndex = 0;
 
   constructor() {
     this.initVoices();
@@ -344,6 +347,11 @@ class AudioManager {
     this.activeEngine = "webspeech";
     const utterance = new SpeechSynthesisUtterance(cleanText);
     this.currentUtterance = utterance;
+    this.webSpeechLength = cleanText.length;
+    this.webSpeechCharIndex = 0;
+    utterance.onboundary = (e: SpeechSynthesisEvent) => {
+      if (this.currentUtterance === utterance) this.webSpeechCharIndex = e.charIndex;
+    };
 
     // Load voices if not cached
     if (this.voices.length === 0) {
@@ -594,6 +602,20 @@ class AudioManager {
       } catch {}
     }
     this.activeEngine = "webspeech";
+  }
+
+  // How far through the current line Mum's voice has got, 0..1. Read it before stopSpeaking().
+  getSpeechProgress(): number {
+    const clamp = (n: number) => Math.min(1, Math.max(0, n));
+    if (this.currentAudio) {
+      const duration = this.currentAudio.duration;
+      if (!Number.isFinite(duration) || duration <= 0) return 0;
+      return clamp(this.currentAudio.currentTime / duration);
+    }
+    if (this.currentUtterance && this.webSpeechLength > 0) {
+      return clamp(this.webSpeechCharIndex / this.webSpeechLength);
+    }
+    return 0;
   }
 
   isCurrentlySpeaking(): boolean {

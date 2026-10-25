@@ -66,6 +66,7 @@ async def send_call_message(
             user_message=request.get_message(),
             t_ms=request.t_ms or 0,
             conversation_history=request.conversation_history,
+            interrupted_text=request.interrupted_text,
             header_api_key=x_gemini_key or x_openai_key or x_api_key,
             header_provider=x_model_provider or ("gemini" if x_gemini_key else "openai" if x_openai_key else None),
             header_model=x_model_name,

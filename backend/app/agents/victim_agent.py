@@ -149,6 +149,7 @@ CRITICAL CONVERSATION RULES:
         header_api_key: Optional[str] = None,
         header_provider: Optional[str] = None,
         header_model: Optional[str] = None,
+        interrupted_text: Optional[str] = None,
     ) -> CallTurnResponse:
         if call_state.ended:
             return CallTurnResponse(
@@ -166,7 +167,14 @@ CRITICAL CONVERSATION RULES:
                 role = "user" if m.get("role") in ["user", "helper"] else "assistant"
                 llm_messages.append({"role": role, "content": m.get("content", "")})
 
-        llm_messages.append({"role": "user", "content": user_message})
+        turn_content = user_message
+        if interrupted_text:
+            turn_content = (
+                f"[You were cut off mid-sentence after saying: '{interrupted_text}'. "
+                "React naturally to being interrupted, e.g. 'Okay okay, I'm listening.']\n"
+                + user_message
+            )
+        llm_messages.append({"role": "user", "content": turn_content})
 
         # LLM call with 1 retry on failure
         raw_response = None

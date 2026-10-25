@@ -373,3 +373,20 @@
 - **5. Verification & Tests (测试状态)**:
   - `cd frontend && npx vitest run`: **209 passed**. `npm run build`: passes. `cd backend && python -m pytest -q`: **297 passed**.
   - Checked in a browser: mission hub, a live call with the privacy line, hang up, debrief. Phone width not yet checked.
+
+### [2026-10-25 19:00] [feat(06): voice barge-in] [Scope: Frontend + Backend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts` (new): `createBargeInDetector` (threshold gate, echo floor, fires once per burst until `reset`) and `truncateSpoken` (words heard, half-to-even rounding, min 1 word, trailing dash).
+  - `audioEffects.ts`: `getSpeechProgress()` (ElevenLabs audio currentTime/duration; Web Speech `onboundary` charIndex/length).
+  - `WhatsAppCallModal.tsx`: while Mum speaks and the mic is not muted, a mic RMS monitor (every 50 ms, echo floor = 1.3 x median of the first 400 ms) fires barge-in: stops speech, cuts Mum's last bubble, starts recognition immediately, and sends the next helper turn with `interrupted_text`. The stream is released when speech ends, the mute is on, or the call ends.
+  - `services/api.ts`: `sendCallMessage` takes an optional `interruptedText`.
+  - Backend: `CallTurnRequest.interrupted_text` (optional). The victim agent adds a note to the LLM input ("You were cut off mid-sentence after saying: ..."). The server history stores the truncated text for Mum's last line.
+- **2. Purpose & Why (改动用处)**:
+  - Real phone-call feel: the helper can interrupt Mum mid-sentence, and Mum reacts to being cut off.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Speak while Mum is talking (mic not muted). She stops, and her bubble keeps only the words she got out, e.g. "Aiyo boy the police—".
+- **4. Impact on the other side (对另一端的影响)**:
+  - Backend: new optional field only; existing requests unchanged.
+- **5. Verification & Tests (测试状态)**:
+  - `frontend/src/utils/bargeIn.test.ts`: passes. `python -m pytest -q backend/tests`: 308 passed. `npm run build`: passes.
+  - Frontend full suite: remaining failures are in other tickets (CallbackOpener/21, DebriefPanels/11, debriefScore and useCrisisFlash suites).

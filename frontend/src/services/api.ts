@@ -575,12 +575,17 @@ export async function resumeCall(callId: string): Promise<CallState> {
 export async function sendCallMessage(
   callId: string,
   message: string,
-  t_ms: number = 0
+  t_ms: number = 0,
+  interruptedText?: string
 ): Promise<CallTurnResponse> {
   const res = await fetch(`${API_BASE}/api/calls/${callId}/message`, {
     method: "POST",
     headers: getHeaders(),
-    body: JSON.stringify({ message, t_ms }),
+    body: JSON.stringify({
+      message,
+      t_ms,
+      ...(interruptedText ? { interrupted_text: interruptedText } : {}),
+    }),
   });
 
   if (!res.ok) {

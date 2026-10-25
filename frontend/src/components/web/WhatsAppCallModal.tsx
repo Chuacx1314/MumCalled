@@ -29,6 +29,7 @@ import {
 import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
+import { createBargeInDetector, truncateSpoken } from "../../utils/bargeIn";
 import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem, CallEvent, CallState, PressureEventItem } from "../../services/api";
@@ -141,6 +142,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const silenceTimerRef = React.useRef<any>(null);
   const reconnectTimerRef = React.useRef<any>(null);
   const callTimersRef = React.useRef<any[]>([]);
+  // Ticket 06: the cut-off part of Mum's last line, sent with the helper's next turn.
+  const pendingInterruptedRef = React.useRef<string | null>(null);
+  const bargeInHandlerRef = React.useRef<() => void>(() => {});
 
   const clearAllCallTimers = React.useCallback(() => {
     callTimersRef.current.forEach((t) => clearTimeout(t));
@@ -503,8 +507,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const handleSendTurnRef = React.useRef<(text?: string) => Promise<void>>(async () => {});
 
   // Hands-free continuous live listening
-  const startContinuousListening = React.useCallback(() => {
-    if (!continuousVoiceRef.current) return;
+  const startContinuousListening = React.useCallback((force: boolean = false) => {
+    if (!force && !continuousVoiceRef.current) return;
     if (isSpeakingRef.current || isLoadingRef.current || suggestHangupRef.current) return;
     if (statusRef.current !== "active") return;
 
@@ -1041,6 +1045,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     stopListening();
     setSendError(null);
     setInputText("");
+    const interruptedForTurn = pendingInterruptedRef.current;
+    pendingInterruptedRef.current = null;
     setPrivacyPreview(null);
     const currentDuration = formatTimer(seconds);
 
@@ -1075,7 +1081,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           : "Really?! Oh thank God! Thank goodness you acted so fast Ah boy! The money is saved! I will never click suspicious links again! I'll get ready for the police report, take care on the road, bye bye!";
         suggestHangupVal = true;
       } else if (callId) {
-        const res = await sendCallMessage(callId, text, seconds * 1000);
+        const res = interruptedForTurn
+          ? await sendCallMessage(callId, text, seconds * 1000, interruptedForTurn)
+          : await sendCallMessage(callId, text, seconds * 1000);
         replyContent = res.reply;
         if (res.privacy_preview && res.privacy_preview.masked_text !== text) {
           setPrivacyPreview({
@@ -1240,6 +1248,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
     } catch (err: any) {
       console.error("Chat turn error:", err);
+      // Keep the cut-off note for the retry.
+      if (interruptedForTurn && !pendingInterruptedRef.current) pendingInterruptedRef.current = interruptedForTurn;
       // System fault, not a Mum turn: keep it out of the transcript and out of speech.
       setSendError("Could not reach Mum. Your advice is still in the box.");
       // Restore the typed advice unless the helper has already started a new one.
@@ -1256,6 +1266,100 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   React.useEffect(() => {
     handleSendTurnRef.current = handleSendTurn;
   });
+
+  // Ticket 06: the helper talks over Mum. Stop her voice, cut her last bubble, start listening.
+  const handleBargeIn = () => {
+    // Read progress before stopSpeaking() clears the audio element.
+    const rawProgress = audioManager.getSpeechProgress();
+    const progress = typeof rawProgress === "number" && Number.isFinite(rawProgress) ? rawProgress : 0;
+    audioManager.stopSpeaking();
+    isSpeakingRef.current = false;
+    setIsSpeaking(false);
+
+    const list = transcriptRef.current;
+    const mumIndex = list.map((t) => t.sender).lastIndexOf("mum");
+    if (mumIndex >= 0) {
+      const cut = truncateSpoken(list[mumIndex].text, progress);
+      const next = list.map((t, i) => (i === mumIndex ? { ...t, text: cut } : t));
+      transcriptRef.current = next;
+      setTranscript(next);
+      pendingInterruptedRef.current = cut;
+    }
+
+    // Hands-free mode may be off; a barge-in always opens the mic.
+    startContinuousListening(true);
+  };
+  React.useEffect(() => {
+    bargeInHandlerRef.current = handleBargeIn;
+  });
+
+  // Mic level monitor, live only while Mum speaks and the mic is not muted.
+  const bargeInActive = isSpeaking && !isMuted && status === "active";
+  React.useEffect(() => {
+    if (!bargeInActive) return;
+    const media = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+    if (!media || typeof media.getUserMedia !== "function") return; // tests / unsupported browsers: fail silently
+
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
+    let timer: number | null = null;
+
+    media
+      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then((s) => {
+        if (cancelled) {
+          s.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = s;
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        ctx = new AudioCtx();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        ctx.createMediaStreamSource(s).connect(analyser);
+        const buf = new Float32Array(analyser.fftSize);
+
+        const detector = createBargeInDetector({ threshold: 0.06, minMs: 300 });
+        const startedAt = performance.now();
+        const openingLevels: number[] = [];
+        let floorSet = false;
+
+        timer = window.setInterval(() => {
+          analyser.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+          const level = Math.sqrt(sum / buf.length);
+          const tMs = performance.now() - startedAt;
+
+          // First 400 ms of playback: learn the echo of Mum's own voice (median x 1.3).
+          if (!floorSet) {
+            if (tMs < 400) {
+              openingLevels.push(level);
+              return;
+            }
+            floorSet = true;
+            const sorted = [...openingLevels].sort((a, b) => a - b);
+            const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+            detector.setEchoFloor(1.3 * median);
+          }
+
+          if (detector.push(level, tMs)) {
+            bargeInHandlerRef.current();
+          }
+        }, 50);
+      })
+      .catch(() => {
+        // Permission denied or no device: barge-in is simply unavailable.
+      });
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearInterval(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+      ctx?.close().catch(() => {});
+    };
+  }, [bargeInActive]);
 
   if (status === "hidden") return null;
 

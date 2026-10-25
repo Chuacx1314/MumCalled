@@ -73,6 +73,7 @@ class CallService:
         header_api_key: Optional[str] = None,
         header_provider: Optional[str] = None,
         header_model: Optional[str] = None,
+        interrupted_text: Optional[str] = None,
     ) -> CallTurnResponse:
         call_state = self.get_call(call_id)
         if not call_state:
@@ -93,7 +94,8 @@ class CallService:
             t_ms=t_ms,
             header_api_key=header_api_key,
             header_provider=header_provider,
-            header_model=header_model
+            header_model=header_model,
+            interrupted_text=interrupted_text,
         )
 
         # Privacy preview: what the AI received for this message after DLP masking.
@@ -106,6 +108,12 @@ class CallService:
 
         # Update server-side call history
         call_hist = self._call_histories.setdefault(call_id, [])
+        if interrupted_text:
+            # Mum's last line was cut off: keep only the words she actually got out.
+            for entry in reversed(call_hist):
+                if entry.get("role") == "assistant":
+                    entry["content"] = interrupted_text
+                    break
         call_hist.append({"role": "user", "content": user_message})
         call_hist.append({"role": "assistant", "content": response.reply})
 

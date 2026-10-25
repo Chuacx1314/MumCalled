@@ -36,6 +36,8 @@ class CallTurnRequest(BaseModel):
     user_message: Optional[str] = None
     t_ms: Optional[int] = 0
     conversation_history: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
+    # Set when the helper cut Mum off: the part of her last line she got out before the interruption.
+    interrupted_text: Optional[str] = None
 
     def get_message(self) -> str:
         return self.message or self.user_message or ""
