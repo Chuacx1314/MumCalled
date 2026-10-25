@@ -86,6 +86,36 @@ describe("MissionHubModal picker cards (F01-P2)", () => {
   });
 });
 
+describe("MissionHubModal controls (HUB-02, HUB-03, HUB-05)", () => {
+  it("labels the close button for screen readers", () => {
+    renderHub("post");
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+  });
+
+  it("marks the selected phase tab with aria-pressed", () => {
+    renderHub("post");
+    expect(screen.getByRole("button", { name: /Post-Incident/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /Pre-Incident/ }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("disables Random while a live crawl is running", () => {
+    render(
+      <MissionHubModal
+        isOpen
+        onClose={vi.fn()}
+        scenarios={scenarios}
+        activeScenarioId="pos_laju_fpx"
+        onConfirmLaunch={vi.fn()}
+        onStartRandom={vi.fn()}
+        onGenerateScenario={vi.fn()}
+        isGenerating={true}
+        cooldownLeft={0}
+      />
+    );
+    expect((screen.getByRole("button", { name: /Random/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe("MissionHubModal phase description (F01-P1)", () => {
   it("shows a neutral fact, not advice, in the Pre-Incident phase", () => {
     const { container } = renderModal();
