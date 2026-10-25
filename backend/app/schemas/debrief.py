@@ -1,5 +1,5 @@
 from typing import List, Optional, Dict, Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 def format_ms_to_clock(t_ms: Optional[int]) -> str:
     if t_ms is None or t_ms < 0:
@@ -91,6 +91,14 @@ class ExpertStep(BaseModel):
     spot: Optional[str] = None
     caption: Optional[str] = None
     query: Optional[str] = None
+
+    @field_validator("query", mode="before")
+    @classmethod
+    def normalize_query(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        v_str = str(v).strip()
+        return v_str if v_str else None
 
 class ExpertScriptRequest(BaseModel):
     scenario_id: str

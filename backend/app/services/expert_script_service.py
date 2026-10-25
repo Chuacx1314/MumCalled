@@ -7,13 +7,13 @@ from app.services.scenario_service import scenario_service
 
 logger = logging.getLogger("expert_script_service")
 
-ALLOWED_SPOTS = {
-    "semak-reports",
-    "whois-registrar",
-    "whois-age",
-    "scan-detections",
-    "scan-real-type",
+ALLOWED_TOOL_SPOTS = {
+    "semak_mule": {"semak-reports"},
+    "domain_lookup": {"whois-registrar", "whois-age"},
+    "file_scan": {"scan-detections", "scan-real-type"},
 }
+
+ALLOWED_SPOTS = {spot for spots in ALLOWED_TOOL_SPOTS.values() for spot in spots}
 
 ALLOWED_TOOLS = {
     "semak_mule",
@@ -27,46 +27,45 @@ def fill_step_queries(steps: List[ExpertStep], scenario: Any) -> List[ExpertStep
         return steps
     if isinstance(scenario, str):
         scenario = scenario_service.get_scenario(scenario)
-    if not scenario:
-        return steps
-
-    evidence_list = getattr(scenario, "evidence", None)
-    if evidence_list is None and isinstance(scenario, dict):
-        evidence_list = scenario.get("evidence", [])
-    evidence_list = evidence_list or []
 
     tool_queries: Dict[str, str] = {}
-    for ev in evidence_list:
-        tool_truth = getattr(ev, "tool_truth", None)
-        if tool_truth is None and isinstance(ev, dict):
-            tool_truth = ev.get("tool_truth", {})
-        tool_truth = tool_truth or {}
+    if scenario:
+        evidence_list = getattr(scenario, "evidence", None)
+        if evidence_list is None and isinstance(scenario, dict):
+            evidence_list = scenario.get("evidence", [])
+        evidence_list = evidence_list or []
 
-        if "semak_mule" in tool_truth and "semak_mule" not in tool_queries:
-            truth = tool_truth["semak_mule"]
-            acc = truth.get("account") if isinstance(truth, dict) else getattr(truth, "account", None)
-            if acc is not None and str(acc).strip():
-                tool_queries["semak_mule"] = str(acc).strip()
+        for ev in evidence_list:
+            tool_truth = getattr(ev, "tool_truth", None)
+            if tool_truth is None and isinstance(ev, dict):
+                tool_truth = ev.get("tool_truth", {})
+            tool_truth = tool_truth or {}
 
-        if "domain_lookup" in tool_truth and "domain_lookup" not in tool_queries:
-            truth = tool_truth["domain_lookup"]
-            dom = truth.get("domain") if isinstance(truth, dict) else getattr(truth, "domain", None)
-            if dom is not None and str(dom).strip():
-                tool_queries["domain_lookup"] = str(dom).strip()
+            if "semak_mule" in tool_truth and "semak_mule" not in tool_queries:
+                truth = tool_truth["semak_mule"]
+                acc = truth.get("account") if isinstance(truth, dict) else getattr(truth, "account", None)
+                if acc is not None and str(acc).strip():
+                    tool_queries["semak_mule"] = str(acc).strip()
 
-        if "file_scan" in tool_truth and "file_scan" not in tool_queries:
-            truth = tool_truth["file_scan"]
-            fn = truth.get("filename") if isinstance(truth, dict) else getattr(truth, "filename", None)
-            if fn is not None and str(fn).strip():
-                tool_queries["file_scan"] = str(fn).strip()
+            if "domain_lookup" in tool_truth and "domain_lookup" not in tool_queries:
+                truth = tool_truth["domain_lookup"]
+                dom = truth.get("domain") if isinstance(truth, dict) else getattr(truth, "domain", None)
+                if dom is not None and str(dom).strip():
+                    tool_queries["domain_lookup"] = str(dom).strip()
+
+            if "file_scan" in tool_truth and "file_scan" not in tool_queries:
+                truth = tool_truth["file_scan"]
+                fn = truth.get("filename") if isinstance(truth, dict) else getattr(truth, "filename", None)
+                if fn is not None and str(fn).strip():
+                    tool_queries["file_scan"] = str(fn).strip()
 
     for step in steps:
         tool = getattr(step, "tool", None) if not isinstance(step, dict) else step.get("tool")
-        if tool and tool in tool_queries:
-            if isinstance(step, dict):
-                step["query"] = tool_queries[tool]
-            else:
-                step.query = tool_queries[tool]
+        q = tool_queries.get(tool) if tool else None
+        if isinstance(step, dict):
+            step["query"] = q
+        else:
+            step.query = q
 
     return steps
 
@@ -242,21 +241,24 @@ class ExpertScriptService:
 
             text = raw_response if isinstance(raw_response, str) else getattr(raw_response, "text", "") or str(raw_response)
             text = text.strip()
-            if text.startswith("```"):
-                lines = text.splitlines()
-                if lines and lines[0].startswith("```"):
-                    lines = lines[1:]
-                if lines and lines[-1].startswith("```"):
-                    lines = lines[:-1]
-                text = "\n".join(lines).strip()
+            if "```json" in text:
+                text = text.split("```json", 1)[1].split("```", 1)[0].strip()
+            elif "```" in text:
+                text = text.split("```", 1)[1].split("```", 1)[0].strip()
 
             data = json.loads(text)
-            if not isinstance(data, dict) or "steps" not in data or not isinstance(data["steps"], list) or not data["steps"]:
+            steps_data = None
+            if isinstance(data, list):
+                steps_data = data
+            elif isinstance(data, dict):
+                steps_data = data.get("steps") or data.get("expert_steps")
+
+            if not isinstance(steps_data, list) or not steps_data:
                 logger.warning("LLM response did not contain non-empty steps list. Using fallback.")
                 return self._get_fallback_script(scenario.id)
 
             parsed_steps: List[ExpertStep] = []
-            for item in data["steps"]:
+            for item in steps_data:
                 if not isinstance(item, dict):
                     continue
                 say = item.get("say")
@@ -266,7 +268,7 @@ class ExpertScriptService:
                 if tool not in ALLOWED_TOOLS:
                     tool = None
                 spot = item.get("spot")
-                if spot not in ALLOWED_SPOTS or tool is None:
+                if not tool or spot not in ALLOWED_TOOL_SPOTS.get(tool, set()):
                     spot = None
                 caption = item.get("caption")
                 if not caption or not isinstance(caption, str):

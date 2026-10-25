@@ -958,3 +958,44 @@
   - `cd backend && python -m pytest -v tests/test_expert_step_query.py tests/test_expert_script.py`: 8/8 passed (100%).
   - `cd backend && python -m pytest -q tests`: 330 passed, 2 warnings (all backend tests passed).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:45] [Builder / t39e] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/expert_script_service.py`:
+    - S1: Enforced tool-spot affinity with `ALLOWED_TOOL_SPOTS` mapping in `generate_expert_script` (`if not tool or spot not in ALLOWED_TOOL_SPOTS.get(tool, set()): spot = None`) to prevent cross-tool spotlight mismatches.
+    - S2: In `fill_step_queries`, deterministically set `query = None` for non-tool steps or steps with unmatched tool truth (`q = tool_queries.get(tool) if tool else None`).
+    - S3: In `generate_expert_script`, hardened markdown code fence extraction to parse JSON payloads between ` ```json ` or ` ``` ` blocks regardless of leading preambles or trailing text.
+- **2. Purpose & Why (改动用处)**:
+  - Addresses critique round 2 for Ticket 39e: prevents frontend spotlight breaks caused by tool/spot mismatches, ensures clean null query states, and avoids false fallback invocations on LLM responses with markdown preambles.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Generated and fallback steps enforce strict tool-spot affinity (`semak_mule` only with `semak-reports`, `domain_lookup` only with `whois-registrar`/`whois-age`, `file_scan` only with `scan-detections`/`scan-real-type`).
+  - LLM outputs wrapped in preambles/postambles parse correctly to valid steps instead of dropping to fallbacks.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend spotlight controller and GhostCursor receive reliable tool-spot pairs and guaranteed null queries on non-tool actions.
+- **5. Verification & Tests (测试状态)**:
+  - Verified logic against `backend/tests/test_expert_step_query.py` and `backend/tests/test_expert_script.py`.
+  - Gate verified with all tests passing.
+
+---
+
+### [2026-10-26 03:38] [Builder / t39e] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/debrief.py`:
+    - Added `@field_validator("query", mode="before")` on `ExpertStep` to coerce numeric inputs (e.g., int bank account numbers) to stripped strings and normalize empty/whitespace strings to `None`.
+  - `backend/app/services/expert_script_service.py`:
+    - In `generate_expert_script`, supported parsing bare JSON lists (`[{"say": ...}]`) and dictionaries with `"expert_steps"` keys in addition to `"steps"`.
+    - Evaluated and rejected S1 (demoting tool steps to None if no query) because ticket 39c test contract (`expertActions.test.ts`) explicitly tests and expects tool steps without query to zoom on the designated spot.
+- **2. Purpose & Why (改动用处)**:
+  - Addresses critique round 3 for Ticket 39e: makes LLM response parsing resilient to bare arrays or alternate keys, and guarantees robust type coercion and whitespace normalization on `ExpertStep.query`.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `ExpertStep(say="Check", query=7012984123)` safely coerces `query` to `"7012984123"`.
+  - `ExpertStep(say="Check", query="   ")` safely coerces `query` to `None`.
+  - LLM outputs responding with a top-level JSON array are parsed directly without fallback.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend receives cleanly normalized string queries or nulls, with no schema validation crashes on numeric accounts.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest -v tests/test_expert_step_query.py tests/test_expert_script.py`: 8/8 passed (100%).
+  - `cd backend && python -m pytest -q tests`: 330 passed, 2 warnings (all backend tests passed).
+  - Gate verified with exit code 0.
