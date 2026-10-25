@@ -48,7 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onStartCall,
 }) => {
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [activeFilter, setActiveFilter] = React.useState<"all" | "unread" | "favorites" | "groups">("all");
+  const [activeFilter, setActiveFilter] = React.useState<"all" | "unread">("all");
 
   const unreadChatCount = conversations.filter((c) => (c.unreadCount || 0) > 0).length;
 
@@ -132,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
             activeFilter === "all"
               ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
-              : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
+              : "bg-transparent text-[#aebac1] hover:bg-[#202c33]"
           }`}
         >
           All
@@ -143,40 +143,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
             activeFilter === "unread"
               ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
-              : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
+              : "bg-transparent text-[#aebac1] hover:bg-[#202c33]"
           }`}
         >
           Unread{unreadChatCount > 0 ? ` ${unreadChatCount}` : ""}
-        </button>
-        <button
-          onClick={() => setActiveFilter("favorites")}
-          aria-pressed={activeFilter === "favorites"}
-          className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
-            activeFilter === "favorites"
-              ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
-              : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
-          }`}
-        >
-          Favorites
-        </button>
-        <button
-          onClick={() => setActiveFilter("groups")}
-          aria-pressed={activeFilter === "groups"}
-          className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition cursor-pointer shrink-0 ${
-            activeFilter === "groups"
-              ? "bg-[rgba(0,168,132,0.16)] text-[#e9edef]"
-              : "bg-transparent text-[rgba(255,255,255,0.6)] hover:bg-[#202c33]"
-          }`}
-        >
-          Groups
         </button>
       </div>
 
       {/* 4. Conversation Cards List */}
       <div className="flex-1 overflow-y-auto px-2 py-1 space-y-1">
         {filteredConversations.length === 0 ? (
-          <div className="p-6 text-center text-xs text-[#8696a0]">
-            {activeFilter === "unread" && !searchQuery ? "No unread chats" : "No chats found"}
+          <div className="p-6 text-center text-sm text-[#8696a0]">
+            {activeFilter === "unread" && !searchQuery ? "No unread chats" : "No chats match"}
           </div>
         ) : (
           filteredConversations.map((conv) => {
@@ -187,26 +165,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => onSelect(conv.id)}
                 className={`relative flex items-center space-x-3 rounded-[12px] p-3 cursor-pointer transition ${
                   isSelected
-                    ? "bg-[rgba(255,255,255,0.1)] text-white"
+                    ? "bg-[#2a3942] text-white"
                     : "hover:bg-[#202c33]/70 text-gray-300"
                 }`}
               >
                 {/* Contact Avatar Circle (48px) */}
                 <div className="relative shrink-0">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1e293b] text-emerald-300 ring-1 ring-white/10 shadow-sm overflow-hidden">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#202c33] text-[#aebac1] ring-1 ring-white/10 shadow-sm overflow-hidden">
                     <WdsPersonFilled size={28} className="text-gray-300" />
                   </div>
                   {/* Call indicator badge */}
                   {isCallRinging ? (
-                    <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ea4335] opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-4 w-4 bg-[#ea4335] items-center justify-center text-[8px] text-white font-bold">
-                        📞
-                      </span>
+                    <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#e2a0a0] text-[#111b21]">
+                      <PhoneCall className="h-2.5 w-2.5" />
                     </span>
                   ) : isCallActive ? (
                     <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 rounded-full bg-[#25D366] ring-2 ring-[#202c33] items-center justify-center">
-                      <PhoneCall className="h-2 w-2 text-black animate-pulse" />
+                      <PhoneCall className="h-2 w-2 text-black" />
                     </span>
                   ) : (
                     <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#25D366] ring-2 ring-[#202c33]" />
@@ -219,16 +194,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <div className="flex items-center space-x-1.5 min-w-0">
                       <span className="text-[15px] font-semibold text-gray-100 truncate flex items-center">
                         <span>Mum</span>
-                        <Heart className="h-3.5 w-3.5 ml-1 fill-[#ea4335] text-[#ea4335] inline" />
+                        <Heart className="h-3.5 w-3.5 ml-1 fill-[#aebac1] text-[#aebac1] inline" />
                       </span>
                     </div>
                     <span
                       className={`text-[12px] shrink-0 ml-2 ${
-                        isCallRinging
-                          ? "text-[#ea4335] font-bold animate-pulse"
-                          : isTyping
-                          ? "text-[#21c063] font-medium"
-                          : "text-[#8696a0]"
+                        isCallRinging ? "text-[#e2a0a0] font-semibold" : "text-[#8696a0]"
                       }`}
                     >
                       {isCallRinging ? "Ringing..." : isCallActive ? callDuration : conv.time}
@@ -239,11 +210,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <div className="text-[13px] truncate pr-2">
                       {isCallRinging ? (
                         <span className="text-emerald-400 font-semibold flex items-center">
-                          <PhoneCall className="h-3 w-3 mr-1 animate-bounce" />
+                          <PhoneCall className="h-3 w-3 mr-1" />
                           Incoming WhatsApp Call...
                         </span>
                       ) : isTyping ? (
-                        <span className="text-[#21c063] font-medium tracking-normal animate-pulse">
+                        <span className="text-[#00a884] font-medium tracking-normal">
                           typing…
                         </span>
                       ) : (
@@ -255,7 +226,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         </span>
                       )}
                     </div>
-                    {typeof conv.unreadCount === "number" && conv.unreadCount > 0 && !isTyping ? (
+                    {typeof conv.unreadCount === "number" && conv.unreadCount > 0 ? (
                       <span className="flex h-4.5 min-w-[18px] px-1 items-center justify-center rounded-full bg-[#25D366] text-[10px] font-bold text-black shadow-xs shrink-0">
                         {conv.unreadCount}
                       </span>

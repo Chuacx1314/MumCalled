@@ -43,7 +43,7 @@ describe("Sidebar header and search labels (SID-01..04)", () => {
     renderSidebar();
     const input = screen.getByRole("textbox", { name: "Search chats" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "zzqx" } });
-    expect(screen.getByText("No chats found")).toBeTruthy();
+    expect(screen.getByText("No chats match")).toBeTruthy();
     fireEvent.keyDown(input, { key: "Escape" });
     expect(input.value).toBe("");
     expect(screen.getByText("Call me when you are free")).toBeTruthy();
