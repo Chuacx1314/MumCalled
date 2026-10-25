@@ -902,3 +902,25 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:12] [Builder / t39b] [Scope: Frontend]
+- **1. What was changed**:
+  - Created `frontend/src/utils/cameraTransform.ts`:
+    - Exported interfaces `ViewBox`, `TargetBox`, and `CameraTransform`.
+    - Exported pure function `cameraTransform(view, target, maxScale = 2.2)`.
+    - Computes scale via `clamp(min(0.6*w/tw, 0.6*h/th), 1, maxScale)` and centers target via `x = w/2 - (tx + tw/2)*scale`, `y = h/2 - (ty + th/2)*scale`.
+    - Returns identity `{ scale: 1, x: 0, y: 0 }` when target is `null` or has non-positive dimensions.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39b (Parent 39: Expert Takeover): Implements camera zoom and framing math for the expert takeover animation so that focused target UI elements are centered and scaled smoothly.
+- **3. How to Use / Usage**:
+  - `import { cameraTransform } from "./utils/cameraTransform";`
+  - `const { scale, x, y } = cameraTransform({ width: 1000, height: 600 }, { x: 700, y: 400, width: 200, height: 60 }, 2.2);`
+  - Apply with CSS: `transform: translate(${x}px, ${y}px) scale(${scale}); transform-origin: 0 0;`
+- **4. Impact on the other side**:
+  - Frontend-only utility function. No backend changes.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed (0 errors).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
