@@ -40,7 +40,7 @@ const TOOL_RECIPES: Record<ExpertToolType, ToolRecipe> = {
  * - No tool -> []
  */
 export function actionsForStep(step?: ExpertStep | null): ExpertAction[] {
-  if (!step || !step.tool) {
+  if (!step || !step.tool || !Object.hasOwn(TOOL_RECIPES, step.tool)) {
     return [];
   }
 
@@ -49,10 +49,16 @@ export function actionsForStep(step?: ExpertStep | null): ExpertAction[] {
     return [];
   }
 
-  const trimmedSpot = step.spot?.trim();
+  const trimmedSpot = typeof step.spot === "string" ? step.spot.trim() : undefined;
   const zoomSpot = trimmedSpot && trimmedSpot.length > 0 ? trimmedSpot : recipe.defaultSpot;
 
-  const trimmedQuery = step.query?.trim();
+  const rawQuery =
+    typeof step.query === "string"
+      ? step.query
+      : typeof step.query === "number"
+      ? String(step.query)
+      : undefined;
+  const trimmedQuery = rawQuery?.trim();
   if (!trimmedQuery) {
     return zoomSpot ? [{ kind: "zoom", spot: zoomSpot }] : [];
   }

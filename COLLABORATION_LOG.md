@@ -951,3 +951,22 @@
   - `cd frontend && npm run build`: passed with 0 errors.
   - `cd frontend && npx vitest run`: 57 passed, 0 regressions.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:29] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/expertActions.ts`:
+    - Accepted S1: Safely coerced numeric queries (`typeof step.query === "number" ? String(step.query) : undefined`) and guarded against non-string types prior to trimming, avoiding runtime TypeErrors while preserving valid numeric search inputs.
+    - Accepted S2: Verified `step.tool` exists on `TOOL_RECIPES` via `Object.hasOwn(TOOL_RECIPES, step.tool)` to prevent prototype property collisions (e.g. `"toString"`, `"valueOf"`) from bypassing recipe checks.
+    - Accepted S3: Added runtime type guard for `step.spot` (`typeof step.spot === "string"`), preventing `TypeError` on invalid non-string spot values and falling back safely to `recipe.defaultSpot`.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 2 feedback for Ticket 39c to make `actionsForStep` resilient against prototype injection and non-string runtime types.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Numeric queries like `actionsForStep({ say: "Check", tool: "semak_mule", query: 564122908812 as any })` now type `"564122908812"` without throwing `TypeError`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero downstream disruption; eliminates potential unhandled runtime exceptions during automated screen takeover.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
