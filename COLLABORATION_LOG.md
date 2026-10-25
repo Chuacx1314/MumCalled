@@ -940,3 +940,20 @@
   - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
   - `npx vitest run`: all 57 test suites continue to pass.
   - `npm run build`: built cleanly with 0 TypeScript errors.
+
+### [2026-10-25 23:33] [Builder / t39a-critique-2] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/GhostCursor.tsx`:
+    - S1: Wrapped `matchMedia` state initialization in `try...catch` and synchronized `setIsReducedMotion(Boolean(mql.matches))` on component mount inside `useEffect`.
+    - S2: Added explicit `boxSizing: "border-box"`, `transformOrigin: "center"`, and fallback colors (`border: "2px solid #60a5fa"`, `backgroundColor: "rgba(96, 165, 250, 0.3)"`) to `ghost-click` ripple style to guarantee true centering and visibility.
+    - S3: Wrapped `GhostCursor` in `React.memo` to eliminate unnecessary re-renders during high-frequency parent timeline/audio ticks when coordinates are unchanged.
+- **2. Purpose & Why**:
+  - Addressed Critique Round 2: prevents crashes in restricted iframe/browser environments without matchMedia, fixes 2px ripple alignment offset caused by default content-box sizing, and avoids redundant re-renders.
+- **3. How to Use / Usage**:
+  - `<GhostCursor x={120} y={45} clicking={isClicking} />` (unaltered API).
+- **4. Impact on the other side**:
+  - Zero external API impact; purely rendering accuracy and performance enhancements.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
+  - `npx vitest run`: 57 test suites passed (baseline maintained, no regressions).
+  - `npm --prefix frontend run build`: passed cleanly with 0 TypeScript errors.

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 
 export interface GhostCursorProps {
   x: number;
@@ -6,17 +6,25 @@ export interface GhostCursorProps {
   clicking?: boolean;
 }
 
-export function GhostCursor({ x, y, clicking = false }: GhostCursorProps) {
-  const [isReducedMotion, setIsReducedMotion] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      : false
-  );
+export const GhostCursor = memo(function GhostCursor({
+  x,
+  y,
+  clicking = false,
+}: GhostCursorProps) {
+  const [isReducedMotion, setIsReducedMotion] = useState(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+    try {
+      return Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     try {
       const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+      setIsReducedMotion(Boolean(mql.matches));
       const onChange = (e: MediaQueryListEvent | MediaQueryList) => {
         setIsReducedMotion(Boolean(e.matches));
       };
@@ -64,6 +72,10 @@ export function GhostCursor({ x, y, clicking = false }: GhostCursorProps) {
             width: 24,
             height: 24,
             borderRadius: "9999px",
+            boxSizing: "border-box",
+            transformOrigin: "center",
+            border: "2px solid #60a5fa",
+            backgroundColor: "rgba(96, 165, 250, 0.3)",
             pointerEvents: "none",
           }}
         />
@@ -91,6 +103,6 @@ export function GhostCursor({ x, y, clicking = false }: GhostCursorProps) {
       </svg>
     </div>
   );
-}
+});
 
 export default GhostCursor;
