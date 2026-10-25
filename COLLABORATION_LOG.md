@@ -928,3 +928,22 @@
   - `npm run build` in `frontend/`: passed (0 errors).
   - All existing green tests retained.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-25 23:25] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added `aria-label="Domain name or URL"` to `[data-spot="whois-input"]` (S1).
+    - Added `aria-invalid` and `aria-describedby="file-error"` to `[data-spot="scan-input"]` and added `id="file-error"` + `role="alert"` to its error container (S2).
+    - Added `if (isLoading) return;` guard to `handleSemakSearch`, `handleDomainSearch`, and `handleFileSearch` to prevent duplicate submissions or race conditions (S3).
+- **2. Purpose & Why**:
+  - Addressed critique round 1: enhances input accessibility on Domain WHOIS and File Scanner while preventing duplicate in-flight requests on form submissions.
+- **3. How to Use / Usage**:
+  - Screen readers now announce an accessible label on Domain WHOIS input and error associations on File Scanner.
+  - Rapidly pressing Enter during active queries is safely guarded while `isLoading` is true.
+- **4. Impact on the other side**:
+  - No visual regression, strictly additive accessibility attributes and submission throttling.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/MockToolSpots.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/MockToolsRealism.test.tsx`: 73/73 passed (100%).
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.

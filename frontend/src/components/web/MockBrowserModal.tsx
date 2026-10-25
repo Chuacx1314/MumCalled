@@ -340,6 +340,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   const handleSemakSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isLoading) return;
     if (!queryValue.trim()) {
       setErrorMsg("Please enter an account number or phone number to check.");
       return;
@@ -367,6 +368,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   const handleDomainSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isLoading) return;
     if (!domainQuery.trim()) {
       setErrorMsg("Please enter a domain name or URL to check.");
       return;
@@ -392,6 +394,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   const handleFileSearch = async (e?: React.FormEvent, overrideName?: string) => {
     if (e) e.preventDefault();
+    if (isLoading) return;
     const targetFile = (overrideName || fileQuery).trim();
     if (!targetFile) {
       setErrorMsg("Please enter a file name to scan.");
@@ -798,6 +801,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <input
                     id="domain-query"
                     data-spot="whois-input"
+                    aria-label="Domain name or URL"
                     ref={domainInputRef}
                     type="text"
                     value={domainQuery}
@@ -954,12 +958,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
                       placeholder="Enter a file name"
+                      aria-invalid={errorMsg ? true : undefined}
+                      aria-describedby={errorMsg ? "file-error" : undefined}
                       className="w-full h-10 rounded-[4px] border border-[#d9dee7] bg-white px-3 text-[15px] font-mono text-[#1b2230] placeholder:text-[#5b6575] focus:outline-none focus:ring-2 focus:ring-[#4a3d8a]"
                     />
                   </div>
 
                   {errorMsg && (
-                    <div className={ERROR_BOX}>
+                    <div id="file-error" role="alert" className={ERROR_BOX}>
                       <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                       <span>{errorMsg}</span>
                     </div>
