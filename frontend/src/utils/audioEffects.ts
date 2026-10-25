@@ -1,4 +1,7 @@
 // Web Audio API Synthesizer for WhatsApp Ringtones and Call Tones
+import { stripAudioTags } from "./audioTags";
+
+type SpeakOptions = { emotionalState?: string; isMuted?: boolean; role?: "expert" };
 
 class AudioManager {
   private ctx: AudioContext | null = null;
@@ -330,7 +333,7 @@ class AudioManager {
   private speakWebSpeech(
     cleanText: string,
     hasChinese: boolean,
-    options: { emotionalState?: string; isMuted?: boolean },
+    options: SpeakOptions,
     onStart?: () => void,
     onEnd?: () => void,
     requestId?: number
@@ -344,10 +347,12 @@ class AudioManager {
       return;
     }
 
+    // Web Speech would read "gasps" out loud, so audio tags are removed here
+    const spokenText = stripAudioTags(cleanText);
     this.activeEngine = "webspeech";
-    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const utterance = new SpeechSynthesisUtterance(spokenText);
     this.currentUtterance = utterance;
-    this.webSpeechLength = cleanText.length;
+    this.webSpeechLength = spokenText.length;
     this.webSpeechCharIndex = 0;
     utterance.onboundary = (e: SpeechSynthesisEvent) => {
       if (this.currentUtterance === utterance) this.webSpeechCharIndex = e.charIndex;
@@ -448,11 +453,11 @@ class AudioManager {
 
   async speak(
     text: string,
-    optionsOrOnStart?: { emotionalState?: string; isMuted?: boolean } | (() => void),
+    optionsOrOnStart?: SpeakOptions | (() => void),
     onStartOrOnEnd?: () => void,
     maybeOnEnd?: () => void
   ) {
-    let options: { emotionalState?: string; isMuted?: boolean } = {};
+    let options: SpeakOptions = {};
     let onStart: (() => void) | undefined;
     let onEnd: (() => void) | undefined;
 
@@ -506,6 +511,7 @@ class AudioManager {
           voice_id: clientVoiceId || undefined,
           api_key: clientElevenLabsKey ? clientElevenLabsKey.trim() : undefined,
           emotional_state: options.emotionalState,
+          role: options.role,
         }),
       });
 

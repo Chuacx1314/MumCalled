@@ -1,4 +1,5 @@
 import React from "react";
+import { stripAudioTags } from "../../utils/audioTags";
 import {
   ArrowLeft,
   Send,
@@ -287,7 +288,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   : "rounded-[0px_7.5px_7.5px_7.5px] bg-[#242626] text-[#fafafa]"
               }`}
             >
-              <p className="whitespace-pre-wrap">{m.text}</p>
+              <p className="whitespace-pre-wrap">{m.sender === "mum" ? stripAudioTags(m.text) : m.text}</p>
               <div className="mt-1 flex items-center justify-end space-x-1 text-[11px] text-[rgba(255,255,255,0.6)]">
                 <span>{m.time}</span>
                 {m.sender === "user" && (

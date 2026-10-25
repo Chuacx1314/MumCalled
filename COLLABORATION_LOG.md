@@ -390,3 +390,20 @@
 - **5. Verification & Tests (测试状态)**:
   - `frontend/src/utils/bargeIn.test.ts`: passes. `python -m pytest -q backend/tests`: 308 passed. `npm run build`: passes.
   - Frontend full suite: remaining failures are in other tickets (CallbackOpener/21, DebriefPanels/11, debriefScore and useCrisisFlash suites).
+
+### [2026-10-25] [feat(12): ElevenLabs v3 voice] [Scope: Frontend + Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/elevenlabs_service.py`: model id from `ELEVENLABS_MODEL_ID` (default `eleven_v3`). `synthesize_speech(..., role=None)`: role `"expert"` uses `ELEVENLABS_EXPERT_VOICE_ID` (default `JBFqnCBsd6RMkjVDRZzb`). v3 uses stability 0.0 (panic) or 0.5; v2 keeps the old settings. Audio tags are stripped for non-v3 models. 402/404 fallback kept.
+  - `backend/app/api/tts.py`: `SpeakRequest.role` passed through; `/status` reports the configured model id.
+  - `backend/app/agents/victim_agent.py`: rule 5 asks Mum for 1-2 audio tags per reply and a panicking speech style.
+  - `frontend/src/utils/audioTags.ts` (new): `stripAudioTags`, same rule as the backend.
+  - Mum's text is stripped on screen in the call transcript, the chat bubbles and the debrief timeline. Web Speech (including the fallback) speaks the stripped text; the ElevenLabs request keeps the tags. `audioManager.speak` options accept `role: "expert"`.
+- **2. Purpose & Why (改动用处)**:
+  - Mum sounds like a panicking person on the pitch demo (tags like [gasps] are read as sounds, not words).
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Set `ELEVENLABS_MODEL_ID` in `.env` to override the model. Optional `ELEVENLABS_EXPERT_VOICE_ID`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - `/api/tts/speak` accepts an optional `role` field. Existing requests unchanged.
+- **5. Verification & Tests (测试状态)**:
+  - `python -m pytest -q backend/tests`: 312 passed. `frontend/src/utils/audioTags.test.ts`: passes. `npm run build`: passes.
+  - Frontend full suite: remaining failures are in other tickets (CallbackOpener/21, DebriefPanels/11, debriefScore and useCrisisFlash suites, which are missing modules).

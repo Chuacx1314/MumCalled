@@ -23,6 +23,7 @@ import {
   type DebriefEvaluationResponse,
 } from "../../services/api";
 import type { CallEventItem } from "../../services/api";
+import { stripAudioTags } from "../../utils/audioTags";
 import {
   savePastCall,
   computeCallScore,
@@ -560,7 +561,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                               </span>
                             </div>
                             <p className="mt-0.5 text-sm text-gray-200 leading-relaxed">
-                              {item.description}
+                              {isMum ? stripAudioTags(item.description) : item.description}
                             </p>
                           </div>
                         </div>
