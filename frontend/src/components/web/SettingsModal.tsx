@@ -6,7 +6,8 @@ import {
   AlertCircle,
   Sparkles,
   Radio,
-  Play,
+  Square,
+  Volume2,
   Lock,
 } from "lucide-react";
 import {
@@ -26,6 +27,15 @@ interface SettingsModalProps {
 }
 
 // The backend reports each PII type once, so the count is a number of types.
+const DEFAULT_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
+
+// Quick voice presets shown as chips under the Voice ID field.
+const VOICE_PRESETS = [
+  { id: DEFAULT_VOICE_ID, name: "Bella", tone: "Mother tone" },
+  { id: "XrExE9yKIg1WjnnlVkGX", name: "Matilda", tone: "Panicked, urgent" },
+  { id: "cgSgspJ2msm6clMCkdW9", name: "Jessica", tone: "Steady female" },
+] as const;
+
 const maskTypeCountLabel = (n: number): string =>
   n === 1 ? "1 type masked" : `${n} types masked`;
 
@@ -54,7 +64,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // ElevenLabs Voice Engine State
   const [elevenLabsKey, setElevenLabsKey] = React.useState("");
-  const [elevenLabsVoiceId, setElevenLabsVoiceId] = React.useState("EXAVITQu4vr4xnSDxMaL");
+  const [elevenLabsVoiceId, setElevenLabsVoiceId] = React.useState(DEFAULT_VOICE_ID);
+  // The Voice ID last written to storage; the field may differ until Save.
+  const [savedVoiceId, setSavedVoiceId] = React.useState(DEFAULT_VOICE_ID);
   const [enginePreference, setEnginePreference] = React.useState<"webspeech" | "elevenlabs">("webspeech");
   const [savedVoiceSuccess, setSavedVoiceSuccess] = React.useState(false);
   const [isTestingAudio, setIsTestingAudio] = React.useState(false);
@@ -66,6 +78,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Set only by a Simulate run; null means no run yet, so the After box stays hidden.
   const [maskResponse, setMaskResponse] = React.useState<PrivacyMaskResponse | null>(null);
   const [isMasking, setIsMasking] = React.useState(false);
+  const [maskFailed, setMaskFailed] = React.useState(false);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -87,9 +100,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
 
       const storedElevenKey = localStorage.getItem("elevenlabs_api_key") || "";
-      const storedVoiceId = localStorage.getItem("elevenlabs_voice_id") || "EXAVITQu4vr4xnSDxMaL";
+      const storedVoiceId = localStorage.getItem("elevenlabs_voice_id") || DEFAULT_VOICE_ID;
       setElevenLabsKey(storedElevenKey);
       setElevenLabsVoiceId(storedVoiceId);
+      setSavedVoiceId(storedVoiceId);
     }
   }, [isOpen]);
 
@@ -103,6 +117,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handleLoadDemoSample = async () => {
     setMaskResponse(null);
+    setMaskFailed(false);
     try {
       const demo = await fetchPrivacyDemo();
       setPrivacyInputText(demo.original_text);
@@ -116,12 +131,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleRunMasking = async () => {
     if (!privacyInputText.trim()) return;
     setIsMasking(true);
+    setMaskFailed(false);
     try {
       const res = await maskPrivacyText(privacyInputText);
       setMaskResponse(res);
     } catch (e) {
       console.error("Masking failed", e);
       setMaskResponse(null);
+      setMaskFailed(true);
     } finally {
       setIsMasking(false);
     }
@@ -145,6 +162,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
     if (elevenLabsVoiceId.trim()) {
       localStorage.setItem("elevenlabs_voice_id", elevenLabsVoiceId.trim());
+      setSavedVoiceId(elevenLabsVoiceId.trim());
     }
     setSavedVoiceSuccess(true);
     setTimeout(() => setSavedVoiceSuccess(false), 2000);
@@ -168,6 +186,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       () => setIsTestingAudio(false)
     );
   };
+
+  const isVoiceUnsaved = elevenLabsVoiceId.trim() !== savedVoiceId;
 
   if (!isOpen) return null;
 
@@ -363,15 +383,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Action Button */}
-              <div className="flex justify-end">
+              <div className="flex flex-col items-end gap-1">
                 <button
                   type="button"
                   onClick={handleRunMasking}
                   disabled={isMasking || !privacyInputText.trim()}
-                  className="py-1 px-3 rounded-lg bg-[#00a884] hover:bg-[#06cf9c] text-xs font-semibold text-black transition cursor-pointer disabled:opacity-50"
+                  className="min-w-[6rem] py-1 px-3 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-200 transition cursor-pointer disabled:opacity-50"
                 >
-                  {isMasking ? "Masking..." : "Simulate DLP Masking"}
+                  {isMasking ? "Masking..." : "Mask text"}
                 </button>
+                {maskFailed && (
+                  <p className="text-[11px] text-[#e2a0a0]">Could not mask this text.</p>
+                )}
               </div>
 
               {/* Masked Output: only after a Simulate run */}
@@ -400,7 +423,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       ))}
                     </div>
                   )}
-                  <p className="text-[10px] text-gray-400 font-mono pt-1">
+                  <p className="text-[11px] text-gray-400 pt-1">
                     {maskedByLabel(maskResponse)}
                   </p>
                 </div>
@@ -439,7 +462,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* Preferred Speech Engine Toggle */}
             <div className="pt-1">
-              <label className="text-[10px] font-medium text-gray-400 block mb-1.5">
+              <label className="text-[11px] font-medium text-gray-300 block mb-1.5">
                 Active Engine Mode
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -449,14 +472,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     audioManager.setEnginePreference("webspeech");
                     setEnginePreference("webspeech");
                   }}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                  className={`p-2.5 rounded-xl border text-left font-semibold transition cursor-pointer ${
                     enginePreference === "webspeech"
-                      ? "border-[#00a884] bg-[#00a884]/10 text-white font-bold"
+                      ? "border-[#00a884] bg-[#00a884]/10 text-white"
                       : "border-white/10 bg-[#202c33] text-gray-400 hover:text-white"
                   }`}
                 >
                   <div className="flex items-center space-x-1.5 text-xs">
-                    <Radio className="h-3.5 w-3.5 text-[#00a884]" />
+                    <Radio className="h-3.5 w-3.5 text-gray-300" />
                     <span>Web Speech</span>
                   </div>
                   <p className="text-[10px] text-gray-400 mt-1 font-normal">
@@ -470,18 +493,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     audioManager.setEnginePreference("elevenlabs");
                     setEnginePreference("elevenlabs");
                   }}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                  className={`p-2.5 rounded-xl border text-left font-semibold transition cursor-pointer ${
                     enginePreference === "elevenlabs"
-                      ? "border-white/10 bg-white/[0.04] text-white font-bold"
+                      ? "border-[#00a884] bg-[#00a884]/10 text-white"
                       : "border-white/10 bg-[#202c33] text-gray-400 hover:text-white"
                   }`}
                 >
                   <div className="flex items-center space-x-1.5 text-xs">
-                    <Sparkles className="h-3.5 w-3.5 text-[#a8bccb]" />
+                    <Sparkles className="h-3.5 w-3.5 text-gray-300" />
                     <span>ElevenLabs</span>
                   </div>
                   <p className="text-[10px] text-gray-400 mt-1 font-normal">
-                    Cinema-grade neural voice
+                    Neural voice
                   </p>
                 </button>
               </div>
@@ -489,7 +512,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="space-y-3 pt-2">
               <div>
-                <label className="text-[10px] font-medium text-gray-400">
+                <label className="text-[11px] font-medium text-gray-300">
                   ElevenLabs API Key (xi-...)
                 </label>
                 <div className="flex space-x-2 mt-1">
@@ -497,7 +520,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="password"
                     value={elevenLabsKey}
                     onChange={(e) => setElevenLabsKey(e.target.value)}
-                    placeholder="Leave blank to use backend/.env key"
+                    placeholder="Blank uses the backend key"
                     className="flex-1 rounded-lg border border-white/10 bg-[#202c33] px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884]"
                   />
                   <button
@@ -506,6 +529,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     Save
                   </button>
+                  {savedVoiceSuccess && (
+                    <span className="inline-flex items-center self-center shrink-0 text-[11px] text-[#8cc7ad]">
+                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                      Saved
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -522,45 +551,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="text"
                   value={elevenLabsVoiceId}
                   onChange={(e) => setElevenLabsVoiceId(e.target.value)}
-                  placeholder="EXAVITQu4vr4xnSDxMaL"
+                  placeholder="Paste a voice ID"
                   className="w-full rounded-lg border border-white/10 bg-[#202c33] px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884] font-mono"
                 />
 
                 {/* Quick voice preset chips */}
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => setElevenLabsVoiceId("EXAVITQu4vr4xnSDxMaL")}
-                    className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
-                      elevenLabsVoiceId === "EXAVITQu4vr4xnSDxMaL"
-                        ? "border-[#00a884] bg-[#00a884]/20 text-[#00a884]"
-                        : "border-white/10 bg-white/5 text-gray-300 hover:text-white"
-                    }`}
-                  >
-                    ★ Bella • Mother Tone
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setElevenLabsVoiceId("XrExE9yKIg1WjnnlVkGX")}
-                    className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
-                      elevenLabsVoiceId === "XrExE9yKIg1WjnnlVkGX"
-                        ? "border-[#00a884] bg-[#00a884]/20 text-[#00a884]"
-                        : "border-white/10 bg-white/5 text-gray-300 hover:text-white"
-                    }`}
-                  >
-                    Matilda • Panicked & Urgent
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setElevenLabsVoiceId("cgSgspJ2msm6clMCkdW9")}
-                    className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
-                      elevenLabsVoiceId === "cgSgspJ2msm6clMCkdW9"
-                        ? "border-[#00a884] bg-[#00a884]/20 text-[#00a884]"
-                        : "border-white/10 bg-white/5 text-gray-300 hover:text-white"
-                    }`}
-                  >
-                    Jessica • Steady Female
-                  </button>
+                <div role="group" aria-label="Voice preset" className="flex flex-wrap gap-1.5 mt-2">
+                  {VOICE_PRESETS.map((preset) => {
+                    const selected = elevenLabsVoiceId === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setElevenLabsVoiceId(preset.id)}
+                        className={`inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] ${
+                          selected
+                            ? "border-[#00a884] bg-[#00a884]/20 text-white"
+                            : "border-white/10 bg-white/5 text-gray-200 hover:text-white hover:border-white/20"
+                        }`}
+                      >
+                        {selected && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+                        <span className="font-medium">{preset.name}</span>
+                        <span className="text-gray-300">{preset.tone}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -568,22 +584,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleTestVoice}
-                  className={`inline-flex items-center space-x-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  className={`inline-flex items-center space-x-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] ${
                     isTestingAudio
-                      ? "border-white/10 bg-white/[0.04] text-[#d8bd86] animate-pulse"
+                      ? "border-[#00a884] bg-[#00a884]/10 text-white"
                       : "border-white/10 bg-white/5 text-gray-200 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <Play className={`h-3.5 w-3.5 ${isTestingAudio ? "animate-spin" : ""}`} />
-                  <span>{isTestingAudio ? "Playing Voice Sample..." : "🔊 Test Mum Voice Audio"}</span>
+                  {isTestingAudio ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  <span>{isTestingAudio ? "Stop voice sample" : "Test voice sample"}</span>
                 </button>
-
-                {savedVoiceSuccess && (
-                  <p className="text-[11px] text-[#8cc7ad] flex items-center">
-                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                    Voice settings saved!
-                  </p>
-                )}
               </div>
             </div>
           </section>
@@ -617,10 +626,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-[#2a3942] px-6 py-3 bg-[#202c33] flex justify-end">
+        <div className="border-t border-[#2a3942] px-6 py-3 bg-[#202c33] flex items-center justify-end gap-3">
+          {isVoiceUnsaved && (
+            <span className="text-[11px] text-[#d8bd86]">Voice ID not saved</span>
+          )}
           <button
             onClick={onClose}
-            className="rounded-lg bg-white/10 px-4 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition cursor-pointer"
+            className="rounded-lg bg-[#00a884] px-4 py-1.5 text-xs font-medium text-black hover:bg-[#06cf9c] transition cursor-pointer"
           >
             Done
           </button>

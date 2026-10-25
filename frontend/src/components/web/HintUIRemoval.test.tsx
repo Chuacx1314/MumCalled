@@ -52,8 +52,8 @@ describe("Hint UI Removal (Ticket 05)", () => {
     expect(container.textContent).not.toContain("Hang Up & Dial 997");
   });
 
-  it("should NOT render 'Quick Autofill 997' in PhoneDialerModal", () => {
-    render(
+  it("should NOT render 'Quick Autofill 997' or any hint or 997 text in PhoneDialerModal", () => {
+    const { container } = render(
       <PhoneDialerModal
         isOpen={true}
         onClose={vi.fn()}
@@ -61,6 +61,10 @@ describe("Hint UI Removal (Ticket 05)", () => {
       />
     );
     expect(screen.queryByText(/quick autofill 997/i)).toBeNull();
+    // The "Use keypad or keyboard to dial" hint was removed (it told the helper what to do).
+    expect(container.textContent).not.toMatch(/use keypad/i);
+    // 997 must be typed by the user: nothing on the dialer should show it on open.
+    expect(container.textContent).not.toContain("997");
   });
 
   it("should NOT render 'Inspect Attachment in Sandbox' in ChatArea", () => {

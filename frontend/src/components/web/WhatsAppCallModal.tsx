@@ -1432,15 +1432,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Pre-incident: Forwarded File Banner - ONLY shown when Mum forwarded the file */}
               {hasForwardedFile && !isCrisisActive && callMode !== "callback_mum" && (
-                <div className="mt-3.5 w-full max-w-sm rounded-2xl border border-white/10 bg-[#111b21]/95 p-3 shadow-xl backdrop-blur-md flex items-center justify-between gap-2.5 animate-in slide-in-from-bottom-2 fade-in duration-300 ring-1 ring-white/15">
+                <div className="mt-3.5 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.04] p-3 flex items-center justify-between gap-2.5 animate-in slide-in-from-top-2 fade-in duration-300">
                   <div className="flex items-center space-x-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] text-[#00a884] shrink-0 border border-white/10 animate-pulse">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] text-[#00a884] shrink-0 border border-white/10">
                       <FileText className="h-4.5 w-4.5" />
                     </div>
                     <div className="text-left">
                       <div className="text-xs font-bold text-white flex items-center space-x-1.5">
                         <span>Forwarded File in Chat</span>
-                        <span className="text-[9px] bg-white/[0.04] text-[#8cc7ad] px-1.5 py-0.2 rounded border border-white/10">Just Received</span>
+                        <span className="text-[11px] bg-white/[0.04] text-[#8cc7ad] px-1.5 py-0.5 rounded border border-white/10">Just Received</span>
                       </div>
                       <div className="text-[10px] text-gray-300 mt-0.5 leading-snug">
                         Mum: "I forwarded it to you in chat!"
@@ -1487,11 +1487,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 </span>
                 <span className="font-bold shrink-0">{language === "chinese" ? "实时识别:" : "Live:"}</span>
                 <span className="text-white italic truncate max-w-[280px]">
-                  {interimTranscript || (language === "chinese" ? "请直接说话，停顿后自动发给 Mum..." : "Speak now, auto-sends on pause...")}
+                  {interimTranscript || (language === "chinese" ? "聆听中" : "Listening")}
                 </span>
                 <button
                   onClick={toggleSpeechRecognition}
-                  className="ml-2 text-[10px] text-gray-400 hover:text-white px-2 py-0.5 rounded bg-white/10 shrink-0 cursor-pointer"
+                  className="ml-2 text-xs text-gray-400 hover:text-white px-2.5 min-h-6 rounded bg-white/10 shrink-0 cursor-pointer"
+                  aria-label="Mute microphone"
                 >
                   {language === "chinese" ? "静音" : "Mute"}
                 </button>
@@ -1499,27 +1500,28 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             )}
 
             {/* Bottom Floating Control Dock (1:1 with Screenshot 2) */}
-            <div className="flex items-center justify-center space-x-3 z-10 pb-2">
+            <div className="flex flex-wrap items-center justify-center gap-3 min-w-0 max-w-full z-10 pb-2">
               {/* Video Toggle Pill with Down Arrow */}
               <button
                 onClick={() => setIsVideoOn(!isVideoOn)}
-                className={`flex items-center rounded-full px-3 py-2 space-x-1.5 shadow-md transition cursor-pointer ${
-                  isVideoOn ? "bg-white text-black hover:bg-gray-100" : "bg-[#202c33] text-white hover:bg-[#2a3942]"
+                className={`flex h-10 w-10 items-center justify-center rounded-full shadow-md transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21] ${
+                  isVideoOn ? "bg-[#2a3942] text-white hover:bg-[#33444f]" : "bg-[#202c33] text-white hover:bg-[#2a3942]"
                 }`}
                 title={isVideoOn ? "Turn off camera" : "Turn on camera"}
+                aria-label="Camera"
+                aria-pressed={isVideoOn}
               >
                 {isVideoOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
-                <ChevronDown className="h-3 w-3 text-gray-400" />
               </button>
 
               {/* Mic Toggle Pill (Hands-Free Continuous Mic Toggle) */}
               <button
                 onClick={toggleSpeechRecognition}
-                className={`flex items-center rounded-full px-3.5 py-2 space-x-1.5 shadow-md transition cursor-pointer ${
+                className={`flex items-center rounded-full px-3.5 py-2 space-x-1.5 shadow-md transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21] ${
                   !isContinuousVoice
-                    ? "bg-white/[0.04] text-[#e2a0a0] border border-white/10 hover:bg-white/[0.04]"
+                    ? "bg-white/[0.04] text-[#e2a0a0] border border-white/10"
                     : isListening
-                    ? "bg-[#00a884] text-black font-bold ring-4 ring-[#25D366]/30 animate-pulse"
+                    ? "bg-[#00a884] text-black font-bold"
                     : "bg-[#202c33] text-gray-200 hover:bg-[#2a3942]"
                 }`}
                 title={
@@ -1535,6 +1537,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                     ? "免提通话待命"
                     : "Hands-free standby"
                 }
+                aria-label="Microphone"
+                aria-pressed={isContinuousVoice}
               >
                 {!isContinuousVoice ? (
                   <MicOff className="h-4 w-4 text-[#e2a0a0]" />
@@ -1546,15 +1550,18 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Reactions Emoji Button */}
               <button
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942] transition cursor-pointer"
+                aria-disabled="true"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 cursor-default transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
                 title="Reactions"
+                aria-label="Reactions"
               >
                 <Smile className="h-4 w-4" />
               </button>
 
               {/* Screen Share Button */}
               <button
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942] transition cursor-pointer"
+                aria-disabled="true"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 cursor-default transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
                 title="Share Screen"
               >
                 <Monitor className="h-4 w-4" />
@@ -1562,8 +1569,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
               {/* Add Participant Button */}
               <button
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 hover:text-white hover:bg-[#2a3942] transition cursor-pointer"
+                aria-disabled="true"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#202c33] text-gray-300 cursor-default transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111b21]"
                 title="Add People"
+                aria-label="Add people"
               >
                 <UserPlus className="h-4 w-4" />
               </button>
