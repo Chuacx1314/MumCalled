@@ -13,6 +13,7 @@ import {
   type ExpertPlayerState,
   type ExpertPlayerAction,
 } from "../../utils/expertPlayer";
+import { useExpertInterrupt } from "../../utils/useExpertInterrupt";
 import { MockBrowserView } from "./MockBrowserModal";
 import { SpotlightOverlay } from "./SpotlightOverlay";
 
@@ -143,6 +144,15 @@ export function ExpertDemoView({
   };
 
   const currentStep: ExpertStep | undefined = state.steps[state.index];
+
+  useExpertInterrupt({
+    scenarioId,
+    helperTimeline,
+    status: state.status,
+    currentStep,
+    queue: queueRef.current,
+    dispatch,
+  });
 
   return (
     <div
