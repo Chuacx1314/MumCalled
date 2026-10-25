@@ -902,3 +902,24 @@
   - `npx vitest run src/components/web/WhatsAppCallModal.evidenceCard.test.tsx src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppStatusPill.test.tsx`: 8/8 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 23:16] [Builder / t39a] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/GhostCursor.tsx`:
+    - Created presentational component `GhostCursor` accepting props `{ x: number, y: number, clicking?: boolean }`.
+    - Absolutely positioned at `top: 0, left: 0` with `transform: translate(${x}px, ${y}px)`.
+    - Applied 600ms ease CSS transition on `transform`, disabling transitions when `prefers-reduced-motion: reduce` is active.
+    - Set `aria-hidden="true"`, `pointer-events: none`, and high z-index (`z-[9999]`).
+    - Rendered an SVG arrow pointer whose tip aligns with (0, 0).
+    - Rendered a pulsing click ripple with `data-testid="ghost-click"` at the tip when `clicking` is true.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39a (Parent 39 expert takeover): Provides the ghost cursor element for the upcoming expert takeover walkthrough view, visually showing where the expert moves and clicks on the screen.
+- **3. How to Use / Usage**:
+  - `<GhostCursor x={120} y={45} clicking={isClicking} />`
+- **4. Impact on the other side**:
+  - Independent presentational component. No impact on backend or existing frontend views.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
+  - `npx vitest run`: all 57 previously passing test suites continue to pass.
+  - `npm --prefix frontend run build`: passed (0 TS errors, clean Vite production bundle).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
