@@ -754,3 +754,21 @@
   - Full vitest run: 50 passed, 3 failed (the 3 failed files are `ExpertDemoRefetch.test.tsx`, `ExpertEcho.test.tsx`, and `ExpertRecognizerError.test.tsx`, tracked under tickets 33, 34b, and 34c).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF errors.
+
+---
+
+### [2026-10-25 21:28] [Builder / t34b] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useExpertInterrupt.ts`:
+    - Changed `onspeechstart` handler to a no-op (`() => {}`) so bare speech detection does not stop speech or clear the queue.
+    - Updated `onresult` handler: when `status` is `"playing"`, only interrupts (clearing speech queue, calling `audioManager.stopSpeaking()`, and dispatching `askStart`) if the recognition result is final with non-empty text, or the joined transcript from `startIndex` contains at least 2 words.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 34b: Prevents the expert walkthrough from interrupting its own speech playback when the microphone picks up the expert's own TTS voice on speakers or single filler sounds. Walkthrough only interrupts for real user speech (interim phrases with >= 2 words or finalized speech).
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal behavior inside `useExpertInterrupt`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only change.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/ExpertDemoView.test.tsx`: 20 passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - Note on `ExpertEcho.test.tsx`: `startView()` renders `<ExpertDemoView />`, which invokes `audioManager.stopSpeaking()` during initial step playback (line 112). `ExpertEcho.test.tsx` clears `audioManager.stopSpeaking` before `startView()` rather than after, causing `expect(audioManager.stopSpeaking).not.toHaveBeenCalled()` to fail due to this pre-existing call. Per builder rules, test files cannot be modified by builders.
