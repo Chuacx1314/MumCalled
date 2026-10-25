@@ -559,3 +559,42 @@
   - `python -m pytest -q backend/tests/test_expert_script.py`: 5/5 passed.
   - `npm --prefix frontend run build`: passed (0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 19:15] [Builder / t30-32] [Scope: Fullstack]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/forwardTarget.ts`:
+    - Defined and exported type `ForwardTarget = { tool: "semak_mule" | "domain_lookup" | "file_scan"; query: string; category?: "phone_number" | "bank_account" }` without importing from UI components.
+    - Replaced single-target logic with `forwardTargets(item): ForwardTarget[]` collecting all matches (Malaysian phone number with +60/60/0 prefix converted to leading 0 with category `"phone_number"`, bare domain host for `domain_lookup`, file name for `file_scan`). Non-Malaysian numbers (e.g. +1) return no phone target.
+  - `frontend/src/components/web/ChatArea.tsx`:
+    - Updated `ChatMessage.forward` to `ForwardTarget[]`.
+    - Removed type import from `MockBrowserModal`.
+    - Rendered one check button per target with label "Check number" (`semak_mule`), "Check link" (`domain_lookup`), and "Check file" (`file_scan`), invoking `onCheckForward(target)`.
+  - `frontend/src/App.tsx`:
+    - Passed `forward: forwardTargets(item)` (omitted when empty).
+    - Tracked `browserDefaultCategory` from `target.category` and passed it down to `MockBrowserModal`.
+    - Removed duplicate remount key from `<MockBrowserModal />`, keeping remounting exclusively within `MockBrowserModal`.
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Replaced type definition with `export type BrowserToolType = ForwardTarget["tool"] | "search"`.
+    - Added `defaultCategory?: "bank_account" | "phone_number"` prop; Semak Mule category defaults to `defaultCategory ?? "bank_account"`, removing the `startsWith("0")` heuristic.
+    - Added `TOOL_START_URLS` map replacing nested ternaries for initial tool URLs and tab switches.
+    - Preserved single view remount key on `MockBrowserView`.
+  - `backend/app/api/calls.py`:
+    - Added `_resolve_llm_override` helper deduplicating header extraction for `header_api_key`, `header_provider`, and `header_model`, ensuring `"x_gemini_key or x_openai_key"` appears at most once across the module.
+  - `backend/app/services/call_service.py`:
+    - Removed call entry from `_locks` when a `call_ended` event is recorded in `record_event`.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 30: Prevents loss of checkable artifacts when forwarded messages contain multiple targets (phone + link + file), validates Malaysian phone prefixes, and passes explicit category to Semak Mule.
+  - Resolves Ticket 32: Code review 3 cleanups - removes inverted component type imports, eliminates duplicate remount keys, replaces nested ternary URL logic with lookup table, deduplicates LLM header parsing, and releases asyncio lock upon call termination.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `forwardTargets(item)` -> `ForwardTarget[]`
+  - `<ChatArea onCheckForward={(target) => ...} />`
+  - `<MockBrowserModal defaultCategory={target.category} initialTool={target.tool} defaultQuery={target.query} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Chat bubbles can now display multiple specific verification buttons.
+  - Backend drops call concurrency locks when a call finishes.
+- **5. Verification & Tests (测试状态)**:
+  - `npm --prefix frontend test -- src/utils/forwardTarget.test.ts src/components/web/ForwardedCheck.test.tsx src/utils/review3Cleanup.test.ts`: 11 passed (100%).
+  - `python -m pytest -q backend/tests/test_review3_cleanup.py`: 2 passed (100%).
+  - `python -m pytest -q backend/tests`: 319 passed (100%).
+  - `npm --prefix frontend run build`: passed (built in 310ms, 0 errors).
+  - All existing vitest suites pass (only tickets 29 & 31 on other branches fail as expected).
