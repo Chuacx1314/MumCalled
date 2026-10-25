@@ -666,3 +666,36 @@
   - `npm --prefix frontend test -- src/components/web/ExpertDemoView.test.tsx src/components/web/DebriefWatchExpert.test.tsx --run`: 10 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - Full vitest suite verified clean.
+
+---
+
+### [2026-10-25 20:58] [Builder / t13e] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useExpertInterrupt.ts` (new): Created `useExpertInterrupt` hook managing Web Speech API recognition for voice interrupt during the expert demo walkthrough.
+    - Instantiates browser `SpeechRecognition` or `webkitSpeechRecognition` on mount with `continuous = true`, `interimResults = true`, and `lang = "en-US"`, and stops/aborts on unmount. Does nothing without error if speech recognition is unsupported.
+    - Handles `onspeechstart` or incoming results while playing: clears speech queue, stops current playback (`audioManager.stopSpeaking()`), and dispatches `askStart`.
+    - Handles final transcripts: if matching `/\bcontinue\b/i` while paused or asking without a pending question, dispatches `resume` to replay the current step. Otherwise dispatches `askStart`, queries `askDebriefQuestion(scenarioId, question, helperTimeline)` with `Current step: "${step.say}". Question: ${transcript}`, speaks the answer with `{ role: "expert" }`, and dispatches `askEnd` upon line completion. On API error, speaks `"Sorry, I couldn't answer that. Press play to continue."` before ending question mode.
+    - Uses mutable refs to ensure callbacks created once always read the latest playback status, steps, and options without stale closures.
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - Wired `useExpertInterrupt` with scenario ID, helper timeline, player status, current step, speech queue, and player dispatch.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 13e: Allows the user to interrupt the expert golden path walkthrough at any point using voice speech, ask tactical debrief questions about the current step, hear the answer in the expert voice, and resume seamlessly by pressing play or saying "continue".
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Inside `ExpertDemoView`:
+    ```tsx
+    useExpertInterrupt({
+      scenarioId,
+      helperTimeline,
+      status: state.status,
+      currentStep,
+      queue: queueRef.current,
+      dispatch,
+    });
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only change. Reuses backend endpoint `POST /api/debrief/question` via `askDebriefQuestion`.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 16 passed (100%).
+  - Full vitest suite: 49 test files passed (322/322 tests passed).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF errors.

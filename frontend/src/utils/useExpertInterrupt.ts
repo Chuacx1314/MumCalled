@@ -1,0 +1,209 @@
+import { useEffect, useRef } from "react";
+import {
+  askDebriefQuestion,
+  type CallEventItem,
+  type ExpertStep,
+} from "../services/api";
+import { audioManager } from "./audioEffects";
+import type { SpeechQueue } from "./speechQueue";
+import type {
+  ExpertPlayerStatus,
+  ExpertPlayerAction,
+} from "./expertPlayer";
+
+export interface UseExpertInterruptOptions {
+  scenarioId: string;
+  helperTimeline: CallEventItem[];
+  status: ExpertPlayerStatus;
+  currentStep?: ExpertStep;
+  queue: SpeechQueue | null;
+  dispatch: (action: ExpertPlayerAction) => void;
+}
+
+export function useExpertInterrupt({
+  scenarioId,
+  helperTimeline,
+  status,
+  currentStep,
+  queue,
+  dispatch,
+}: UseExpertInterruptOptions): void {
+  const statusRef = useRef<ExpertPlayerStatus>(status);
+  const currentStepRef = useRef<ExpertStep | undefined>(currentStep);
+  const scenarioIdRef = useRef<string>(scenarioId);
+  const helperTimelineRef = useRef<CallEventItem[]>(helperTimeline);
+  const queueRef = useRef<SpeechQueue | null>(queue);
+  const dispatchRef = useRef(dispatch);
+  const pendingQuestionRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+
+  statusRef.current = status;
+  currentStepRef.current = currentStep;
+  scenarioIdRef.current = scenarioId;
+  helperTimelineRef.current = helperTimeline;
+  queueRef.current = queue;
+  dispatchRef.current = dispatch;
+
+  if (status === "playing") {
+    pendingQuestionRef.current = false;
+  }
+
+  useEffect(() => {
+    isMountedRef.current = true;
+
+    const SpeechRecognitionClass =
+      typeof window !== "undefined"
+        ? (window as any).SpeechRecognition ||
+          (window as any).webkitSpeechRecognition
+        : undefined;
+
+    if (!SpeechRecognitionClass) {
+      return;
+    }
+
+    let recognizer: any = null;
+    try {
+      recognizer = new SpeechRecognitionClass();
+      recognizer.continuous = true;
+      recognizer.interimResults = true;
+      recognizer.lang = "en-US";
+    } catch (e) {
+      console.warn("Failed to create SpeechRecognition:", e);
+      return;
+    }
+
+    recognizer.onspeechstart = () => {
+      if (statusRef.current === "playing") {
+        queueRef.current?.clear();
+        audioManager.stopSpeaking();
+        dispatchRef.current({ type: "askStart" });
+        statusRef.current = "asking";
+        pendingQuestionRef.current = false;
+      }
+    };
+
+    recognizer.onresult = (event: any) => {
+      if (statusRef.current === "playing") {
+        queueRef.current?.clear();
+        audioManager.stopSpeaking();
+        dispatchRef.current({ type: "askStart" });
+        statusRef.current = "asking";
+        pendingQuestionRef.current = false;
+      }
+
+      const results = event?.results;
+      if (!results) return;
+
+      const startIndex = event?.resultIndex ?? 0;
+      let finalTranscript = "";
+      let isFinal = false;
+
+      for (let i = startIndex; i < results.length; i++) {
+        const item = results[i];
+        if (!item) continue;
+        if (item.isFinal) {
+          isFinal = true;
+          finalTranscript += (item[0]?.transcript || "") + " ";
+        }
+      }
+
+      const transcript = finalTranscript.trim();
+      if (!isFinal || !transcript) {
+        return;
+      }
+
+      if (/\bcontinue\b/i.test(transcript)) {
+        const isPausedOrAskingWithoutPending =
+          statusRef.current === "paused" ||
+          (statusRef.current === "asking" && !pendingQuestionRef.current);
+
+        if (isPausedOrAskingWithoutPending) {
+          dispatchRef.current({ type: "resume" });
+          statusRef.current = "playing";
+          pendingQuestionRef.current = false;
+          return;
+        }
+      }
+
+      if (statusRef.current !== "asking") {
+        dispatchRef.current({ type: "askStart" });
+        statusRef.current = "asking";
+      }
+      pendingQuestionRef.current = true;
+
+      const step = currentStepRef.current;
+      const stepSay = step?.say ?? "";
+      const question = `Current step: "${stepSay}". Question: ${transcript}`;
+
+      askDebriefQuestion(
+        scenarioIdRef.current,
+        question,
+        helperTimelineRef.current
+      )
+        .then((data) => {
+          if (!isMountedRef.current) return;
+          const answer = data?.answer ?? "";
+          queueRef.current?.clear();
+          audioManager.stopSpeaking();
+          queueRef.current?.enqueue(
+            answer,
+            { role: "expert" },
+            undefined,
+            () => {
+              if (!isMountedRef.current) return;
+              dispatchRef.current({ type: "askEnd" });
+              statusRef.current = "paused";
+              pendingQuestionRef.current = false;
+            }
+          );
+        })
+        .catch((err) => {
+          if (!isMountedRef.current) return;
+          console.error("Debrief question failed:", err);
+          queueRef.current?.clear();
+          audioManager.stopSpeaking();
+          queueRef.current?.enqueue(
+            "Sorry, I couldn't answer that. Press play to continue.",
+            { role: "expert" },
+            undefined,
+            () => {
+              if (!isMountedRef.current) return;
+              dispatchRef.current({ type: "askEnd" });
+              statusRef.current = "paused";
+              pendingQuestionRef.current = false;
+            }
+          );
+        });
+    };
+
+    recognizer.onerror = (_e: any) => {};
+
+    recognizer.onend = () => {
+      if (isMountedRef.current) {
+        try {
+          recognizer.start();
+        } catch {}
+      }
+    };
+
+    try {
+      recognizer.start();
+    } catch (e) {
+      console.warn("SpeechRecognition start failed:", e);
+    }
+
+    return () => {
+      isMountedRef.current = false;
+      recognizer.onresult = null;
+      recognizer.onspeechstart = null;
+      recognizer.onerror = null;
+      recognizer.onend = null;
+      try {
+        recognizer.abort?.();
+      } catch {}
+      try {
+        recognizer.stop?.();
+      } catch {}
+    };
+  }, []);
+}
