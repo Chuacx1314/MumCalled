@@ -593,21 +593,25 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   <div className="flex items-center space-x-2">
                     <input
                       type="text"
+                      aria-label="Question about this call"
                       value={currentQuestion}
-                      onChange={(e) => setCurrentQuestion(e.target.value)}
+                      onChange={(e) => {
+                        setCurrentQuestion(e.target.value);
+                        setQaError(null);
+                      }}
                       placeholder="Ask a question about your call..."
                       disabled={isAsking}
-                      className="flex-1 rounded-xl border border-white/10 bg-[#0d1418] px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:border-[#00a884] focus:outline-none transition disabled:opacity-50"
+                      className="flex-1 rounded-xl border border-white/10 bg-[#0d1418] px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:border-[#00a884] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 transition disabled:opacity-50"
                     />
                     <button
                       type="submit"
                       disabled={isAsking || !currentQuestion.trim()}
-                      className="flex items-center space-x-1.5 rounded-xl bg-[#00a884] px-4 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] disabled:opacity-40 disabled:cursor-not-allowed shadow-md shrink-0 cursor-pointer"
+                      className="flex items-center space-x-1.5 rounded-xl bg-[#00a884] px-4 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
                     >
                       {isAsking ? (
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>Thinking...</span>
+                          <span role="status">Thinking...</span>
                         </>
                       ) : (
                         <>
@@ -618,7 +622,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                     </button>
                   </div>
                   {qaError && (
-                    <p className="text-xs text-[#e2a0a0] font-medium pl-1">{qaError}</p>
+                    <p role="alert" className="text-sm text-[#e2a0a0] font-medium pl-1">{qaError}</p>
                   )}
                 </form>
               </section>
@@ -718,7 +722,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           {retryFirst && (
             <button
               onClick={onClose}
-              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-gray-300 hover:bg-white/10 transition"
+              className="min-h-11 rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
             >
               Back to chat
             </button>
@@ -730,39 +734,39 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                   setCertId(`0x${Date.now().toString(16).toUpperCase()}`);
                   setIsCertModalOpen(true);
                 }}
-                className="flex items-center space-x-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-bold text-[#d8bd86] hover:bg-white/[0.04] transition shadow-md active:scale-95 cursor-pointer"
+                className="flex min-h-11 items-center space-x-1.5 rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer"
               >
-                <Award className="h-4 w-4 text-[#d8bd86]" />
-                <span>Generate Defense Certificate</span>
+                <Award className="h-4 w-4" />
+                <span>Training certificate</span>
               </button>
             )}
             {retryFirst ? (
               <>
                 <button
                   onClick={onRestart}
-                  className="rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition"
+                  className="min-h-11 rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
                 >
                   <span>Choose another scenario</span>
                 </button>
                 <button
                   onClick={onRetry}
-                  className="flex items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] shadow-lg active:scale-95"
+                  className="flex min-h-11 items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Try this call again</span>
+                  <span>Try again</span>
                 </button>
               </>
             ) : (
               <>
                 <button
                   onClick={onClose}
-                  className="rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition"
+                  className="min-h-11 rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60"
                 >
                   Back to chat
                 </button>
                 <button
                   onClick={onRestart}
-                  className="flex items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] shadow-lg active:scale-95"
+                  className="flex min-h-11 items-center space-x-1.5 rounded-xl bg-[#00a884] px-5 py-2 text-xs font-bold text-black transition hover:bg-[#06cf9c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Choose another scenario</span>
