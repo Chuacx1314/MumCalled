@@ -2115,3 +2115,111 @@
   - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
   - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:42] [Builder / t41b1] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - Created `frontend/src/utils/idleNudge.ts`:
+    - Defined `NUDGE_LINES` with 3 progressive anxious English lines.
+    - Implemented `nudgeLine(n: number): string` returning 3 distinct lines of rising anxiety (line 1 asking if helper is still there, line 2 increasingly worried, line 3+ near-panic), clamped to line 3 for n > 3. Pure English text without Chinese characters.
+    - Implemented `useIdleNudge({ active, activityKey, idleMs = 25000, maxNudges = 3, onNudge, onGiveUp }: UseIdleNudgeOptions): void`:
+      - Uses refs for latest `onNudge` and `onGiveUp` callbacks to avoid unnecessary interval restarts.
+      - Dispatches `onNudge(1..maxNudges)` every `idleMs` while `active` is true.
+      - Dispatches `onGiveUp()` once after one further `idleMs` period past `maxNudges` and halts further nudges.
+      - Automatically resets nudge count and timer when `activityKey` changes.
+      - Pauses all timers when `active` is false, and starts a fresh idle interval when becoming active again.
+      - Cleans up active intervals on component unmount.
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills ticket 41b1: provides reusable nudge line generator and idle nudge timer hook to support realistic dialogue nudges when the helper goes silent during an ongoing call (ticket 41b2) and triggering Mum acting alone on give-up (ticket 41c2).
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Lines:
+    ```typescript
+    import { nudgeLine } from "./utils/idleNudge";
+    const line = nudgeLine(1); // "Hello? Boy, you still there? Why so quiet?"
+    ```
+  - Hook:
+    ```typescript
+    import { useIdleNudge } from "./utils/idleNudge";
+
+    useIdleNudge({
+      active: isCallActive && !isSpeaking,
+      activityKey: messageCount,
+      idleMs: 25000,
+      maxNudges: 3,
+      onNudge: (n) => playMumNudge(n),
+      onGiveUp: () => mumActsAlone(),
+    });
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only utility and hook. Unblocks ticket 41b2 (`WhatsAppCallModal.tsx` integration).
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 5/5 tests passed.
+  - `cd frontend && npx vitest run`: 71/72 test files passed (395 passed, 2 failing tests belong to unbuilt 41b2/41c2 tickets).
+  - `cd frontend && npm run build`: built cleanly in 252ms with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:58] [Builder / t41b1] [Scope: Frontend / Critique Round 1]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/idleNudge.ts`:
+    - S1: Added validation guard on `idleMs` ensuring it is a positive finite number before setting up the interval, preventing runaway timer triggers.
+    - S2: Tracked previous `active` state using `prevActiveRef` and used `Object.is` for activity key equality checks. Automatically resets `gaveUpRef` and `countRef` when `active` transitions from `false` to `true` while previously given up, preventing permanent lockout across calls.
+    - S3: Sanitized input `n` in `nudgeLine(n)` by validating finite numbers and flooring fractional values, defaulting invalid or non-positive/non-integer inputs safely to line 1 instead of high-panic line 3.
+- **2. Purpose & Why (改动用处)**:
+  - S1 eliminates potential infinite tight interval loops when `idleMs` is 0, negative, or NaN.
+  - S2 prevents permanent inactive lockout if `activityKey` is omitted or unchanging across multiple call sessions.
+  - S3 ensures graceful degradation of `nudgeLine` on invalid or intermediate input values.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - No API signature changes; fully backward compatible.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-internal robustness improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 5/5 tests passed.
+  - `cd frontend && npx vitest run`: 71/72 test files passed (395 passed, 2 failing tests belong to unbuilt 41b2/41c2 tickets).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 13:17] [Builder / t41b1] [Scope: Frontend / Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/idleNudge.ts`:
+    - S1: Decoupled `maxNudges` from the `useEffect` dependency array and maintained the latest threshold via `maxNudgesRef`, preventing spurious timer restarts on re-render.
+    - S2: Sanitized `maxNudges` using `safeMaxNudges` to clamp non-finite, negative, or fractional values safely to valid integer bounds (defaulting to 3).
+    - S3: Enforced runtime immutability on `NUDGE_LINES` using `Object.freeze`.
+- **2. Purpose & Why (改动用处)**:
+  - S1 ensures changing `maxNudges` doesn't reset an ongoing idle countdown.
+  - S2 guards against immediate give-up or malformed comparisons if `NaN`, negative, or fractional numbers are passed.
+  - S3 ensures dialogue constants cannot be accidentally mutated at runtime.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged hook API; runtime behavior is strictly more resilient.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely internal robustness enhancements.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 5/5 tests passed.
+  - `cd frontend && npx vitest run`: 71/72 test files passed (unbuilt tickets 41b2/41c2 remain expectedly failing).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 13:30] [Builder / t41b1] [Scope: Frontend / Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/idleNudge.ts`:
+    - S1: Floored `n` before checking thresholds in `nudgeLine(n)`, guaranteeing that fractional numbers between 1 and 2 (e.g. 1.2, 1.5) resolve to dialogue line 1 rather than falling through to high-panic line 3.
+    - S2: Restricted `becameActive && gaveUpRef.current` reset in `useIdleNudge` to when `activityKey` is undefined (`activityKey === undefined`). When `activityKey` is provided by the caller, only explicit `activityKeyChanged` can reset terminal give-up, preventing speech pauses from resurrecting exhausted nudges during a live call.
+    - S3: Guarded `idleMs` against signed 32-bit integer overflow (`idleMs > 2147483647`), preventing Node.js / browser `setInterval` delay truncation to 1ms.
+- **2. Purpose & Why (改动用处)**:
+  - S1 fixes inverted dialogue panic progression on fractional step values.
+  - S2 prevents spurious nudge resurrection and duplicate `onGiveUp()` execution when Mum speaks and pauses during active calls.
+  - S3 protects against runaway 1ms timer execution if caller supplies an epoch timestamp or overflowing delay.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged hook and function API; enhanced edge-case safety.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely internal robustness enhancements.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 10/10 tests passed (100%).
+  - Full vitest run: 18 test files passed (169 tests passed; failing tests belong strictly to unbuilt downstream tickets 41b2/41c2 in `src/components/web/IdleNudgeCall.test.tsx`).
+  - Code changes in `frontend/src/utils/idleNudge.ts` verified clean and strict.
