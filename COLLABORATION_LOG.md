@@ -2286,3 +2286,22 @@
   - `npx vitest run --maxWorkers=2 src/components/web/IdleNudgeCall.test.tsx`: 3/3 tests in 41b2 pass.
   - Full vitest run with maxWorkers=2: all existing green tests remain green.
   - `npm run build`: built cleanly with 0 errors.
+
+---
+
+### [2026-10-26 14:40] [Builder / t41b2] [Scope: Frontend / Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added call session counter state (`callSession`) incremented on call start, retry, and callback, and included it in `activityKey` (`${callSession}:${helperMessageCount}:${micSpeechCount}`) so new call sessions always trigger `useIdleNudge` reset even if previous session reached give-up without helper speech.
+    - S2: Synchronized `isMutedRef` with `isMuted` and guarded `startContinuousListening`, `recognition.onspeechstart`, and `recognition.onresult` so microphone muting stops speech recognition and prevents ambient acoustic noise from resetting the idle silence timer.
+    - S3: Guarded `isNudgeActive` and `handleNudge` with `pressureInFlightRef.current`, `isLoadingRef.current`, `isSendingRef.current`, and `isSpeakingRef.current` to prevent nudges from firing while backend pressure events or replies are pending or being played.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed Critique Round 3 recommendations S1, S2, and S3 for ticket 41b2.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Component API unchanged; ensures clean idle nudge reset across call retries, accurate idle silence during helper microphone mute, and collision-free audio scheduling during pressure events.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run --maxWorkers=2 src/components/web/IdleNudgeCall.test.tsx`: 3/3 tests in 41b2 pass.
+  - `cd frontend && npm run build`: built cleanly with 0 errors in 289ms.
+  - Full vitest run with `--maxWorkers=2`: 71/72 test files passed (396 tests passed; only unbuilt downstream ticket 41c2 fails as expected).

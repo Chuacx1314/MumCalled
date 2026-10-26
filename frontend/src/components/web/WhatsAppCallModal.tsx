@@ -142,6 +142,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 }) => {
   const [seconds, setSeconds] = React.useState(0);
   const [isMuted, setIsMuted] = React.useState(false);
+  const isMutedRef = React.useRef(isMuted);
   const [isSpeechUnsupported, setIsSpeechUnsupported] = React.useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = React.useState(true);
   const [isSpeaking, setIsSpeaking] = React.useState(false);
@@ -151,6 +152,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const [interimTranscript, setInterimTranscript] = React.useState("");
   const [isContinuousVoice, setIsContinuousVoice] = React.useState(false);
   const [micSpeechCount, setMicSpeechCount] = React.useState(0);
+  const [callSession, setCallSession] = React.useState(0);
   const recognitionRef = React.useRef<any>(null);
   const isListeningRef = React.useRef(false);
   const silenceTimerRef = React.useRef<any>(null);
@@ -431,6 +433,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     setInterimTranscript("");
   }, []);
 
+  React.useEffect(() => {
+    isMutedRef.current = isMuted;
+    if (isMuted) {
+      stopListening();
+    }
+  }, [isMuted, stopListening]);
+
   // Clean unmount safety
   React.useEffect(() => {
     return () => {
@@ -469,6 +478,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       clearAllCallTimers();
       stopListening();
       setMicSpeechCount(0);
+      setCallSession((s) => s + 1);
       if (hangupTimerRef.current) {
         clearTimeout(hangupTimerRef.current);
         hangupTimerRef.current = null;
@@ -489,6 +499,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         hangupTimerRef.current = null;
       }
       stopListening();
+      setMicSpeechCount(0);
+      setCallSession((s) => s + 1);
 
       // Append a system divider entry marking the gap between calls
       const now = new Date();
@@ -529,6 +541,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       stopListening();
       setSeconds(0);
       setMicSpeechCount(0);
+      setCallSession((s) => s + 1);
 
       const initialText = currentOpener;
 
@@ -573,7 +586,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   // Hands-free continuous live listening
   const startContinuousListening = React.useCallback((force: boolean = false) => {
-    if (!force && !continuousVoiceRef.current) return;
+    if (!force && (!continuousVoiceRef.current || isMutedRef.current)) return;
     if (isSpeakingRef.current || isLoadingRef.current || suggestHangupRef.current) return;
     if (statusRef.current !== "active") return;
 
@@ -610,12 +623,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       };
 
       recognition.onspeechstart = () => {
-        if (isSpeakingRef.current || isLoadingRef.current || statusRef.current !== "active") return;
+        if (isSpeakingRef.current || isLoadingRef.current || statusRef.current !== "active" || isMutedRef.current) return;
         setMicSpeechCount((c) => c + 1);
       };
 
       recognition.onresult = (event: any) => {
-        if (isSpeakingRef.current || isLoadingRef.current || statusRef.current !== "active") return;
+        if (isSpeakingRef.current || isLoadingRef.current || statusRef.current !== "active" || isMutedRef.current) return;
 
         let interim = "";
         let final = "";
@@ -816,6 +829,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       stopListening();
       setSeconds(0);
       setMicSpeechCount(0);
+      setCallSession((s) => s + 1);
       setIsConnectingOutgoing(false);
     }
   }, [status, isOutgoingCall, stopListening, startContinuousListening, currentOpener, callMode, currentPhase, isSpeakerOn, isMuted]);
@@ -1524,7 +1538,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     () => transcript.filter((t) => t.sender === "user").length,
     [transcript]
   );
-  const activityKey = `${helperMessageCount}:${micSpeechCount}`;
+  const activityKey = `${callSession}:${helperMessageCount}:${micSpeechCount}`;
 
   const isNudgeActive = Boolean(
     (status === "active" || status === "minimized") &&
@@ -1535,6 +1549,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     !isSpeaking &&
     !isLoading &&
     !isSendingRef.current &&
+    !pressureInFlightRef.current &&
     !isCrisisActive
   );
 
@@ -1543,6 +1558,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       if (
         mumHungUpRef.current ||
         isEndingCallRef.current ||
+        isSpeakingRef.current ||
+        isLoadingRef.current ||
+        isSendingRef.current ||
+        pressureInFlightRef.current ||
         (statusRef.current !== "active" && statusRef.current !== "minimized")
       ) {
         return;
