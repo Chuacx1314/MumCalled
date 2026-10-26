@@ -37,10 +37,13 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
   loss,
   countdownSeconds,
 }) => {
-  const urgency = getAlertUrgency(countdownSeconds);
+  const safeCountdown = Number.isFinite(countdownSeconds)
+    ? Math.max(0, countdownSeconds)
+    : 0;
+  const urgency = getAlertUrgency(safeCountdown);
   const urgencyColor = URGENCY_COLORS[urgency];
-  const formattedCountdown = formatGoldenCountdown(countdownSeconds);
-  const currentStage = goldenStageAt(countdownSeconds);
+  const formattedCountdown = formatGoldenCountdown(safeCountdown);
+  const currentStage = goldenStageAt(safeCountdown);
   const currentIndex = GOLDEN_STAGES.findIndex((s) => s.id === currentStage.id);
 
   const displayLoss = formatRM(loss);
@@ -92,14 +95,18 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
 
       {/* Training clock note and progress markers */}
       <div className="flex flex-col gap-1.5 pt-1.5 border-t border-[#ff4d4f33]">
-        <div className="flex items-center justify-end text-xs">
-          <span className="text-[10px] text-[#ff9b9b]/70">
+        <div className="flex items-center justify-end">
+          <span className="text-[10px] text-[#ff9b9b]/70 text-right">
             {TRAINING_CLOCK_NOTE}
           </span>
         </div>
 
         {/* Row of markers */}
-        <div className="flex items-center gap-1.5 w-full">
+        <div
+          role="group"
+          aria-label="Golden window stage progress"
+          className="flex items-center gap-1.5 w-full"
+        >
           {GOLDEN_STAGES.map((stage, idx) => {
             const isCurrent = stage.id === currentStage.id;
             const isPast = idx < currentIndex;

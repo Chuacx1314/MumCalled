@@ -2470,3 +2470,20 @@
   - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed.
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; the only failing test is unbuilt ticket 45 `src/utils/echoFloor.test.ts`).
   - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:30] [Builder / t44] [Scope: Frontend / EmergencyAlertBanner]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/EmergencyAlertBanner.tsx`:
+    - S1: Sanitized `countdownSeconds` using `Number.isFinite(countdownSeconds) ? Math.max(0, countdownSeconds) : 0` before computing urgency, formatted countdown, and current stage, preventing NaN/negative fallback desynchronization.
+    - S2: Added `role="group"` and `aria-label="Golden window stage progress"` to the markers wrapper element for WAI-ARIA step grouping compliance.
+    - S3: Removed redundant `text-xs` on the training note container and added `text-right` to the note text for robust alignment on narrow displays.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 44 critique round 1 recommendations (S1, S2, S3) to harden countdown input sanitization, improve accessibility grouping for assistive technology, and polish narrow-viewport text alignment.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `<EmergencyAlertBanner loss={lossAmount} countdownSeconds={countdownSeconds} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; only unbuilt ticket 45 fails).
+  - `cd frontend && npm run build`: built cleanly in 288ms with 0 errors.
