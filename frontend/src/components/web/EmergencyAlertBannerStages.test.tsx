@@ -1,33 +1,36 @@
-// Ticket 14b (call-realism). Written by the orchestrator; builders must not edit this file.
+// Tickets 14b and 44 (call-realism). Written by the orchestrator; builders must not edit this file.
+// 44: during the call the banner must not name what to do (that is the answer the debrief scores);
+// it keeps the loss, the countdown and unnamed progress markers.
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
 import { GOLDEN_STAGES, TRAINING_CLOCK_NOTE } from "../../utils/goldenStages";
 
-describe("EmergencyAlertBanner stages (14b)", () => {
-  it("shows the current stage label", () => {
-    const { rerender } = render(<EmergencyAlertBanner loss={1} countdownSeconds={3500} />);
-    expect(screen.getByTestId("alert-stage").textContent).toContain(GOLDEN_STAGES[0].label);
-    rerender(<EmergencyAlertBanner loss={1} countdownSeconds={2000} />);
-    expect(screen.getByTestId("alert-stage").textContent).toContain(GOLDEN_STAGES[1].label);
-    rerender(<EmergencyAlertBanner loss={1} countdownSeconds={600} />);
-    expect(screen.getByTestId("alert-stage").textContent).toContain(GOLDEN_STAGES[2].label);
-    rerender(<EmergencyAlertBanner loss={1} countdownSeconds={0} />);
-    expect(screen.getByTestId("alert-stage").textContent).toContain(GOLDEN_STAGES[3].label);
+describe("EmergencyAlertBanner stages (14b, 44)", () => {
+  it("never names a stage, at any point of the countdown (44)", () => {
+    for (const s of [3500, 2000, 600, 0]) {
+      const { container, unmount } = render(<EmergencyAlertBanner loss={1} countdownSeconds={s} />);
+      const html = container.innerHTML;
+      GOLDEN_STAGES.forEach((g) => {
+        expect(html).not.toContain(g.label);
+        expect(html).not.toContain(g.source);
+      });
+      expect(html).not.toMatch(/997/);
+      unmount();
+    }
   });
 
-  it("draws one labelled marker per stage, marking the current one", () => {
+  it("draws one unnamed marker per stage, marking the current one", () => {
     render(<EmergencyAlertBanner loss={1} countdownSeconds={2000} />);
     const markers = screen.getAllByTestId("golden-stage-marker");
     expect(markers).toHaveLength(GOLDEN_STAGES.length);
-    markers.forEach((m, i) => expect(m.getAttribute("aria-label")).toContain(GOLDEN_STAGES[i].label));
+    markers.forEach((m, i) => expect(m.getAttribute("aria-label")).toBe(`Stage ${i + 1} of ${GOLDEN_STAGES.length}`));
     expect(markers.map((m) => m.getAttribute("aria-current"))).toEqual([null, "step", null, null]);
   });
 
-  it("shows the training-clock note and the stage source", () => {
+  it("shows the training-clock note", () => {
     render(<EmergencyAlertBanner loss={1} countdownSeconds={600} />);
     expect(screen.getByText(TRAINING_CLOCK_NOTE)).toBeTruthy();
-    expect(screen.getByTestId("alert-stage").getAttribute("title")).toBe(GOLDEN_STAGES[2].source);
   });
 
   it("keeps the existing loss and countdown elements", () => {
