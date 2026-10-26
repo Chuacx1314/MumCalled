@@ -2305,3 +2305,24 @@
   - `cd frontend && npx vitest run --maxWorkers=2 src/components/web/IdleNudgeCall.test.tsx`: 3/3 tests in 41b2 pass.
   - `cd frontend && npm run build`: built cleanly with 0 errors in 289ms.
   - Full vitest run with `--maxWorkers=2`: 71/72 test files passed (396 tests passed; only unbuilt downstream ticket 41c2 fails as expected).
+
+---
+
+### [2026-10-26 14:58] [Builder / t41c2] [Scope: Frontend / WhatsAppCallModal & API]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/services/api.ts`:
+    - Added `mumActsAlone(callId: string, t_ms: number = 0): Promise<CallTurnResponse>` targeting `POST /api/calls/{callId}/acts-alone`.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Added `actedAloneRef` guard to ensure Mum acts alone only once per call session, and reset it on call teardown/init.
+    - Updated `isNudgeActive` to check `!actedAloneRef.current`.
+    - Wired `handleGiveUp` in `useIdleNudge` onGiveUp to call `mumActsAlone(callId, t_ms)`, record and append her reply to the transcript, process call events via `applyCallEvents` (rendering bank SMS alert and updating loss/crisis state), set panic emotional state, and trigger `hangUpAfterMumSpeaks(reply, panickedEmotion)` to smoothly end the call and transition to debrief.
+- **2. Purpose & Why (改动用处)**:
+  - Implemented ticket 41c2: when the helper ignores all 3 idle nudges during a call, Mum acts alone, takes the bait, suffers the scam loss, and hangs up so the debrief accurately captures the outcome.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `mumActsAlone(callId, t_ms)` can be called directly or via `useIdleNudge`'s `onGiveUp` callback.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Consumes existing backend endpoint `POST /api/calls/{id}/acts-alone`. No backend contract changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/IdleNudgeCall.test.tsx`: 4/4 tests pass (including 41c2 describe block).
+  - `cd frontend && npm run build`: built cleanly with 0 errors in 290ms.
+  - Full vitest run with `--maxWorkers=2`: 72/72 test files passed (397/397 tests passed).

@@ -599,6 +599,24 @@ export async function sendCallMessage(
   return res.json();
 }
 
+export async function mumActsAlone(
+  callId: string,
+  t_ms: number = 0
+): Promise<CallTurnResponse> {
+  const res = await fetch(`${API_BASE}/api/calls/${callId}/acts-alone`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ t_ms }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Mum acts alone failed: ${res.status}`);
+  }
+
+  return res.json();
+}
+
 export interface PressureEventItem {
   id: string;
   kind: "sms" | "email" | "call_waiting";

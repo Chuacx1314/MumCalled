@@ -33,7 +33,7 @@ import { audioManager } from "../../utils/audioEffects";
 import { stripAudioTags } from "../../utils/audioTags";
 import { createBargeInDetector, truncateSpoken } from "../../utils/bargeIn";
 import { createSpeechQueue } from "../../utils/speechQueue";
-import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, type ChatMessageItem } from "../../services/api";
+import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, mumActsAlone, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem, CallEvent, CallState, PressureEventItem } from "../../services/api";
 import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
@@ -376,6 +376,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const hangupTimerRef = React.useRef<any>(null);
   // Set once Mum has hung up herself; guards against a second end (helper or speech callback).
   const mumHungUpRef = React.useRef(false);
+  const actedAloneRef = React.useRef(false);
   const mumHangUpTimerRef = React.useRef<any>(null);
   // Reason from Mum's call_ended event, used when the call is logged as ended by the victim.
   const mumEndReasonRef = React.useRef<string>("hangup");
@@ -467,6 +468,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     if (status === "hidden") {
       isEndingCallRef.current = false;
       mumHungUpRef.current = false;
+      actedAloneRef.current = false;
       if (mumHangUpTimerRef.current) {
         clearTimeout(mumHangUpTimerRef.current);
         mumHangUpTimerRef.current = null;
@@ -533,6 +535,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setPressureCards([]);
       isEndingCallRef.current = false;
       mumHungUpRef.current = false;
+      actedAloneRef.current = false;
       clearAllCallTimers();
       if (hangupTimerRef.current) {
         clearTimeout(hangupTimerRef.current);
@@ -837,6 +840,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   const handleAcceptCall = () => {
     mumHungUpRef.current = false;
+    actedAloneRef.current = false;
     globalEventLogger.startSession(Date.now(), callId);
     globalEventLogger.recordMessage("mum", currentOpener, 0);
     onAccept();
@@ -1546,6 +1550,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     !suggestHangup &&
     !mumHungUpRef.current &&
     !isEndingCallRef.current &&
+    !actedAloneRef.current &&
     !isSpeaking &&
     !isLoading &&
     !isSendingRef.current &&
@@ -1604,9 +1609,50 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     [isChatDrawerOpen, isSpeakerOn, stopListening, safeSetTimeout, startContinuousListening]
   );
 
-  const handleGiveUp = React.useCallback(() => {
-    // Ticket 41c2 will handle Mum acting alone (no-op for 41b2)
-  }, []);
+  const handleGiveUp = React.useCallback(async () => {
+    if (
+      !callId ||
+      actedAloneRef.current ||
+      mumHungUpRef.current ||
+      isEndingCallRef.current
+    ) {
+      return;
+    }
+    actedAloneRef.current = true;
+    stopListening();
+    try {
+      const res = await mumActsAlone(callId, (secondsRef.current || 0) * 1000);
+      const reply = res?.reply;
+      const nowTime = formatTimer(secondsRef.current + 1);
+      if (reply) {
+        globalEventLogger.recordMessage("mum", reply, (secondsRef.current + 1) * 1000);
+        appendTranscript([{ sender: "mum", text: reply, time: nowTime }]);
+      }
+      applyCallEvents(res?.events, res?.state);
+
+      if (!isChatDrawerOpen) {
+        setHasNewMessagePing(true);
+      }
+
+      const panickedEmotion =
+        (res?.state?.mood ? mapMoodToEmotionalState(res.state.mood) : undefined) ||
+        "PANIC_MAX";
+      emotionalStateRef.current = panickedEmotion;
+      setEmotionalState(panickedEmotion);
+      lastKnownMoodRef.current = "panicked";
+
+      setSuggestHangup(true);
+      suggestHangupRef.current = true;
+
+      if (reply) {
+        hangUpAfterMumSpeaks(reply, panickedEmotion);
+      } else {
+        endCallByMum();
+      }
+    } catch (err) {
+      console.error("Mum acts alone failed:", err);
+    }
+  }, [callId, isChatDrawerOpen, stopListening]);
 
   useIdleNudge({
     active: isNudgeActive,
