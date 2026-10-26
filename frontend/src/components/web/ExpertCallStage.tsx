@@ -82,12 +82,17 @@ export function ExpertCallStage({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth" });
-  }, [messages]);
+    if (messages && messages.length > 0) {
+      messagesEndRef.current?.scrollIntoView?.({
+        behavior: isReducedMotion ? "auto" : "smooth",
+      });
+    }
+  }, [messages?.length, isReducedMotion]);
 
   const cameraStyle: React.CSSProperties = {
     ...toCameraTransformStyle(camera),
     transition: isReducedMotion ? "none" : "transform 900ms cubic-bezier(.2,.8,.2,1)",
+    willChange: isReducedMotion ? "auto" : "transform",
   };
 
   return (
@@ -99,25 +104,25 @@ export function ExpertCallStage({
       {/* 1. Camera Layer */}
       <div
         data-testid="camera-layer"
-        className="flex-1 min-w-0 h-full flex flex-col overflow-hidden"
+        className="flex-1 min-w-0 min-h-0 md:h-full flex flex-col overflow-hidden"
         style={cameraStyle}
       >
         {/* Call Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-[#111b21] border-b border-[#202c33] shrink-0 z-10">
           <div className="flex items-center space-x-3">
             <div className="relative flex items-center justify-center">
-              {phase === "ringing" && (
+              {phase === "ringing" && !isReducedMotion && (
                 <span
-                  className="absolute -inset-1 rounded-full border-2 border-[#00a884] animate-ping opacity-75"
+                  className="absolute -inset-1 rounded-full border-2 border-[#00a884] animate-ping motion-reduce:animate-none opacity-75"
                   aria-hidden="true"
                 />
               )}
               <div
                 className={`relative flex h-10 w-10 items-center justify-center rounded-full bg-[#128C7E] text-white shadow ${
-                  phase === "ringing" ? "ring-2 ring-[#00a884]/60 animate-pulse" : ""
+                  phase === "ringing" ? `ring-2 ring-[#00a884]/60 ${isReducedMotion ? "" : "animate-pulse"}` : ""
                 }`}
               >
-                <User className="h-5 w-5" />
+                <User className="h-5 w-5" aria-hidden="true" />
               </div>
             </div>
             <div className="flex flex-col">
@@ -138,7 +143,7 @@ export function ExpertCallStage({
               data-spot="call-accept"
               className="flex h-10 w-10 items-center justify-center rounded-full bg-[#00a884] text-white shadow-md transition hover:bg-[#02906f] active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <Phone className="h-5 w-5 fill-current" />
+              <Phone className="h-5 w-5 fill-current" aria-hidden="true" />
             </button>
           )}
         </div>

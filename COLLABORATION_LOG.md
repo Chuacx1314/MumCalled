@@ -1517,3 +1517,19 @@
   - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `git diff --check`: 0 whitespace/LF warnings.
+### [2026-10-26 09:22] [Builder / t39f4-refine-1] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - Refined `frontend/src/components/web/ExpertCallStage.tsx` per critique round 1 (S1, S2, S3):
+    - S1: Call log auto-scroll is now guarded by `messages && messages.length > 0`, honors `prefers-reduced-motion` with `behavior: isReducedMotion ? "auto" : "smooth"`, and tracks `[messages?.length, isReducedMotion]`.
+    - S2: Ringing avatar pulse and ping animations respect `prefers-reduced-motion` (ping omitted and pulse omitted when reduced motion active), and added `aria-hidden="true"` to decorative `User` and `Phone` icons.
+    - S3: Added `willChange: isReducedMotion ? "auto" : "transform"` to camera layer style and updated camera layer container classes with `min-h-0 md:h-full` to prevent flexbox clipping on mobile.
+- **2. Purpose & Why (改动用处)**:
+  - Adhere to WCAG motion preferences, optimize GPU composition during zoom/pan transforms, and prevent unwanted scroll jumps on mount.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Same API surface on `ExpertCallStage`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
