@@ -31,7 +31,7 @@ import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
 import { stripAudioTags } from "../../utils/audioTags";
-import { createBargeInDetector, truncateSpoken } from "../../utils/bargeIn";
+import { createBargeInDetector, echoFloorFrom, truncateSpoken } from "../../utils/bargeIn";
 import { createSpeechQueue } from "../../utils/speechQueue";
 import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, mumActsAlone, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
@@ -1558,16 +1558,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           const level = Math.sqrt(sum / buf.length);
           const tMs = performance.now() - startedAt;
 
-          // First 400 ms of playback: learn the echo of Mum's own voice (median x 1.3).
+          // First 800 ms of playback: learn the echo floor from Mum's own voice.
           if (!floorSet) {
-            if (tMs < 400) {
+            if (tMs < 800) {
               openingLevels.push(level);
               return;
             }
             floorSet = true;
-            const sorted = [...openingLevels].sort((a, b) => a - b);
-            const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
-            detector.setEchoFloor(1.3 * median);
+            detector.setEchoFloor(echoFloorFrom(openingLevels));
           }
 
           if (detector.push(level, tMs)) {

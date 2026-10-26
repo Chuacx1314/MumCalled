@@ -2453,3 +2453,22 @@
 - **5. Verification & Tests (测试状态)**:
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/73 test files passed (408/408 tests passed).
   - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:20] [Builder / t45] [Scope: Frontend / Call Realism & Barge-In]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts`:
+    - Implemented `echoFloorFrom(levels: number[]): number` to compute the echo floor from the 90th percentile of valid non-negative mic levels multiplied by 1.5 (returning 0 for empty or silent input, never negative).
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Replaced the median x 1.3 echo floor calculation with `echoFloorFrom(openingLevels)`.
+    - Extended the opening echo floor learning period from 400 ms to 800 ms.
+- **2. Purpose & Why (改动用处)**:
+  - Ticket 45: When Mum's audio starts late or quiet (e.g. "Hello?"), learning the echo floor via median x 1.3 over the first 400 ms set the gate too low, causing her own louder words ("Hello? Ah—") playing from speakers to trigger self-echo barge-in and cut off her own speech. Learning the echo floor via `echoFloorFrom` over the first 800 ms ensures the gate is at least as loud as the loudest sustained echo without false triggers.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `echoFloorFrom(levels)` accepts an array of mic level RMS numbers and returns the floor gate level.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/echoFloor.test.ts`: 3/3 tests pass.
+  - `npx vitest run src/utils/bargeIn.test.ts`: 7/7 tests pass.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files pass (409/411 tests pass; 1 failure is unbuilt ticket 44 EmergencyAlertBannerStages.test.tsx).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.

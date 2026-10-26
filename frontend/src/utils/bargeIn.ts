@@ -45,6 +45,24 @@ export function createBargeInDetector({ threshold, minMs }: BargeInDetectorOptio
 }
 
 /**
+ * Learns an echo floor from opening mic levels so Mum's own voice from speakers
+ * does not trigger a barge-in.
+ * Returns at least the loudest sustained echo (90th percentile x 1.5; 0 for empty/silent input, never negative).
+ */
+export function echoFloorFrom(levels: number[]): number {
+  if (!levels || levels.length === 0) return 0;
+  const valid = levels
+    .filter((v) => typeof v === "number" && Number.isFinite(v))
+    .map((v) => Math.max(0, v));
+  if (valid.length === 0) return 0;
+  const sorted = valid.sort((a, b) => a - b);
+  if (sorted[sorted.length - 1] === 0) return 0;
+  const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9));
+  const p90 = sorted[idx];
+  return Math.max(0, p90 * 1.5);
+}
+
+/**
  * The part of a spoken line the listener actually heard, ending in a dash.
  * fractionPlayed >= 1 returns the full text unchanged. At least one word is kept.
  */
