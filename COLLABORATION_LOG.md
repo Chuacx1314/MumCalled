@@ -1817,3 +1817,24 @@
   - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
   - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:12] [Builder / t41a1] [Scope: Backend / Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `backend/app/agents/victim_agent.py`:
+    - S1: Stripped markdown code fences (` ```json `) in `process_call_turn` when handling stringified raw responses and supported root-level single tool call objects (`{"name": ...}`).
+    - S2: Conditioned lookahead `system_instruction` prompt rebuild strictly under `if not reply_text and tool_calls:` to eliminate redundant re-renders on standard turns, and accepted direct bare string arguments for `set_mood` (`"calm"` / `"calmer"` / etc.). Also guarded all dictionary access across tool handlers against non-dict arguments.
+    - S3: Updated Rule 1 in `build_system_prompt` from "panicked victim" to "victim" to prevent contradiction with calmed moods and Rule 5, and used defensive `getattr(call_state, "mood", "panicked")` in the `=== CURRENT MOOD ===` section.
+- **2. Purpose & Why (改动用处)**:
+  - S1 prevents Mum from speaking raw markdown fence syntax when models return fenced JSON, and ensures single root tool call structures are parsed.
+  - S2 eliminates unnecessary CPU overhead on every normal conversational turn and prevents valid single-string tool arguments from being rejected.
+  - S3 removes persona prompt contradictions when Mum's mood calms down, and guards against `AttributeError` on legacy or mock `CallState` instances.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal prompt and tool argument parser enhancements; no change to external API endpoints.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Mum agent dialogue is more coherent and tool parsing is more resilient to varying LLM output formats.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
+  - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
+  - `git diff --check`: 0 whitespace/LF warnings.

@@ -133,7 +133,7 @@ class VictimAgent:
 You speak natural English with light colloquial Manglish expressions ("Aiyo", "lah", "lor", "mah", "alamak", "die already"). Keep your spoken lines short (1 to 2 punchy sentences, under 30 words total).
 
 CRITICAL CONVERSATION RULES:
-1. You are the panicked victim seeking guidance from your child. You NEVER tell the helper what to do, never give solutions, and never unprompted ask them to dial 997 or activate the kill switch.
+1. You are the victim seeking guidance from your child. You NEVER tell the helper what to do, never give solutions, and never unprompted ask them to dial 997 or activate the kill switch.
 2. English with light Manglish only. No Chinese characters.
 3. You have tools:
    - set_mood(mood): Call set_mood EVERY turn. Valid moods: "panicked", "anxious", "calmer", "calm". You start panicked. Calm, clear advice lowers your mood one step (panicked -> anxious -> calmer -> calm). Pressure, rudeness, or confusion raises it.
@@ -148,7 +148,7 @@ CRITICAL CONVERSATION RULES:
 {voice_rule}
 
 === CURRENT MOOD ===
-Your current mood is: {call_state.mood}
+Your current mood is: {getattr(call_state, "mood", "panicked")}
 
 === CHARACTER PROFILE ===
 {scenario.victim_persona}
@@ -240,38 +240,49 @@ Your current mood is: {call_state.mood}
             reply_text = getattr(raw_response, "text", None) or ""
         elif isinstance(raw_response, str):
             cleaned = raw_response.strip()
+            if cleaned.startswith("```"):
+                cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+                cleaned = re.sub(r"\s*```$", "", cleaned).strip()
             # If model output raw JSON format
             if cleaned.startswith("{") and cleaned.endswith("}"):
                 try:
                     data = json.loads(cleaned)
-                    if "reply" in data:
-                        reply_text = str(data["reply"])
+                    if "reply" in data or "text" in data:
+                        reply_text = str(data.get("reply") or data.get("text") or "")
                     if "tool_calls" in data and isinstance(data["tool_calls"], list):
                         for tc in data["tool_calls"]:
                             tool_calls.append(ToolCall(name=tc.get("name", ""), arguments=tc.get("arguments", tc.get("args", {}))))
+                    elif "name" in data and isinstance(data["name"], str):
+                        tool_calls.append(ToolCall(name=data["name"], arguments=data.get("arguments", data.get("args", {}))))
                 except Exception:
                     reply_text = cleaned
             else:
                 reply_text = cleaned
 
-        # Update mood and refresh system prompt before fallback speech generation
-        for tc in tool_calls:
-            if tc.name == "set_mood":
-                tc_args = tc.arguments or {}
-                if isinstance(tc_args, str):
-                    try:
-                        tc_args = json.loads(tc_args)
-                    except Exception:
-                        tc_args = {}
-                if isinstance(tc_args, dict):
-                    mood_val = tc_args.get("mood")
+        if not reply_text and tool_calls:
+            # Update mood and refresh system prompt before fallback speech generation
+            for tc in tool_calls:
+                if tc.name == "set_mood":
+                    tc_args = tc.arguments or {}
+                    if isinstance(tc_args, str):
+                        try:
+                            tc_parsed = json.loads(tc_args)
+                            if isinstance(tc_parsed, (dict, str)):
+                                tc_args = tc_parsed
+                        except Exception:
+                            pass
+                    if isinstance(tc_args, dict):
+                        mood_val = tc_args.get("mood")
+                    elif isinstance(tc_args, str):
+                        mood_val = tc_args
+                    else:
+                        mood_val = None
                     norm_val = mood_val.strip().lower() if isinstance(mood_val, str) else None
                     if norm_val in {"panicked", "anxious", "calmer", "calm"}:
                         call_state.mood = norm_val
                         system_instruction = cls.build_system_prompt(scenario, call_state)
                         break
 
-        if not reply_text and tool_calls:
             # Attempt to get spoken reply if model returned only tool calls
             try:
                 follow_msgs = list(llm_messages) + [
@@ -302,12 +313,14 @@ Your current mood is: {call_state.mood}
             args = tc.arguments or {}
             if isinstance(args, str):
                 try:
-                    args = json.loads(args)
+                    parsed_args = json.loads(args)
+                    if isinstance(parsed_args, (dict, str)):
+                        args = parsed_args
                 except Exception:
-                    args = {}
+                    pass
 
             if name == "reveal_fact":
-                fact_id = args.get("fact_id")
+                fact_id = args.get("fact_id") if isinstance(args, dict) else None
                 fact_obj = next((f for f in facts if f.id == fact_id), None)
                 if fact_obj:
                     if fact_id not in call_state.disclosed_facts:
@@ -327,7 +340,7 @@ Your current mood is: {call_state.mood}
                     ))
 
             elif name == "send_sms":
-                evidence_id = args.get("evidence_id")
+                evidence_id = args.get("evidence_id") if isinstance(args, dict) else None
                 ev_obj = next((e for e in scenario.evidence if e.id == evidence_id), None)
                 if ev_obj:
                     ev_dict = ev_obj.model_dump() if hasattr(ev_obj, "model_dump") else ev_obj.dict()
@@ -346,7 +359,12 @@ Your current mood is: {call_state.mood}
                     ))
 
             elif name == "set_mood":
-                mood_arg = args.get("mood") if isinstance(args, dict) else None
+                if isinstance(args, dict):
+                    mood_arg = args.get("mood")
+                elif isinstance(args, str):
+                    mood_arg = args
+                else:
+                    mood_arg = None
                 norm_mood = mood_arg.strip().lower() if isinstance(mood_arg, str) else None
                 if norm_mood in {"panicked", "anxious", "calmer", "calm"}:
                     call_state.mood = norm_mood
@@ -359,7 +377,7 @@ Your current mood is: {call_state.mood}
                     ))
 
             elif name == "end_call":
-                reason = args.get("reason", "Call ended")
+                reason = args.get("reason", "Call ended") if isinstance(args, dict) else "Call ended"
                 call_state.ended = True
                 events.append(CallEvent(
                     type="call_ended",
@@ -369,7 +387,7 @@ Your current mood is: {call_state.mood}
                 ))
 
             elif name == "take_action":
-                action_id = args.get("action_id")
+                action_id = args.get("action_id") if isinstance(args, dict) else None
                 act_obj = next((a for a in scenario.actions if a.id == action_id), None)
                 if act_obj:
                     if action_id not in call_state.actions_taken:
