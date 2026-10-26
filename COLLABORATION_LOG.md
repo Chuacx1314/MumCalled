@@ -2158,3 +2158,25 @@
   - `cd frontend && npx vitest run`: 71/72 test files passed (395 passed, 2 failing tests belong to unbuilt 41b2/41c2 tickets).
   - `cd frontend && npm run build`: built cleanly in 252ms with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:58] [Builder / t41b1] [Scope: Frontend / Critique Round 1]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/idleNudge.ts`:
+    - S1: Added validation guard on `idleMs` ensuring it is a positive finite number before setting up the interval, preventing runaway timer triggers.
+    - S2: Tracked previous `active` state using `prevActiveRef` and used `Object.is` for activity key equality checks. Automatically resets `gaveUpRef` and `countRef` when `active` transitions from `false` to `true` while previously given up, preventing permanent lockout across calls.
+    - S3: Sanitized input `n` in `nudgeLine(n)` by validating finite numbers and flooring fractional values, defaulting invalid or non-positive/non-integer inputs safely to line 1 instead of high-panic line 3.
+- **2. Purpose & Why (改动用处)**:
+  - S1 eliminates potential infinite tight interval loops when `idleMs` is 0, negative, or NaN.
+  - S2 prevents permanent inactive lockout if `activityKey` is omitted or unchanging across multiple call sessions.
+  - S3 ensures graceful degradation of `nudgeLine` on invalid or intermediate input values.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - No API signature changes; fully backward compatible.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-internal robustness improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 5/5 tests passed.
+  - `cd frontend && npx vitest run`: 71/72 test files passed (395 passed, 2 failing tests belong to unbuilt 41b2/41c2 tickets).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
