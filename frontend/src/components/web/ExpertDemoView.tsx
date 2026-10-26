@@ -41,6 +41,17 @@ function playerReducer(
   if (action.type === "load") {
     return initialExpertPlayer(action.steps);
   }
+  if (state.status === "done") {
+    if (action.type === "resume") {
+      if (state.steps.length === 0) return state;
+      const index = state.index >= state.steps.length - 1 ? 0 : state.index;
+      return { ...state, index, status: "playing" };
+    }
+    if (action.type === "prev") {
+      if (state.steps.length === 0) return state;
+      return { ...state, index: Math.max(0, state.index - 1), status: "playing" };
+    }
+  }
   return expertPlayerReducer(state, action);
 }
 
@@ -286,9 +297,19 @@ export function ExpertDemoView({
     };
   }, []);
 
-  // Fetch expert script on mount
+  // Fetch expert script on mount / scenarioId change
   useEffect(() => {
     let active = true;
+    setStagePhase("ringing");
+    setTakeoverPhase("ringing");
+    setElapsedSec(0);
+    setCallMessages([]);
+    setStepRevision(0);
+    expertGreetedRef.current = false;
+    mumGreetedRef.current = false;
+    stepMessagesAddedRef.current.clear();
+    mumMessagesAddedRef.current.clear();
+
     fetchExpertScript(scenarioId, helperTimelineRef.current)
       .then((data) => {
         if (active && data?.steps) {
@@ -515,12 +536,18 @@ export function ExpertDemoView({
       audioManager.stopSpeaking();
       dispatch({ type: "pause" });
     } else {
+      if (state.status === "done") {
+        setStepRevision((r) => r + 1);
+        stepMessagesAddedRef.current.clear();
+        mumMessagesAddedRef.current.clear();
+      }
       dispatch({ type: "resume" });
     }
   };
 
   const handlePrev = () => {
-    if (takeover && stagePhase === "connected" && takeoverPhase !== "steps") {
+    if (takeover && takeoverPhase !== "steps") {
+      setStagePhase("connected");
       setTakeoverPhase("steps");
     }
     setStepRevision((r) => r + 1);
@@ -531,7 +558,8 @@ export function ExpertDemoView({
   };
 
   const handleNext = () => {
-    if (takeover && stagePhase === "connected" && takeoverPhase !== "steps") {
+    if (takeover && takeoverPhase !== "steps") {
+      setStagePhase("connected");
       setTakeoverPhase("steps");
     }
     setStepRevision((r) => r + 1);

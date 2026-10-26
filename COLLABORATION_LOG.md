@@ -1802,3 +1802,21 @@
   - `cd frontend && npx vitest run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 11:05] [Builder / t39f6-refine-2] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertDemoView.tsx` per critique round 2 (S1, S2, S3):
+    - S1: Intercepted `"resume"` and `"prev"` in `playerReducer` when `state.status === "done"`. When resuming from completion, resets `index: 0` and sets `status: "playing"`; when going prev from completion, decrements index and sets `status: "playing"`. In `handleTogglePlay`, increments `stepRevision` and clears `stepMessagesAddedRef` and `mumMessagesAddedRef` on restart from done to allow clean restart from step 0.
+    - S2: In `handlePrev` and `handleNext`, broadened the pre-step check to `takeover && takeoverPhase !== "steps"` to set `stagePhase("connected")` and `takeoverPhase("steps")`, preventing step index advancement in the background while leaving the call unaccepted during ringing.
+    - S3: Reset all takeover state (`stagePhase`, `takeoverPhase`, `elapsedSec`, `callMessages`, `stepRevision`) and tracking refs (`expertGreetedRef`, `mumGreetedRef`, `stepMessagesAddedRef`, `mumMessagesAddedRef`) inside the `useEffect([scenarioId])` hook upon scenario switch to avoid cross-scenario state leakage.
+- **2. Purpose & Why**:
+  - Unfreezes walkthrough playback and step navigation from completion status, ensures Next/Prev during ringing cleanly enters connected steps without skipping steps, and cleanses takeover call state when loading different scenarios.
+- **3. How to Use / Usage**:
+  - Unchanged API surface on `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertTakeover.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 6/6 passed (100%).
+  - `cd frontend && npx vitest run Expert`: 51/51 passed across 12 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build` in 278ms).
+  - `git diff --check`: 0 whitespace/LF warnings.
