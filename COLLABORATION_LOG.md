@@ -1749,3 +1749,93 @@
   - `npx vitest run src/components/web/MockBrowserModal.test.tsx`: 62/62 passed (100%).
   - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 10:42] [Builder / t39f6] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/services/api.ts`:
+    - Added optional `mum?: string | null;` field to `ExpertStep` interface.
+  - `frontend/src/components/web/DebriefModal.tsx`:
+    - Updated `<ExpertDemoView ...>` invocation to pass `takeover` flag for expert golden path walkthrough replays.
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - Added optional `takeover?: boolean` (default `false`) and `timing?: Partial<ActionRunnerTiming>` props.
+    - Wired takeover flow into `ExpertCallStage`:
+      1. Ringing phase: displays incoming WhatsApp voice call from Mum with ghost cursor running `[{ kind: "click", spot: "call-accept" }]`. Clicking Accept transitions phase to connected and starts elapsed seconds counter.
+      2. Connected greetings: Expert greets Mum ("Hello Mum, it's me. Stay on the line, don't press anything.") with role 'expert' and adds message to call log; on end, Mum replies ("Boy? Aiyo, they said my account will be frozen!") in her voice (`emotionalState: 'DISTRESSED'`) and adds message to call log; on end, steps execution starts.
+      3. Steps execution: For each step, speaks `step.say` with role 'expert', adds message to call log, and runs `actionsForStep(step)` with `runKey = state.index` in parallel. Children renders `MockBrowserView` with `recordEvents={false}` when `step.tool` exists, else the caption card. Stage spot and caption receive runner focus spot and step caption.
+      4. Step completion: When both the expert line ends and action runner completes, if `step.mum` is provided, speaks Mum's reaction in her voice (`emotionalState: 'DISTRESSED'`), adds message to call log, and then dispatches `lineEnded`; otherwise dispatches `lineEnded` directly.
+      5. Pause & interruption handling: Pausing stops the action runner and drops pending Mum reactions, preventing premature step advancement. Next and Previous controls cleanly restart the runner via `runKey` and reset step speech. Non-takeover walkthrough behavior remains completely unchanged.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39f6 (Wire the takeover into Watch the expert): replaces plain text step walkthroughs with an interactive, convincing WhatsApp voice call takeover where the expert speaks to Mum and uses the ghost cursor to control tools, type queries, and spotlight results.
+- **3. How to Use / Usage**:
+  ```tsx
+  <ExpertDemoView
+    scenarioId="pos_laju_fpx"
+    helperTimeline={eventLog ?? []}
+    onClose={() => setIsExpertDemoOpen(false)}
+    takeover
+    timing={{ moveMs: 650, clickMs: 260, charMs: 70, zoomMs: 900, waitSpotMs: 4000 }}
+  />
+  ```
+- **4. Impact on the other side**:
+  - None. Default behavior when `takeover` is omitted or false retains the original walkthrough for existing tests and consumers.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertTakeover.test.tsx`: 5/5 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/DebriefWatchExpert.test.tsx`: 1/1 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 10:50] [Builder / t39f6-refine-1] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertDemoView.tsx` per critique round 1 (S1, S2, S3):
+    - S1: Added `stepRevision` state incremented on `handlePrev` and `handleNext`. Included `stepRevision` in `runnerKey` (`${state.index}-${stepRevision}`) and in the step execution `useEffect` dependencies, ensuring boundary or repeated navigation properly re-triggers action runner execution and speech instead of freezing playback.
+    - S2: Added transition to `setTakeoverPhase("steps")` inside `handlePrev` and `handleNext` when `takeover && stagePhase === "connected" && takeoverPhase !== "steps"`, preventing skipping greetings from trapping the takeover in the greeting phase indefinitely.
+    - S3: Tracked Mum's added dialogue via `mumMessagesAddedRef` set, preventing duplicate entries in `callMessages` across pause/resume or ask interrupts. Added cleanup return in Phase 2 greetings `useEffect` (`audioManager.stopSpeaking()`) to cleanly cancel greeting audio on component unmount or state transitions.
+- **2. Purpose & Why**:
+  - Eliminates playback freeze at step boundaries, allows skipping greetings directly into step execution without deadlocking, prevents dialogue log duplication on pause/resume, and ensures robust audio cleanup.
+- **3. How to Use / Usage**:
+  - Unchanged API surface on `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertTakeover.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 6/6 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 11:05] [Builder / t39f6-refine-2] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertDemoView.tsx` per critique round 2 (S1, S2, S3):
+    - S1: Intercepted `"resume"` and `"prev"` in `playerReducer` when `state.status === "done"`. When resuming from completion, resets `index: 0` and sets `status: "playing"`; when going prev from completion, decrements index and sets `status: "playing"`. In `handleTogglePlay`, increments `stepRevision` and clears `stepMessagesAddedRef` and `mumMessagesAddedRef` on restart from done to allow clean restart from step 0.
+    - S2: In `handlePrev` and `handleNext`, broadened the pre-step check to `takeover && takeoverPhase !== "steps"` to set `stagePhase("connected")` and `takeoverPhase("steps")`, preventing step index advancement in the background while leaving the call unaccepted during ringing.
+    - S3: Reset all takeover state (`stagePhase`, `takeoverPhase`, `elapsedSec`, `callMessages`, `stepRevision`) and tracking refs (`expertGreetedRef`, `mumGreetedRef`, `stepMessagesAddedRef`, `mumMessagesAddedRef`) inside the `useEffect([scenarioId])` hook upon scenario switch to avoid cross-scenario state leakage.
+- **2. Purpose & Why**:
+  - Unfreezes walkthrough playback and step navigation from completion status, ensures Next/Prev during ringing cleanly enters connected steps without skipping steps, and cleanses takeover call state when loading different scenarios.
+- **3. How to Use / Usage**:
+  - Unchanged API surface on `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertTakeover.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 6/6 passed (100%).
+  - `cd frontend && npx vitest run Expert`: 51/51 passed across 12 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build` in 278ms).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 11:18] [Builder / t39f6-refine-3] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertDemoView.tsx` per critique round 3 (S1, S2, S3):
+    - S1: In `handleTogglePlay`, when restarting from `state.status === "done"`, reset `elapsedSec` to 0 and restore `callMessages` to the initial connected greeting dialogue, avoiding transcript message duplication and continuous timer carry-over across replays.
+    - S2: In `playerReducer`, intercepted `action.type === "next"` when `state.status === "done"` to advance or wrap to step 0 and transition `status: "playing"`. In `handleNext`, reset `elapsedSec`, restored greeting `callMessages`, and cleared message tracking sets when navigating forward from the completed final step to start a fresh replay cycle.
+    - S3: Added a `window` `keydown` listener in a `useEffect` hook to dismiss the modal dialog (`onClose()`) when the user presses the `Escape` key, adhering to W3C WAI-ARIA modal dialog accessibility patterns.
+- **2. Purpose & Why**:
+  - Prevents transcript message duplication and runaway timer on walkthrough replay, unfreezes the "Next step" button when completed, and adds standard keyboard accessibility (Escape to close) to the modal dialog.
+- **3. How to Use / Usage**:
+  - Unchanged API surface on `ExpertDemoView`. Users can now also press Escape to exit the walkthrough overlay.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `npm --prefix frontend test -- --run src/components/web/ExpertTakeover.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 6/6 passed (100%).
+  - `npm --prefix frontend test -- --run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
+  - `npm --prefix frontend test -- --run src/components/web/Debrief`: 39/39 passed across 5 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build` in 267ms).
+  - `git diff --check`: 0 whitespace/LF warnings.

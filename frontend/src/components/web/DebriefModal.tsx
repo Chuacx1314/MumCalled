@@ -1138,6 +1138,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           scenarioId={scenarioId}
           helperTimeline={eventLog ?? []}
           onClose={() => setIsExpertDemoOpen(false)}
+          takeover
         />
       )}
     </div>

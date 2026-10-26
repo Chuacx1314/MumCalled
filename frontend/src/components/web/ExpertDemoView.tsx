@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
   fetchExpertScript,
@@ -13,15 +13,21 @@ import {
   expertPlayerReducer,
   type ExpertPlayerState,
   type ExpertPlayerAction,
+  type ExpertPlayerStatus,
 } from "../../utils/expertPlayer";
 import { useExpertInterrupt } from "../../utils/useExpertInterrupt";
+import { useActionRunner, type ActionRunnerTiming } from "../../utils/useActionRunner";
+import { actionsForStep, type ExpertAction } from "../../utils/expertActions";
 import { MockBrowserView } from "./MockBrowserModal";
 import { SpotlightOverlay } from "./SpotlightOverlay";
+import { ExpertCallStage, type ExpertCallMessage } from "./ExpertCallStage";
 
 export interface ExpertDemoViewProps {
   scenarioId: string;
   helperTimeline?: CallEventItem[];
   onClose: () => void;
+  takeover?: boolean;
+  timing?: Partial<ActionRunnerTiming>;
 }
 
 type Action =
@@ -34,6 +40,22 @@ function playerReducer(
 ): ExpertPlayerState<ExpertStep> {
   if (action.type === "load") {
     return initialExpertPlayer(action.steps);
+  }
+  if (state.status === "done") {
+    if (action.type === "resume") {
+      if (state.steps.length === 0) return state;
+      const index = state.index >= state.steps.length - 1 ? 0 : state.index;
+      return { ...state, index, status: "playing" };
+    }
+    if (action.type === "prev") {
+      if (state.steps.length === 0) return state;
+      return { ...state, index: Math.max(0, state.index - 1), status: "playing" };
+    }
+    if (action.type === "next") {
+      if (state.steps.length === 0) return state;
+      const index = state.index >= state.steps.length - 1 ? 0 : state.index + 1;
+      return { ...state, index, status: "playing" };
+    }
   }
   return expertPlayerReducer(state, action);
 }
@@ -228,6 +250,8 @@ export function ExpertDemoView({
   scenarioId,
   helperTimeline,
   onClose,
+  takeover = false,
+  timing,
 }: ExpertDemoViewProps) {
   const [state, dispatch] = useReducer(
     playerReducer,
@@ -250,9 +274,47 @@ export function ExpertDemoView({
     });
   }
 
-  // Fetch expert script on mount
+  const [stagePhase, setStagePhase] = useState<"ringing" | "connected">("ringing");
+  const [takeoverPhase, setTakeoverPhase] = useState<"ringing" | "expert_greet" | "mum_greet" | "steps">("ringing");
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
+  const [callMessages, setCallMessages] = useState<ExpertCallMessage[]>([]);
+  const [stepRevision, setStepRevision] = useState<number>(0);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+  const statusRef = useRef<ExpertPlayerStatus>(state.status);
+  statusRef.current = state.status;
+
+  const expertGreetedRef = useRef<boolean>(false);
+  const mumGreetedRef = useRef<boolean>(false);
+
+  const stepRunIdRef = useRef<number>(0);
+  const expertDoneRef = useRef<boolean>(false);
+  const runnerDoneRef = useRef<boolean>(false);
+  const stepMessagesAddedRef = useRef<Set<number>>(new Set());
+  const mumMessagesAddedRef = useRef<Set<number>>(new Set());
+  const checkCompletionRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Fetch expert script on mount / scenarioId change
   useEffect(() => {
     let active = true;
+    setStagePhase("ringing");
+    setTakeoverPhase("ringing");
+    setElapsedSec(0);
+    setCallMessages([]);
+    setStepRevision(0);
+    expertGreetedRef.current = false;
+    mumGreetedRef.current = false;
+    stepMessagesAddedRef.current.clear();
+    mumMessagesAddedRef.current.clear();
+
     fetchExpertScript(scenarioId, helperTimelineRef.current)
       .then((data) => {
         if (active && data?.steps) {
@@ -267,29 +329,198 @@ export function ExpertDemoView({
     };
   }, [scenarioId]);
 
-  // Speech: speak current step whenever index changes and status is "playing"
+  // Call timer (takeover mode when connected)
   useEffect(() => {
+    if (!takeover || stagePhase !== "connected" || state.status !== "playing") return;
+    const interval = setInterval(() => {
+      setElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [takeover, stagePhase, state.status]);
+
+  const currentStep: ExpertStep | undefined = state.steps[state.index];
+  const currentStepRef = useRef<ExpertStep | undefined>(currentStep);
+  currentStepRef.current = currentStep;
+
+  // Actions for runner
+  const runnerActions = useMemo<ExpertAction[]>(() => {
+    if (!takeover) return [];
+    if (stagePhase === "ringing") {
+      return [{ kind: "click", spot: "call-accept" }];
+    }
+    if (takeoverPhase === "steps" && currentStep) {
+      return actionsForStep(currentStep);
+    }
+    return [];
+  }, [takeover, stagePhase, takeoverPhase, currentStep]);
+
+  const runnerRun = Boolean(
+    takeover &&
+      state.status === "playing" &&
+      ((stagePhase === "ringing" && state.steps.length > 0) || takeoverPhase === "steps")
+  );
+
+  const runnerKey =
+    stagePhase === "ringing" ? "ringing" : `${state.index}-${stepRevision}`;
+
+  const handleRunnerDone = useCallback(() => {
+    if (!takeover || stagePhase !== "connected" || takeoverPhase !== "steps") return;
+    if (statusRef.current !== "playing") return;
+    runnerDoneRef.current = true;
+    checkCompletionRef.current?.();
+  }, [takeover, stagePhase, takeoverPhase]);
+
+  const runner = useActionRunner({
+    actions: runnerActions,
+    rootRef: stageRef,
+    run: runnerRun,
+    runKey: runnerKey,
+    timing,
+    onDone: handleRunnerDone,
+  });
+
+  const handleAcceptCall = useCallback(() => {
+    setStagePhase("connected");
+    setTakeoverPhase("expert_greet");
+  }, []);
+
+  // Takeover Phase 2: Greetings
+  useEffect(() => {
+    if (!takeover || stagePhase !== "connected" || state.status !== "playing") return;
+
+    if (takeoverPhase === "expert_greet") {
+      if (!expertGreetedRef.current) {
+        expertGreetedRef.current = true;
+        setCallMessages((prev) => [
+          ...prev,
+          { from: "expert", text: "Hello Mum, it's me. Stay on the line, don't press anything." },
+        ]);
+      }
+      audioManager.speak(
+        "Hello Mum, it's me. Stay on the line, don't press anything.",
+        { role: "expert" },
+        undefined,
+        () => {
+          if (!isMountedRef.current || statusRef.current !== "playing") return;
+          setTakeoverPhase("mum_greet");
+        }
+      );
+    } else if (takeoverPhase === "mum_greet") {
+      if (!mumGreetedRef.current) {
+        mumGreetedRef.current = true;
+        setCallMessages((prev) => [
+          ...prev,
+          { from: "mum", text: "Boy? Aiyo, they said my account will be frozen!" },
+        ]);
+      }
+      audioManager.speak(
+        "Boy? Aiyo, they said my account will be frozen!",
+        { emotionalState: "DISTRESSED" },
+        undefined,
+        () => {
+          if (!isMountedRef.current || statusRef.current !== "playing") return;
+          setTakeoverPhase("steps");
+        }
+      );
+    }
+
+    return () => {
+      audioManager.stopSpeaking();
+    };
+  }, [takeover, stagePhase, takeoverPhase, state.status]);
+
+  // Takeover Phase 3: Steps execution
+  useEffect(() => {
+    if (!takeover || takeoverPhase !== "steps" || state.status !== "playing" || state.steps.length === 0) {
+      return;
+    }
+    const step = state.steps[state.index];
+    if (!step) return;
+
+    const runId = ++stepRunIdRef.current;
+    expertDoneRef.current = false;
+    runnerDoneRef.current = actionsForStep(step).length === 0;
+
+    if (!stepMessagesAddedRef.current.has(state.index)) {
+      stepMessagesAddedRef.current.add(state.index);
+      setCallMessages((prev) => [
+        ...prev,
+        { from: "expert", text: step.say },
+      ]);
+    }
+
+    const checkCompletion = () => {
+      if (!isMountedRef.current || runId !== stepRunIdRef.current) return;
+      if (statusRef.current !== "playing") return;
+      if (!expertDoneRef.current || !runnerDoneRef.current) return;
+
+      if (step.mum) {
+        if (!mumMessagesAddedRef.current.has(state.index)) {
+          mumMessagesAddedRef.current.add(state.index);
+          setCallMessages((prev) => [
+            ...prev,
+            { from: "mum", text: step.mum! },
+          ]);
+        }
+        audioManager.speak(
+          step.mum,
+          { emotionalState: "DISTRESSED" },
+          undefined,
+          () => {
+            if (!isMountedRef.current || runId !== stepRunIdRef.current) return;
+            if (statusRef.current !== "playing") return;
+            dispatch({ type: "lineEnded" });
+          }
+        );
+      } else {
+        dispatch({ type: "lineEnded" });
+      }
+    };
+
+    checkCompletionRef.current = checkCompletion;
+
+    audioManager.speak(
+      step.say,
+      { role: "expert" },
+      undefined,
+      () => {
+        if (!isMountedRef.current || runId !== stepRunIdRef.current) return;
+        if (statusRef.current !== "playing") return;
+        expertDoneRef.current = true;
+        checkCompletion();
+      }
+    );
+
+    return () => {
+      audioManager.stopSpeaking();
+    };
+  }, [takeover, takeoverPhase, state.index, state.status, state.steps, stepRevision]);
+
+  // Non-takeover speech effect (existing behaviour)
+  useEffect(() => {
+    if (takeover) return;
     if (state.status !== "playing" || state.steps.length === 0) {
       return;
     }
-    const currentStep = state.steps[state.index];
-    if (!currentStep) return;
+    const step = state.steps[state.index];
+    if (!step) return;
 
     queueRef.current?.clear();
     audioManager.stopSpeaking();
     queueRef.current?.enqueue(
-      currentStep.say,
+      step.say,
       { role: "expert" },
       undefined,
       () => {
         dispatch({ type: "lineEnded" });
       }
     );
-  }, [state.index, state.status, state.steps]);
+  }, [takeover, state.index, state.status, state.steps, stepRevision]);
 
-  // Pause speech handling
+  // Pause / non-playing speech handling
   useEffect(() => {
-    if (state.status === "paused") {
+    if (state.status !== "playing") {
+      stepRunIdRef.current++;
       queueRef.current?.clear();
       audioManager.stopSpeaking();
     }
@@ -303,17 +534,73 @@ export function ExpertDemoView({
     };
   }, []);
 
+  // Keyboard listener for Escape key to dismiss dialog
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
   const handleTogglePlay = () => {
     if (state.status === "playing") {
+      stepRunIdRef.current++;
       queueRef.current?.clear();
       audioManager.stopSpeaking();
       dispatch({ type: "pause" });
     } else {
+      if (state.status === "done") {
+        setStepRevision((r) => r + 1);
+        setElapsedSec(0);
+        setCallMessages([
+          { from: "expert", text: "Hello Mum, it's me. Stay on the line, don't press anything." },
+          { from: "mum", text: "Boy? Aiyo, they said my account will be frozen!" },
+        ]);
+        stepMessagesAddedRef.current.clear();
+        mumMessagesAddedRef.current.clear();
+      }
       dispatch({ type: "resume" });
     }
   };
 
-  const currentStep: ExpertStep | undefined = state.steps[state.index];
+  const handlePrev = () => {
+    if (takeover && takeoverPhase !== "steps") {
+      setStagePhase("connected");
+      setTakeoverPhase("steps");
+    }
+    setStepRevision((r) => r + 1);
+    stepRunIdRef.current++;
+    queueRef.current?.clear();
+    audioManager.stopSpeaking();
+    dispatch({ type: "prev" });
+  };
+
+  const handleNext = () => {
+    if (takeover && takeoverPhase !== "steps") {
+      setStagePhase("connected");
+      setTakeoverPhase("steps");
+    }
+    if (state.status === "done" && state.index >= state.steps.length - 1) {
+      setElapsedSec(0);
+      setCallMessages([
+        { from: "expert", text: "Hello Mum, it's me. Stay on the line, don't press anything." },
+        { from: "mum", text: "Boy? Aiyo, they said my account will be frozen!" },
+      ]);
+      stepMessagesAddedRef.current.clear();
+      mumMessagesAddedRef.current.clear();
+    }
+    setStepRevision((r) => r + 1);
+    stepRunIdRef.current++;
+    queueRef.current?.clear();
+    audioManager.stopSpeaking();
+    dispatch({ type: "next" });
+  };
 
   useExpertInterrupt({
     scenarioId,
@@ -350,7 +637,7 @@ export function ExpertDemoView({
           <button
             type="button"
             aria-label="Previous step"
-            onClick={() => dispatch({ type: "prev" })}
+            onClick={handlePrev}
             className="flex h-10 px-3 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
           >
             <span aria-hidden="true" className="mr-1">⏮</span>
@@ -379,7 +666,7 @@ export function ExpertDemoView({
           <button
             type="button"
             aria-label="Next step"
-            onClick={() => dispatch({ type: "next" })}
+            onClick={handleNext}
             className="flex h-10 px-3 items-center justify-center rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer text-sm font-medium"
           >
             <span aria-hidden="true" className="mr-1">⏭</span>
@@ -403,7 +690,41 @@ export function ExpertDemoView({
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left / Main Workspace Area */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-black/40">
-          {currentStep ? (
+          {takeover ? (
+            <ExpertCallStage
+              phase={stagePhase}
+              elapsedSec={elapsedSec}
+              messages={callMessages}
+              camera={runner.camera}
+              cursor={runner.cursor}
+              spot={runner.focusSpot}
+              caption={currentStep?.caption ?? ""}
+              onAccept={handleAcceptCall}
+              stageRef={stageRef}
+            >
+              {currentStep ? (
+                currentStep.tool ? (
+                  <MockBrowserView
+                    key={`expert-browser-${currentStep.tool}`}
+                    scenarioId={scenarioId}
+                    initialTool={currentStep.tool as ExpertToolType}
+                    recordEvents={false}
+                  />
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-900/40 rounded-2xl border border-white/10 m-6">
+                    {currentStep.caption && (
+                      <div className="text-2xl font-bold text-white max-w-lg mb-4 tracking-tight leading-snug">
+                        {currentStep.caption}
+                      </div>
+                    )}
+                    <div className="text-base text-gray-300 max-w-xl leading-relaxed">
+                      {currentStep.say}
+                    </div>
+                  </div>
+                )
+              ) : null}
+            </ExpertCallStage>
+          ) : currentStep ? (
             currentStep.tool ? (
               <div className="relative flex-1 h-full min-h-0 overflow-hidden">
                 <MockBrowserView
