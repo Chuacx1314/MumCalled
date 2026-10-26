@@ -962,6 +962,30 @@
 - **5. Verification & Tests (测试状态)**:
   - `cd frontend && npx vitest run src/components/web/CallWindowLayout.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/WhatsAppCallModal.test.tsx`: 69/69 passed (100%).
   - 18 WhatsAppCallModal-related test suites: 108/108 passed (100%).
+### [2026-10-25 23:13] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/services/api.ts`:
+    - Added optional `query?: string | null` to `ExpertStep` interface.
+  - `frontend/src/utils/expertActions.ts`:
+    - Created pure utility function `actionsForStep(step?: ExpertStep | null): ExpertAction[]` deriving concrete interaction actions (`click`, `type`, `zoom`) for expert steps based on tool recipes (`semak_mule`, `domain_lookup`, `file_scan`).
+    - Handled fallback rules: steps without tools produce `[]`, steps without query only zoom, steps with query produce click-type-click-zoom sequences.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 39c: Deconstructs high-level expert demonstration steps into concrete cursor interaction recipes so the player sees the expert actively taking over the screen (clicking inputs, typing queries, submitting searches, and zooming on results) rather than just static text ("showing, not telling").
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `actionsForStep({ say: "Check mule", tool: "semak_mule", query: "5641 2290 8812", spot: "semak-reports" })` returns:
+    ```ts
+    [
+      { kind: "click", spot: "semak-input" },
+      { kind: "type", spot: "semak-input", text: "5641 2290 8812" },
+      { kind: "click", spot: "semak-submit" },
+      { kind: "zoom", spot: "semak-reports" },
+    ]
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Types in `api.ts` align with backend `ExpertStep` which returns `query?: string | null` (from ticket 39e).
+  - No breaking changes to existing components or backend endpoints.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
 
@@ -1146,3 +1170,61 @@
   - `cd frontend && npx vitest run`: 57 test files passed, 348 tests passed (all failures belong to red test suites for unbuilt tickets 37c, 38a, 38b, 39d, 40; no regressions).
   - `cd frontend && npm run build`: passed (0 errors).
   - `git diff --check`: 0 warnings, LF line endings preserved.
+### [2026-10-25 23:21] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/expertActions.ts`:
+    - Accepted S1: Sanitized and trimmed `step.query`, treating whitespace-only queries as absent so only zoom actions are emitted, and using trimmed query in type actions.
+    - Accepted S2: Sanitized and trimmed `step.spot` to fall back to `recipe.defaultSpot` if spot is empty or whitespace-only.
+    - Accepted S3: Enforced compile-time exhaustiveness with `TOOL_RECIPES: Record<ExpertToolType, ToolRecipe>` and early recipe validation.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1 feedback for Ticket 39c to prevent malformed DOM selectors, avoid empty search submissions, and enforce type safety.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `actionsForStep({ say: "Check", tool: "semak_mule", query: "   " })` now safely falls back to zooming to `semak-reports` without phantom typing.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero downstream disruption; protects UI interaction executor from null/whitespace element selector errors.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed with 0 errors.
+  - `cd frontend && npx vitest run`: 57 passed, 0 regressions.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:29] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/expertActions.ts`:
+    - Accepted S1: Safely coerced numeric queries (`typeof step.query === "number" ? String(step.query) : undefined`) and guarded against non-string types prior to trimming, avoiding runtime TypeErrors while preserving valid numeric search inputs.
+    - Accepted S2: Verified `step.tool` exists on `TOOL_RECIPES` via `Object.hasOwn(TOOL_RECIPES, step.tool)` to prevent prototype property collisions (e.g. `"toString"`, `"valueOf"`) from bypassing recipe checks.
+    - Accepted S3: Added runtime type guard for `step.spot` (`typeof step.spot === "string"`), preventing `TypeError` on invalid non-string spot values and falling back safely to `recipe.defaultSpot`.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 2 feedback for Ticket 39c to make `actionsForStep` resilient against prototype injection and non-string runtime types.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Numeric queries like `actionsForStep({ say: "Check", tool: "semak_mule", query: 564122908812 as any })` now type `"564122908812"` without throwing `TypeError`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero downstream disruption; eliminates potential unhandled runtime exceptions during automated screen takeover.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:38] [Builder / t39c] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/expertActions.ts`:
+    - Accepted S1: Added `Number.isFinite(step.query)` check to filter out non-finite numbers (`NaN`, `Infinity`, `-Infinity`) when coercing numeric queries, ensuring invalid numeric queries safely fall back to zoom-only actions.
+    - Accepted S3: Modeled `ExpertAction` as a discriminated union (`ExpertClickAction`, `ExpertTypeAction`, `ExpertZoomAction`), ensuring `text` is strictly typed as `string` on `type` actions and omitted from `click` and `zoom`.
+  - `frontend/src/services/api.ts`:
+    - Accepted S2: Broadened `query` on `ExpertStep` interface to `string | number | null` to align compile-time typing with runtime numeric support.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 3 feedback for Ticket 39c to eliminate edge-case query pollution (e.g., typing "NaN"), provide type safety for action consumers, and align API types.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Non-finite numbers like `NaN` or `Infinity` passed to `step.query` are treated as absent, safely emitting only zoom actions.
+  - In action handlers, branching on `action.kind === "type"` automatically narrows `action.text` to `string`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Strongly typed interaction execution for debrief and live call views with 100% backward and test compatibility.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/expertActions.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed with 0 errors.
+  - `cd frontend && npx vitest run`: 57 test files / 348 tests passed (0 regressions).
+  - `git diff --check`: 0 whitespace/LF warnings.
