@@ -1732,3 +1732,20 @@
   - `npm --prefix frontend test -- src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `git diff --check`: 0 whitespace/LF warnings.
+### [2026-10-26 09:10] [Builder / t39f5] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added optional `recordEvents?: boolean` prop (default `true`) to `MockBrowserProps` and `MockBrowserView`.
+    - Added optional `recordEvents?: boolean` prop (default `true`) to `MockBrowserModalProps` and forwarded it to `MockBrowserView`.
+    - Guarded all `globalEventLogger` calls (`recordToolOpened`, `recordToolQuery`, `recordToolResult`) and `recordEvent` / `onRecordEvent` callback calls with `if (recordEvents)` checks.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39f5 (Expert's mock tools do not write into the player's log): after a call completes, `globalEventLogger` still retains the server call session, which would inadvertently log expert replay interactions into the player's completed call. Setting `recordEvents={false}` disables logging while preserving normal tool lookup and display functionality.
+- **3. How to Use / Usage**:
+  - When embedding `MockBrowserView` or `MockBrowserModal` in replay or expert contexts, pass `recordEvents={false}`. When omitted or `true`, event logging proceeds normally for interactive player calls.
+- **4. Impact on the other side**:
+  - None. Default behavior remains `recordEvents = true`, preserving all player telemetry.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/MockToolsNoRecord.test.tsx`: 4/4 passed (100%).
+  - `npx vitest run src/components/web/MockBrowserModal.test.tsx`: 62/62 passed (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
