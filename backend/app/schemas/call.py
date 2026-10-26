@@ -72,3 +72,6 @@ class PressureResponse(BaseModel):
     reply: Optional[str] = None  # Mum's reaction to the new events, if any
     state: CallState
     events_raw: List[CallEvent] = Field(default_factory=list)  # CallEvents from Mum's reaction turn
+
+class ActsAloneRequest(BaseModel):
+    t_ms: Optional[int] = 0

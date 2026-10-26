@@ -244,6 +244,68 @@ class CallService:
             events_raw=turn.events,
         )
 
+    def acts_alone(self, call_id: str, t_ms: int = 0) -> CallTurnResponse:
+        call_state = self.get_call(call_id)
+        if not call_state:
+            raise ValueError(f"Call '{call_id}' not found")
+
+        scenario = scenario_service.get_scenario(call_state.scenario_id)
+        if not scenario:
+            raise ValueError(f"Scenario '{call_state.scenario_id}' not found")
+
+        actions = getattr(scenario, "actions", []) or []
+        target_action = next(
+            (act for act in actions if act.id.startswith("transfer_") and act.id not in call_state.actions_taken),
+            None,
+        )
+        if target_action is None:
+            target_action = next(
+                (act for act in actions if act.id not in call_state.actions_taken),
+                None,
+            )
+
+        events: List[CallEvent] = []
+
+        if target_action:
+            if target_action.id not in call_state.actions_taken:
+                call_state.actions_taken.append(target_action.id)
+                if target_action.money_effect:
+                    call_state.money_lost = target_action.money_effect
+            act_dict = target_action.model_dump() if hasattr(target_action, "model_dump") else target_action.dict()
+            events.append(CallEvent(
+                type="action_taken",
+                actor="mum",
+                payload={
+                    "action_id": target_action.id,
+                    "action": act_dict,
+                    "sms_alert": target_action.sms_alert,
+                    "money_effect": target_action.money_effect,
+                    "money_lost": call_state.money_lost,
+                },
+                t_ms=t_ms,
+            ))
+
+        call_state.ended = True
+        events.append(CallEvent(
+            type="call_ended",
+            actor="mum",
+            payload={"reason": "acted_alone"},
+            t_ms=t_ms,
+        ))
+
+        call_state.events.extend(events)
+
+        reply_text = "You're not answering, boy... the police officer is on the other line, I'll just do what he says. Bye first."
+        call_hist = self._call_histories.setdefault(call_id, [])
+        call_hist.append({"role": "assistant", "content": reply_text})
+
+        return CallTurnResponse(
+            call_id=call_state.call_id,
+            reply=reply_text,
+            events=events,
+            state=call_state,
+        )
+
     def resume_call(self, call_id: str) -> Optional[CallState]:
         state = self._calls.get(call_id)
         if not state:

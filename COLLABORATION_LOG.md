@@ -1926,3 +1926,32 @@
   - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
   - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+
+---
+
+### [2026-10-26 11:32] [Builder / t41c1] [Scope: Backend / Mum acts alone endpoint]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/call.py`:
+    - Defined `ActsAloneRequest(BaseModel)` with optional `t_ms: Optional[int] = 0`.
+  - `backend/app/services/call_service.py`:
+    - Added `acts_alone(self, call_id: str, t_ms: int = 0) -> CallTurnResponse`:
+      - Validates `call_id` and scenario existence, raising `ValueError` (404) if not found.
+      - Selects the first untaken scenario action starting with `"transfer_"`, or fallback to first untaken action.
+      - Emits `action_taken` event (`actor="mum"`, payload with `action_id`, `action`, `sms_alert`, `money_effect`, `money_lost`) and updates `actions_taken` and `money_lost`.
+      - Emits `call_ended` event (`actor="mum"`, payload `{"reason": "acted_alone"}`) and marks `call_state.ended = True`.
+      - Stores events on `call_state.events` and records Mum's scripted English line in call history.
+      - Returns `CallTurnResponse` with deterministic scripted line without LLM invocation.
+  - `backend/app/api/calls.py`:
+    - Added route `POST /api/calls/{call_id}/acts-alone` with response model `CallTurnResponse`.
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills ticket 41c1: when the helper ignores Mum during a phone call, Mum deterministically takes the scammer's bait on the other line and hangs up, recording the transfer action and call termination without LLM latency or cost.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` with body `{"t_ms": 90000}`.
+  - Returns `CallTurnResponse` with `reply`, `events` (`action_taken`, `call_ended`), and updated `state` (`ended: True`).
+- **4. Impact on the other side (对另一端的影响)**:
+  - Ticket 41c2 frontend hook `useIdleNudge` / `WhatsAppCallModal` can now call `POST /api/calls/{id}/acts-alone` on give-up to end the call and reflect the loss in debrief.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
+  - `git diff --check`: 0 whitespace/LF warnings.
