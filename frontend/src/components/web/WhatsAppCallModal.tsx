@@ -41,6 +41,7 @@ import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
 import { panicGlowLevel, mapMoodToEmotionalState, mapEmotionalStateToMood } from "../../utils/panicGlow";
 import { useCrisisFlash } from "../../utils/useCrisisFlash";
 import { formatRM } from "../../utils/money";
+import { useIdleNudge, nudgeLine } from "../../utils/idleNudge";
 
 interface WhatsAppCallModalProps {
   status: "ringing" | "active" | "minimized" | "hidden";
@@ -85,6 +86,7 @@ interface WhatsAppCallModalProps {
   isFrozen?: boolean;
   // Called for each sms/email pressure item so the parent can forward it into the WhatsApp chat.
   onPressureItem?: (item: PressureEventItem) => void;
+  idleNudgeMs?: number;
 }
 
 // "scam" entries are scripted pressure messages shown in the call transcript only.
@@ -136,6 +138,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   hasForwardedFile = false,
   onForwardFile,
   onPressureItem,
+  idleNudgeMs = 25000,
 }) => {
   const [seconds, setSeconds] = React.useState(0);
   const [isMuted, setIsMuted] = React.useState(false);
@@ -147,6 +150,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const [isListening, setIsListening] = React.useState(false);
   const [interimTranscript, setInterimTranscript] = React.useState("");
   const [isContinuousVoice, setIsContinuousVoice] = React.useState(false);
+  const [micSpeechCount, setMicSpeechCount] = React.useState(0);
   const recognitionRef = React.useRef<any>(null);
   const isListeningRef = React.useRef(false);
   const silenceTimerRef = React.useRef<any>(null);
@@ -432,6 +436,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return () => {
       clearAllCallTimers();
       stopListening();
+      setMicSpeechCount(0);
       speechQueueRef.current.clear();
       audioManager.stopSpeaking();
       audioManager.stopOutgoingRingtone();
@@ -464,6 +469,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       resetCrisisFlash();
       clearAllCallTimers();
       stopListening();
+      setMicSpeechCount(0);
       if (hangupTimerRef.current) {
         clearTimeout(hangupTimerRef.current);
         hangupTimerRef.current = null;
@@ -523,6 +529,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
       stopListening();
       setSeconds(0);
+      setMicSpeechCount(0);
 
       const initialText = currentOpener;
 
@@ -618,7 +625,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         const spoken = (final || interim).trim();
         if (spoken) {
-          setInterimTranscript(spoken);
+          setInterimTranscript((prev) => {
+            if (!prev) {
+              setMicSpeechCount((c) => c + 1);
+            }
+            return spoken;
+          });
 
           if (silenceTimerRef.current) {
             clearTimeout(silenceTimerRef.current);
@@ -804,6 +816,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       audioManager.stopSpeaking();
       stopListening();
       setSeconds(0);
+      setMicSpeechCount(0);
       setIsConnectingOutgoing(false);
     }
   }, [status, isOutgoingCall, stopListening, startContinuousListening, currentOpener, callMode, currentPhase, isSpeakerOn, isMuted]);
@@ -1413,6 +1426,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   // Ticket 06: the helper talks over Mum. Stop her voice, cut her last bubble, start listening.
   const handleBargeIn = () => {
+    setMicSpeechCount((c) => c + 1);
     // Read progress before stopSpeaking() clears the audio element.
     const rawProgress = audioManager.getSpeechProgress();
     const progress = typeof rawProgress === "number" && Number.isFinite(rawProgress) ? rawProgress : 0;
@@ -1505,6 +1519,78 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       ctx?.close().catch(() => {});
     };
   }, [bargeInActive]);
+
+  // Ticket 41b2: Idle nudges when helper is silent in an active call
+  const helperMessageCount = React.useMemo(
+    () => transcript.filter((t) => t.sender === "user").length,
+    [transcript]
+  );
+  const activityKey = `${helperMessageCount}:${micSpeechCount}`;
+
+  const isNudgeActive = Boolean(
+    status === "active" &&
+    !suggestHangup &&
+    !mumHungUpRef.current &&
+    !isEndingCallRef.current &&
+    !isSpeaking &&
+    !isLoading &&
+    !isSendingRef.current &&
+    !isCrisisActive
+  );
+
+  const handleNudge = React.useCallback(
+    (n: number) => {
+      const line = nudgeLine(n);
+      const nowTime = formatTimer(secondsRef.current);
+      appendTranscript([{ sender: "mum", text: line, time: nowTime }]);
+
+      const nudgeEmotion = n <= 1 ? "ANXIOUS" : n === 2 ? "PANIC_HIGH" : "PANIC_MAX";
+      emotionalStateRef.current = nudgeEmotion;
+      setEmotionalState(nudgeEmotion);
+      if (n > 1) {
+        lastKnownMoodRef.current = "panicked";
+      }
+
+      globalEventLogger.recordMessage("mum", line, secondsRef.current * 1000);
+
+      if (!isChatDrawerOpen) {
+        setHasNewMessagePing(true);
+      }
+
+      audioManager.speak(
+        line,
+        { emotionalState: nudgeEmotion, isMuted: !isSpeakerOn || isMuted },
+        () => {
+          setIsSpeaking(true);
+          isSpeakingRef.current = true;
+          stopListening();
+          setTtsEngine(audioManager.getActiveEngine());
+        },
+        () => {
+          setIsSpeaking(false);
+          isSpeakingRef.current = false;
+          if (continuousVoiceRef.current && !suggestHangupRef.current) {
+            safeSetTimeout(() => {
+              startContinuousListening();
+            }, 300);
+          }
+        }
+      );
+    },
+    [isChatDrawerOpen, isSpeakerOn, isMuted, stopListening, safeSetTimeout, startContinuousListening]
+  );
+
+  const handleGiveUp = React.useCallback(() => {
+    // Ticket 41c2 will handle Mum acting alone (no-op for 41b2)
+  }, []);
+
+  useIdleNudge({
+    active: isNudgeActive,
+    activityKey,
+    idleMs: idleNudgeMs,
+    onNudge: handleNudge,
+    onGiveUp: handleGiveUp,
+  });
 
   if (status === "hidden") return null;
 

@@ -2223,3 +2223,27 @@
   - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 10/10 tests passed (100%).
   - Full vitest run: 18 test files passed (169 tests passed; failing tests belong strictly to unbuilt downstream tickets 41b2/41c2 in `src/components/web/IdleNudgeCall.test.tsx`).
   - Code changes in `frontend/src/utils/idleNudge.ts` verified clean and strict.
+
+---
+
+### [2026-10-26 13:55] [Builder / t41b2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Added `idleNudgeMs?: number` prop (defaulting to 25000ms).
+    - Wired `useIdleNudge` and `nudgeLine` into `WhatsAppCallModal`.
+    - Computed `activityKey` tracking user messages in transcript plus microphone speech starts (`micSpeechCount` from continuous listening speech detection and barge-in trigger).
+    - Enabled `isNudgeActive` when status is active, call is not ended / not hung up, Mum is not speaking, no reply is pending, and no crisis is active.
+    - Implemented `handleNudge(n)` to append `nudgeLine(n)` to the chat transcript, speak it in Mum's voice with escalating panic emotion ("ANXIOUS" -> "PANIC_HIGH" -> "PANIC_MAX"), and record the event via `globalEventLogger.recordMessage("mum", line)`.
+    - Set `handleGiveUp` as no-op placeholder for downstream ticket 41c2.
+- **2. Purpose & Why (改动用处)**:
+  - Addresses ticket 41b2: Mum nudges the player in an active call when the helper goes silent for ~25s (or custom `idleNudgeMs`), creating realistic urgency.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `<WhatsAppCallModal {...props} idleNudgeMs={25000} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend component prop `idleNudgeMs?: number` is optional with standard 25s default.
+  - No backend schema change.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/IdleNudgeCall.test.tsx`: all 3 tests in `Idle nudges in the call (41b2)` describe block pass.
+  - `cd frontend && npx vitest run src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppCallModal.evidenceCard.test.tsx`: 6/6 tests pass.
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
