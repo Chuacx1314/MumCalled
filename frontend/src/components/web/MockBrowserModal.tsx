@@ -35,6 +35,7 @@ interface MockBrowserProps {
   onClose?: () => void;
   onRecordEvent?: (event: CallEventItem) => void;
   className?: string;
+  recordEvents?: boolean;
 }
 
 const SEARCH_HOME_URL = "https://search.training-browser.my/";
@@ -200,6 +201,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   onClose,
   onRecordEvent,
   className = "",
+  recordEvents = true,
 }) => {
   const [activeTab, setActiveTab] = useState<BrowserToolType>(initialTool);
   const [urlInput, setUrlInput] = useState<string>(TOOL_START_URLS[initialTool]);
@@ -272,7 +274,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setLookupResult(null);
     setHasQueried(false);
     setErrorMsg(null);
-    globalEventLogger.recordToolOpened(tool);
+    if (recordEvents) {
+      globalEventLogger.recordToolOpened(tool);
+    }
     setIsViewingAdPage(false);
     if (tool === "search") {
       setUrlInput(searchUrl(activeSearchTerm));
@@ -304,42 +308,46 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   };
 
   const handleAdClick = (url: string = "https://www.apex-recovery-legal.my/claim", title: string = "Apex Global Asset Recovery & Legal Advisory") => {
-    const event = recordEvent(
-      {
-        actor: "helper",
-        type: "link_clicked",
-        payload: {
-          target: "recovery_agency_ad",
-          url,
-          title,
-          is_recovery_trap: true,
+    if (recordEvents) {
+      const event = recordEvent(
+        {
+          actor: "helper",
+          type: "link_clicked",
+          payload: {
+            target: "recovery_agency_ad",
+            url,
+            title,
+            is_recovery_trap: true,
+          },
         },
-      },
-      callId
-    );
-    if (onRecordEvent) {
-      onRecordEvent(event);
+        callId
+      );
+      if (onRecordEvent) {
+        onRecordEvent(event);
+      }
     }
     setIsViewingAdPage(true);
     setUrlInput(url);
   };
 
   const handleOrganicClick = (url: string, title: string) => {
-    const event = recordEvent(
-      {
-        actor: "helper",
-        type: "link_clicked",
-        payload: {
-          target: "organic_result",
-          url,
-          title,
-          is_recovery_trap: false,
+    if (recordEvents) {
+      const event = recordEvent(
+        {
+          actor: "helper",
+          type: "link_clicked",
+          payload: {
+            target: "organic_result",
+            url,
+            title,
+            is_recovery_trap: false,
+          },
         },
-      },
-      callId
-    );
-    if (onRecordEvent) {
-      onRecordEvent(event);
+        callId
+      );
+      if (onRecordEvent) {
+        onRecordEvent(event);
+      }
     }
     if (url.includes("semakmule")) {
       handleSelectTab("semak_mule");
@@ -365,7 +373,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setIsLoading(true);
     setHasQueried(true);
     const requestId = ++semakRequestRef.current;
-    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), category === "bank_account" ? selectedBank || undefined : undefined);
+    if (recordEvents) {
+      globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), category === "bank_account" ? selectedBank || undefined : undefined);
+    }
 
     try {
       const res = await lookupTrainingTool({
@@ -375,7 +385,9 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
       });
       if (requestId !== semakRequestRef.current) return;
       setLookupResult(res);
-      globalEventLogger.recordToolResult("semak_mule", res.result, res.found);
+      if (recordEvents) {
+        globalEventLogger.recordToolResult("semak_mule", res.result, res.found);
+      }
     } catch (err: any) {
       if (requestId !== semakRequestRef.current) return;
       setErrorMsg(err?.message || "Check failed. Please try again shortly.");
@@ -1503,6 +1515,7 @@ interface MockBrowserModalProps {
   defaultQuery?: string;
   defaultCategory?: "bank_account" | "phone_number";
   onRecordEvent?: (event: CallEventItem) => void;
+  recordEvents?: boolean;
 }
 
 export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
@@ -1515,6 +1528,7 @@ export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
   defaultQuery,
   defaultCategory,
   onRecordEvent,
+  recordEvents = true,
 }) => {
   // Escape closes the browser. The view lets Escape through its stopPropagation, so this window listener sees it.
   useEffect(() => {
@@ -1546,6 +1560,7 @@ export const MockBrowserModal: React.FC<MockBrowserModalProps> = ({
           defaultCategory={defaultCategory}
           onClose={onClose}
           onRecordEvent={onRecordEvent}
+          recordEvents={recordEvents}
         />
       </div>
     </div>
