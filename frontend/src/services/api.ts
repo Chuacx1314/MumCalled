@@ -65,6 +65,7 @@ export interface ChatTurnRequest {
   turn_count: number;
   call_mode: boolean;
   language?: string;
+  mood?: string;
 }
 
 export interface ChatTurnResponse {
@@ -85,6 +86,7 @@ export interface ChatTurnResponse {
   file_forwarded?: boolean;
   mule_bank?: string;
   mule_account?: string;
+  mood?: string;
 }
 
 export interface TyposquattingCheck {
@@ -514,6 +516,7 @@ export interface CallState {
   money_lost: number;
   frozen: boolean;
   ended: boolean;
+  mood?: string;
 }
 
 export interface StartCallResponse {

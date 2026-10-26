@@ -1926,3 +1926,33 @@
   - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
   - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:31] [Builder / t41a2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/services/api.ts`:
+    - Added optional `mood?: string` to `ChatTurnRequest`, `ChatTurnResponse`, and `CallState` interfaces.
+  - `frontend/src/utils/panicGlow.ts`:
+    - Added `MOOD_TO_EMOTIONAL_STATE` and `EMOTIONAL_STATE_TO_MOOD` maps, plus helper functions `mapMoodToEmotionalState` and `mapEmotionalStateToMood`.
+    - Extended `panicGlowLevel` to directly recognize lowercase mood values (`panicked` -> `red`, `anxious` -> `amber`, `calmer` -> `amber`, `calm` -> `none`).
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - In `handleSendTurn` on the `callId` path: mapped `res.state.mood` (`panicked` -> `PANIC_MAX`, `anxious` -> `ANXIOUS`, `calmer` -> `PANIC_ANXIOUS`, `calm` -> `CALM`) when present; otherwise keeps previous `emotionalState` (without resetting to `DISTRESSED`).
+    - In legacy `/chat/turn` path: sends last known `mood` in request and uses `res.emotional_state`.
+    - Maintained `emotionalStateRef` and `lastKnownMoodRef` to preserve mood/state continuity across rapid turns and in `pollPressure`/`resumeCall`.
+    - Mum's TTS speech enqueueing and `hangUpAfterMumSpeaks` use the resolved `emotionalStateVal` so speech emotion follows Mum's mood.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 41a2: Mum's reported mood from the victim agent now drives the call edge glow and TTS emotion dynamically rather than defaulting to hardcoded `DISTRESSED`.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When Mum reports `mood: "calm"` on `CallState`, edge glow turns off (`none`).
+  - When Mum reports `anxious` or `calmer`, edge glow turns `amber`.
+  - When Mum reports `panicked`, edge glow turns `red`.
+  - Missing mood retains prior emotional state level.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Matches backend ticket 41a1 where victim agent reports mood (`set_mood`) on `CallState.mood` and `ChatTurnResponse.mood`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx`: 2/2 passed.
+  - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
