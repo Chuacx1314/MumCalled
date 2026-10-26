@@ -91,10 +91,11 @@ class ExpertStep(BaseModel):
     spot: Optional[str] = None
     caption: Optional[str] = None
     query: Optional[str] = None
+    mum: Optional[str] = None
 
-    @field_validator("query", mode="before")
+    @field_validator("query", "mum", mode="before")
     @classmethod
-    def normalize_query(cls, v: Any) -> Optional[str]:
+    def normalize_blank_to_none(cls, v: Any) -> Optional[str]:
         if v is None:
             return None
         v_str = str(v).strip()

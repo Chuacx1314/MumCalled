@@ -21,6 +21,12 @@ ALLOWED_TOOLS = {
     "file_scan",
 }
 
+MUM_LINE_SEMAK_MULE = "Aiyo, check the bank account number for me, is it on the police blacklist?"
+MUM_LINE_DOMAIN_LOOKUP = "Aiyo, please check the website link for me, is it a fake site?"
+MUM_LINE_FILE_SCAN = "Aiyoh, please scan the file quickly, what if there is a virus inside?"
+MUM_LINE_GENERIC = "Okay, tell me what should I do next, my heart is beating so fast."
+MUM_LINE_CLOSING = "Okay boy, I feel much calmer now, thank goodness you are here to guide me."
+
 
 def fill_step_queries(steps: List[ExpertStep], scenario: Any) -> List[ExpertStep]:
     if not steps:
@@ -66,6 +72,35 @@ def fill_step_queries(steps: List[ExpertStep], scenario: Any) -> List[ExpertStep
             step["query"] = q
         else:
             step.query = q
+
+    return steps
+
+
+def fill_mum_lines(steps: List[ExpertStep]) -> List[ExpertStep]:
+    if not steps:
+        return steps
+    n = len(steps)
+    for i, step in enumerate(steps):
+        existing = getattr(step, "mum", None) if not isinstance(step, dict) else step.get("mum")
+        if existing is not None and str(existing).strip():
+            continue
+
+        tool = getattr(step, "tool", None) if not isinstance(step, dict) else step.get("tool")
+        if i == n - 1:
+            line = MUM_LINE_CLOSING
+        elif tool == "semak_mule":
+            line = MUM_LINE_SEMAK_MULE
+        elif tool == "domain_lookup":
+            line = MUM_LINE_DOMAIN_LOOKUP
+        elif tool == "file_scan":
+            line = MUM_LINE_FILE_SCAN
+        else:
+            line = MUM_LINE_GENERIC
+
+        if isinstance(step, dict):
+            step["mum"] = line
+        else:
+            step.mum = line
 
     return steps
 
@@ -167,6 +202,7 @@ class ExpertScriptService:
             ]
         scenario = scenario_service.get_scenario(scenario_id)
         steps = fill_step_queries(steps, scenario)
+        steps = fill_mum_lines(steps)
         return ExpertScriptResponse(steps=steps)
 
     async def generate_expert_script(
@@ -206,14 +242,16 @@ class ExpertScriptService:
             "CRITICAL RULES:\n"
             "1. Steps must be concise and actionable in English.\n"
             "2. If helper_timeline is provided, compare what the helper did with the ideal response and include at least one step explaining where the helper diverged or what they should have done differently.\n"
-            "3. Return ONLY a valid JSON object matching this schema:\n"
+            "3. For each step, include 'mum' with a short spoken reaction from Mum in English (worried auntie voice, 1 sentence, reacting to the step or calming down at the end).\n"
+            "4. Return ONLY a valid JSON object matching this schema:\n"
             "{\n"
             '  "steps": [\n'
             '    {\n'
             '      "say": "Instruction to helper",\n'
             '      "tool": "domain_lookup" | "semak_mule" | "file_scan" | null,\n'
             '      "spot": "whois-age" | ... | null,\n'
-            '      "caption": "Short spotlight caption" | null\n'
+            '      "caption": "Short spotlight caption" | null,\n'
+            '      "mum": "Short spoken reaction from Mum in English (worried auntie voice, 1 sentence)" | null\n'
             "    }\n"
             "  ]\n"
             "}\n"
@@ -273,6 +311,11 @@ class ExpertScriptService:
                 caption = item.get("caption")
                 if not caption or not isinstance(caption, str):
                     caption = None
+                mum = item.get("mum")
+                if not mum or not isinstance(mum, str):
+                    mum = None
+                else:
+                    mum = mum.strip() or None
 
                 parsed_steps.append(
                     ExpertStep(
@@ -280,6 +323,7 @@ class ExpertScriptService:
                         tool=tool,
                         spot=spot,
                         caption=caption,
+                        mum=mum,
                     )
                 )
 
@@ -288,6 +332,7 @@ class ExpertScriptService:
                 return self._get_fallback_script(scenario.id)
 
             parsed_steps = fill_step_queries(parsed_steps, scenario)
+            parsed_steps = fill_mum_lines(parsed_steps)
             return ExpertScriptResponse(steps=parsed_steps)
 
         except Exception as e:
@@ -295,6 +340,7 @@ class ExpertScriptService:
             return self._get_fallback_script(scenario.id)
 
     fill_step_queries = staticmethod(fill_step_queries)
+    fill_mum_lines = staticmethod(fill_mum_lines)
 
 
 expert_script_service = ExpertScriptService()

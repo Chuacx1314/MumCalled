@@ -1481,3 +1481,25 @@
   - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:22] [Builder / t39f1] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/schemas/debrief.py`:
+    - Added `mum: Optional[str] = None` to `ExpertStep`.
+    - Applied validator on `query` and `mum` normalizing blank strings to `None` and stripping whitespace.
+  - `backend/app/services/expert_script_service.py`:
+    - Added `fill_mum_lines(steps)` module function and static method.
+    - Defined 5 distinct English lines in worried auntie voice (1 sentence): tool-specific lines for `semak_mule`, `domain_lookup`, `file_scan`, a generic line for intermediate no-tool steps, and a calmer closing line for the last step.
+    - Updated LLM system prompt schema to request `mum` per step and parsed it in `generate_expert_script`.
+    - Wired `fill_mum_lines` across both LLM-generated scripts and scripted fallback responses (after `fill_step_queries`).
+- **2. Purpose & Why**:
+  - Ticket 39f1 (Expert Takeover): Populates Mum's spoken reaction lines on every expert step so the expert takeover mode can convincingly voice Mum interacting with and responding to the expert coach.
+- **3. How to Use / Usage**:
+  - Every `ExpertStep` returned by `POST /api/debrief/expert-script` now includes `mum: string`.
+  - Calling `fill_mum_lines(steps)` preserves any existing non-empty `mum` line or fills in the corresponding auntie line based on step position and tool.
+- **4. Impact on the other side**:
+  - Frontend `ExpertStep` schema receives `mum: string` on every step returned by the expert script endpoint.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.
