@@ -257,37 +257,65 @@ class CallService:
                 state=call_state,
             )
 
+        t_ms = max(0, t_ms) if t_ms is not None else 0
+        if call_state.events:
+            last_event_t = max((ev.t_ms or 0 for ev in call_state.events), default=0)
+            t_ms = max(t_ms, last_event_t)
+
         scenario = scenario_service.get_scenario(call_state.scenario_id)
         if not scenario:
             raise ValueError(f"Scenario '{call_state.scenario_id}' not found")
 
+        def _action_id(act: Any) -> str:
+            if isinstance(act, dict):
+                return str(act.get("id") or "")
+            return str(getattr(act, "id", None) or "")
+
         actions = getattr(scenario, "actions", []) or []
         target_action = next(
-            (act for act in actions if act.id.startswith("transfer_") and act.id not in call_state.actions_taken),
+            (act for act in actions if _action_id(act).startswith("transfer_") and _action_id(act) not in call_state.actions_taken),
             None,
         )
         if target_action is None:
             target_action = next(
-                (act for act in actions if act.id not in call_state.actions_taken),
+                (act for act in actions if _action_id(act) and _action_id(act) not in call_state.actions_taken),
                 None,
             )
 
         events: List[CallEvent] = []
 
         if target_action:
-            if target_action.id not in call_state.actions_taken:
-                call_state.actions_taken.append(target_action.id)
-                if target_action.money_effect:
-                    call_state.money_lost = target_action.money_effect
-            act_dict = target_action.model_dump() if hasattr(target_action, "model_dump") else target_action.dict()
+            target_id = _action_id(target_action)
+            if target_id not in call_state.actions_taken:
+                call_state.actions_taken.append(target_id)
+            val = getattr(target_action, "money_effect", None)
+            if val is None and isinstance(target_action, dict):
+                val = target_action.get("money_effect")
+            money_effect = float(val) if val is not None else 0.0
+            if money_effect:
+                call_state.money_lost = money_effect
+
+            sms_alert = getattr(target_action, "sms_alert", None)
+            if sms_alert is None and isinstance(target_action, dict):
+                sms_alert = target_action.get("sms_alert")
+
+            if hasattr(target_action, "model_dump"):
+                act_dict = target_action.model_dump()
+            elif hasattr(target_action, "dict"):
+                act_dict = target_action.dict()
+            elif isinstance(target_action, dict):
+                act_dict = dict(target_action)
+            else:
+                act_dict = {}
+
             events.append(CallEvent(
                 type="action_taken",
                 actor="mum",
                 payload={
-                    "action_id": target_action.id,
+                    "action_id": target_id,
                     "action": act_dict,
-                    "sms_alert": target_action.sms_alert,
-                    "money_effect": target_action.money_effect,
+                    "sms_alert": sms_alert,
+                    "money_effect": money_effect,
                     "money_lost": call_state.money_lost,
                 },
                 t_ms=t_ms,
@@ -301,11 +329,8 @@ class CallService:
             t_ms=t_ms,
         ))
 
-        call_state.events.extend(events)
-
-        lock = self._locks.get(call_id)
-        if lock is None or not lock.locked():
-            self._locks.pop(call_id, None)
+        for ev in events:
+            self.record_event(call_id, ev)
 
         reply_text = "You're not answering, boy... the police officer is on the other line, I'll just do what he says. Bye first."
         call_hist = self._call_histories.setdefault(call_id, [])

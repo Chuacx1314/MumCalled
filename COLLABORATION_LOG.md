@@ -1979,3 +1979,24 @@
   - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
   - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:10] [Builder / t41c1] [Scope: Backend / Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/call_service.py`:
+    - S1: Clamped `t_ms` to non-negative and guaranteed timeline monotonicity against prior events on the call (`max(t_ms, last_event_t)`).
+    - S2: Supported dictionary-shaped actions and safe serialization across Pydantic models (`model_dump` / `dict`) and plain dicts.
+    - S3: Routed event recording through `self.record_event(call_id, ev)` instead of raw `call_state.events.extend`, consolidating event ingestion and lock teardown.
+- **2. Purpose & Why (改动用处)**:
+  - S1 prevents out-of-order debrief timelines and negative duration calculations when calls are terminated via `acts_alone`.
+  - S2 avoids `AttributeError` when scenario actions are loaded as raw dicts or mock dicts.
+  - S3 enforces DRY lifecycle and lock management across all event recording paths.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` behaves identically to consumers while ensuring monotonic timestamps and robust action handling.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero breaking changes; events emitted guarantee monotonic `t_ms` >= prior call events.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
+  - `git diff --check`: 0 whitespace/LF warnings.
