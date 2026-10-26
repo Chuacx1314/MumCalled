@@ -1620,14 +1620,19 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       ) {
         return;
       }
+      stopListening();
       const line = nudgeLine(n);
       const nowTime = formatTimer(secondsRef.current);
       appendTranscript([{ sender: "mum", text: line, time: nowTime }]);
 
-      const nudgeEmotion = n <= 1 ? "ANXIOUS" : n === 2 ? "PANIC_HIGH" : "PANIC_MAX";
+      const nudgeEmotion = (isCrisisActive || currentPhase === "post_incident")
+        ? "PANIC_MAX"
+        : (n <= 1 ? "ANXIOUS" : n === 2 ? "PANIC_HIGH" : "PANIC_MAX");
       emotionalStateRef.current = nudgeEmotion;
       setEmotionalState(nudgeEmotion);
-      lastKnownMoodRef.current = n <= 1 ? "anxious" : "panicked";
+      if (!isCrisisActive && currentPhase !== "post_incident") {
+        lastKnownMoodRef.current = n <= 1 ? "anxious" : "panicked";
+      }
 
       globalEventLogger.recordMessage("mum", line, secondsRef.current * 1000);
 
@@ -1655,7 +1660,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }
       );
     },
-    [isChatDrawerOpen, isSpeakerOn, stopListening, safeSetTimeout, startContinuousListening]
+    [isChatDrawerOpen, isSpeakerOn, stopListening, safeSetTimeout, startContinuousListening, isCrisisActive, currentPhase]
   );
 
   const handleGiveUp = React.useCallback(async () => {
@@ -1664,6 +1669,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       actedAloneRef.current ||
       mumHungUpRef.current ||
       isEndingCallRef.current ||
+      isSpeakingRef.current ||
+      isLoadingRef.current ||
+      isSendingRef.current ||
+      pressureInFlightRef.current ||
       (statusRef.current !== "active" && statusRef.current !== "minimized")
     ) {
       return;

@@ -2405,3 +2405,19 @@
   - `npm --prefix frontend run test -- src/components/web/IdleNudgeCall.test.tsx`: 5/5 tests pass (specifically 'nudges also run after the money is gone (post_incident phase, the default Pos Laju call) (43)').
   - `npm --prefix frontend run test -- --maxWorkers=2`: 73/73 test files pass (408/408 tests pass).
   - `npm --prefix frontend run build`: build passes cleanly with 0 errors.
+
+### [2026-10-26 17:42] [Builder / t43] [Scope: Frontend / WhatsAppCallModal]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Prevented emotional state and mood downgrade to ANXIOUS during idle nudges in crisis/post-incident calls by preserving PANIC_MAX and panicked mood.
+    - S2: Added guards in `handleGiveUp` against concurrent speech (`isSpeakingRef.current`), user send (`isSendingRef.current`), loading (`isLoadingRef.current`), and in-flight pressure polls (`pressureInFlightRef.current`).
+    - S3: Called `stopListening()` synchronously at the start of `handleNudge` to eliminate microphone leaks during TTS latency and ensure listening stops when audio is muted.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1 suggestions for ticket 43 to avoid emotional state downgrades, concurrent act-alone collisions, and speech recognition capture leaks during idle nudges.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal logic in `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/73 test files pass (408/408 tests pass).
+  - `cd frontend && npm run build`: built in 288ms with 0 errors.
