@@ -13,10 +13,10 @@ export const NUDGE_LINES = Object.freeze([
  * 3+: Near panic, threatens to follow scammer's orders
  */
 export function nudgeLine(n: number): string {
-  if (!Number.isFinite(n) || n <= 1) {
+  const step = Number.isFinite(n) ? Math.floor(n) : 1;
+  if (step <= 1) {
     return NUDGE_LINES[0];
   }
-  const step = Math.floor(n);
   if (step === 2) {
     return NUDGE_LINES[1];
   }
@@ -70,13 +70,17 @@ export function useIdleNudge({
     const becameActive = !prevActiveRef.current && active;
     prevActiveRef.current = active;
 
-    if (activityKeyChanged || (becameActive && gaveUpRef.current)) {
+    const shouldResetGiveUp =
+      activityKeyChanged ||
+      (activityKey === undefined && becameActive && gaveUpRef.current);
+
+    if (shouldResetGiveUp) {
       prevActivityKeyRef.current = activityKey;
       countRef.current = 0;
       gaveUpRef.current = false;
     }
 
-    if (!active || gaveUpRef.current || typeof idleMs !== "number" || !Number.isFinite(idleMs) || idleMs <= 0) {
+    if (!active || gaveUpRef.current || typeof idleMs !== "number" || !Number.isFinite(idleMs) || idleMs <= 0 || idleMs > 2147483647) {
       return;
     }
 

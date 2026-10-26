@@ -2202,3 +2202,24 @@
   - `cd frontend && npx vitest run`: 71/72 test files passed (unbuilt tickets 41b2/41c2 remain expectedly failing).
   - `cd frontend && npm run build`: built cleanly with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 13:30] [Builder / t41b1] [Scope: Frontend / Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/idleNudge.ts`:
+    - S1: Floored `n` before checking thresholds in `nudgeLine(n)`, guaranteeing that fractional numbers between 1 and 2 (e.g. 1.2, 1.5) resolve to dialogue line 1 rather than falling through to high-panic line 3.
+    - S2: Restricted `becameActive && gaveUpRef.current` reset in `useIdleNudge` to when `activityKey` is undefined (`activityKey === undefined`). When `activityKey` is provided by the caller, only explicit `activityKeyChanged` can reset terminal give-up, preventing speech pauses from resurrecting exhausted nudges during a live call.
+    - S3: Guarded `idleMs` against signed 32-bit integer overflow (`idleMs > 2147483647`), preventing Node.js / browser `setInterval` delay truncation to 1ms.
+- **2. Purpose & Why (改动用处)**:
+  - S1 fixes inverted dialogue panic progression on fractional step values.
+  - S2 prevents spurious nudge resurrection and duplicate `onGiveUp()` execution when Mum speaks and pauses during active calls.
+  - S3 protects against runaway 1ms timer execution if caller supplies an epoch timestamp or overflowing delay.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged hook and function API; enhanced edge-case safety.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely internal robustness enhancements.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 10/10 tests passed (100%).
+  - Full vitest run: 18 test files passed (169 tests passed; failing tests belong strictly to unbuilt downstream tickets 41b2/41c2 in `src/components/web/IdleNudgeCall.test.tsx`).
+  - Code changes in `frontend/src/utils/idleNudge.ts` verified clean and strict.
