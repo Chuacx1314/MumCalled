@@ -20,6 +20,7 @@ class CallState(BaseModel):
     ended: bool = False
     events: List[CallEvent] = Field(default_factory=list)
     delivered_pressure_ids: List[str] = Field(default_factory=list)  # scripted pressure events already delivered
+    mood: str = "panicked"
 
 class StartCallRequest(BaseModel):
     scenario_id: str

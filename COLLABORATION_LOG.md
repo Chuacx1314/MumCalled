@@ -1749,3 +1749,25 @@
   - `npx vitest run src/components/web/MockBrowserModal.test.tsx`: 62/62 passed (100%).
   - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 10:35] [Builder / t41a1] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/call.py`: Added `mood: str = "panicked"` to `CallState`.
+  - `backend/app/schemas/chat.py`: Added `mood: Optional[str] = "panicked"` to `ChatTurnRequest` and `ChatTurnResponse`.
+  - `backend/app/agents/victim_agent.py`:
+    - Added `set_mood` tool to `MUM_TOOLS` with enum `["panicked", "anxious", "calmer", "calm"]`.
+    - Updated system prompt instructions to direct Mum to call `set_mood` every turn based on advice received, and surfaced Mum's current mood.
+    - Added `set_mood` handling in `process_call_turn`: valid mood updates `call_state.mood`; invalid mood emits a `tool_rejected` event and preserves the current mood.
+    - Updated `process_turn` to accept optional `mood` to seed `dummy_state.mood`, returned `turn_res.state.mood` in `ChatTurnResponse`, and mapped mood to `emotional_state` (`panicked` -> `PANIC_MAX`, `anxious` -> `ANXIOUS`, `calmer` -> `PANIC_ANXIOUS`, `calm` -> `CALM`), `emotional_label` (`Panicked`/`Anxious`/`Calmer`/`Calm`), and `panic_index` (`90`/`60`/`35`/`10`), with `RESOLVED` still taking precedence when the call ends.
+  - `backend/app/api/chat.py`: Passed `call_id=request.call_id` and `mood=request.mood` into `VictimAgent.process_turn`.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 41a1: Mum reports her real mood via the `set_mood` tool instead of hardcoding `DISTRESSED`, driving the emotional state and call glow dynamically.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In `/api/chat/turn`: optionally include `mood: "anxious"` in request body; response returns `mood: "anxious"`, `emotional_state: "ANXIOUS"`, `panic_index: 60`, `emotional_label: "Anxious"`.
+  - In `/api/calls/{call_id}/message`: `CallState.mood` persists across turns on the stored call session.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend can read `mood` from `/api/chat/turn` and `callState.mood` from `/api/calls/{call_id}` to drive Mum's avatar mood glow (41a2).
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed (100%).
+  - `cd backend && python -m pytest -q tests`: 345 passed (3 unbuilt tests in `test_mum_acts_alone.py` remain red).
+  - `git diff --check`: 0 whitespace/LF warnings.

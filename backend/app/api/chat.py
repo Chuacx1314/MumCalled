@@ -48,7 +48,9 @@ async def chat_turn(
             language=request.language,
             header_api_key=header_key,
             header_provider=provider,
-            header_model=x_model_name
+            header_model=x_model_name,
+            call_id=request.call_id,
+            mood=request.mood,
         )
         return response
     except ValueError as ve:

@@ -10,6 +10,24 @@ MUM_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "set_mood",
+            "description": "Report Mum's emotional mood each turn as the conversation progresses.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "mood": {
+                        "type": "string",
+                        "enum": ["panicked", "anxious", "calmer", "calm"],
+                        "description": "Mum's current mood: panicked, anxious, calmer, or calm."
+                    }
+                },
+                "required": ["mood"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "reveal_fact",
             "description": "Disclose a hidden fact from memory to the helper when they ask relevant diagnostic questions.",
             "parameters": {
@@ -81,7 +99,7 @@ class VictimAgent:
     """
     Victim Persona Agent: Autonomous tool-using agent portraying a distressed
     Malaysian mother ("Mum"). Guided by scenario facts and call state.
-    Each turn Mum replies in character and may call reveal_fact, send_sms, end_call or take_action.
+    Each turn Mum replies in character and may call set_mood, reveal_fact, send_sms, end_call or take_action.
     Never gives instructions to the helper. Speaks English with light Manglish.
     """
 
@@ -113,6 +131,7 @@ CRITICAL CONVERSATION RULES:
 1. You are the panicked victim seeking guidance from your child. You NEVER tell the helper what to do, never give solutions, and never unprompted ask them to dial 997 or activate the kill switch.
 2. English with light Manglish only. No Chinese characters.
 3. You have tools:
+   - set_mood(mood): Call set_mood EVERY turn. Valid moods: "panicked", "anxious", "calmer", "calm". You start panicked. Calm, clear advice lowers your mood one step (panicked -> anxious -> calmer -> calm). Pressure, rudeness, or confusion raises it.
    - reveal_fact(fact_id): Call this ONLY when your child asks relevant diagnostic questions about what happened.
    - send_sms(evidence_id): Call this ONLY when your child asks to see or forward the message, link, file, or transaction alert.
    - end_call(reason): Call this ONLY to hang up. Hang-up rules:
@@ -122,6 +141,9 @@ CRITICAL CONVERSATION RULES:
    - take_action(action_id): Call this ONLY if you execute an action under panic or bad advice.
 4. Always reply in character to your child.
 5. VOICE: put 1 to 2 ElevenLabs audio tags in each reply, such as [gasps], [panicked], [crying], [sighs], [whispers]. The audio tag goes inside the spoken line, in square brackets. Speak like a panicking person: short broken sentences, repeats ("aiyo... aiyo"), trailing off mid-sentence.
+
+=== CURRENT MOOD ===
+Your current mood is: {call_state.mood}
 
 === CHARACTER PROFILE ===
 {scenario.victim_persona}
@@ -295,6 +317,18 @@ CRITICAL CONVERSATION RULES:
                         t_ms=t_ms
                     ))
 
+            elif name == "set_mood":
+                mood_arg = args.get("mood") if isinstance(args, dict) else None
+                if mood_arg in {"panicked", "anxious", "calmer", "calm"}:
+                    call_state.mood = mood_arg
+                else:
+                    events.append(CallEvent(
+                        type="tool_rejected",
+                        actor="system",
+                        payload={"tool": "set_mood", "reason": f"Unknown mood '{mood_arg}'"},
+                        t_ms=t_ms
+                    ))
+
             elif name == "end_call":
                 reason = args.get("reason", "Call ended")
                 call_state.ended = True
@@ -358,6 +392,7 @@ CRITICAL CONVERSATION RULES:
         header_provider: Optional[str] = None,
         header_model: Optional[str] = None,
         call_id: Optional[str] = None,
+        mood: Optional[str] = "panicked",
     ) -> ChatTurnResponse:
         """
         Backward-compatible adapter for /api/chat/turn callers.
@@ -371,7 +406,8 @@ CRITICAL CONVERSATION RULES:
             actions_taken=[],
             money_lost=0.0,
             frozen=False,
-            ended=False
+            ended=False,
+            mood=mood or "panicked"
         )
 
         history_dicts = [{"role": m.role, "content": m.content} for m in conversation_history]
@@ -392,11 +428,20 @@ CRITICAL CONVERSATION RULES:
         evidence_sent = any(e.type == "evidence_sent" for e in turn_res.events)
         suggest_hangup = turn_res.state.ended
 
+        MOOD_MAP = {
+            "panicked": ("PANIC_MAX", "Panicked", 90),
+            "anxious": ("ANXIOUS", "Anxious", 60),
+            "calmer": ("PANIC_ANXIOUS", "Calmer", 35),
+            "calm": ("CALM", "Calm", 10),
+        }
+        current_mood = turn_res.state.mood if turn_res.state.mood in MOOD_MAP else "panicked"
+        mood_state, mood_label, mood_panic_index = MOOD_MAP[current_mood]
+
         return ChatTurnResponse(
             reply=turn_res.reply,
-            emotional_state="RESOLVED" if suggest_hangup else "DISTRESSED",
-            emotional_label="Secured" if suggest_hangup else "Distressed",
-            panic_index=5 if suggest_hangup else 80,
+            emotional_state="RESOLVED" if suggest_hangup else mood_state,
+            emotional_label="Secured" if suggest_hangup else mood_label,
+            panic_index=5 if suggest_hangup else mood_panic_index,
             status_capsule="Call Ended" if suggest_hangup else "Awaiting Guidance",
             new_disclosed_fact_ids=new_disclosed,
             recovery_trap_active=False,
@@ -405,5 +450,6 @@ CRITICAL CONVERSATION RULES:
             crisis_escalated=False,
             evidence_collected=evidence_sent,
             file_forwarded=evidence_sent,
-            events=[e.dict() if hasattr(e, "dict") else e.model_dump() for e in turn_res.events]
+            events=[e.model_dump() if hasattr(e, "model_dump") else e.dict() for e in turn_res.events],
+            mood=turn_res.state.mood,
         )
