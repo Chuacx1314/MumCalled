@@ -1599,6 +1599,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     callMode !== "callback_mum" &&
     !isConnectingOutgoing &&
     !suggestHangup &&
+    !suggestHangupRef.current &&
     !mumHungUpRef.current &&
     !isEndingCallRef.current &&
     !actedAloneRef.current &&
@@ -1611,6 +1612,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const handleNudge = React.useCallback(
     (n: number) => {
       if (
+        callMode === "callback_mum" ||
+        actedAloneRef.current ||
+        suggestHangupRef.current ||
         mumHungUpRef.current ||
         isEndingCallRef.current ||
         isSpeakingRef.current ||
@@ -1643,7 +1647,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
       audioManager.speak(
         line,
-        { emotionalState: nudgeEmotion, isMuted: !isSpeakerOn },
+        { emotionalState: nudgeEmotion, isMuted: !isSpeakerOnRef.current },
         () => {
           if (
             mumHungUpRef.current ||
@@ -1678,7 +1682,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }
       );
     },
-    [isChatDrawerOpen, isSpeakerOn, stopListening, safeSetTimeout, startContinuousListening, isCrisisActive, currentPhase]
+    [callMode, isChatDrawerOpen, stopListening, safeSetTimeout, startContinuousListening, isCrisisActive, currentPhase]
   );
 
   const handleGiveUp = React.useCallback(async () => {
@@ -1697,6 +1701,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       return;
     }
     actedAloneRef.current = true;
+    mumEndReasonRef.current = "acted_alone";
     suggestHangupRef.current = true;
     setSuggestHangup(true);
     stopListening();

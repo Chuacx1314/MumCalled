@@ -2437,3 +2437,19 @@
 - **5. Verification & Tests (测试状态)**:
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/73 test files passed (408/408 tests passed).
   - `cd frontend && npm run build`: built cleanly in 393ms with 0 errors.
+
+### [2026-10-26 18:28] [Builder / t43] [Scope: Frontend / WhatsAppCallModal]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added `callMode === "callback_mum"`, `actedAloneRef.current`, and `suggestHangupRef.current` checks to the synchronous entry guard of `handleNudge`, preventing phantom nudge lines and event logging after mum gives up, hangup is suggested, or in callback mode. Added `callMode` to dependencies.
+    - S2: Synchronously set `mumEndReasonRef.current = "acted_alone"` at entry of `handleGiveUp` to ensure give-up / scam transfer terminal reason is properly recorded even on network failure or empty event stream.
+    - S3: Used `isSpeakerOnRef.current` instead of state closure in `handleNudge` to avoid stale mute state during async speech and removed `isSpeakerOn` from deps; added `!suggestHangupRef.current` to `isNudgeActive` for immediate synchronous deactivation.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 3 suggestions for ticket 43 to eliminate phantom nudge entry on give-up/hangup, ensure robust "acted_alone" session termination logging, and resolve stale speaker mute closures.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal logic in `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/73 test files passed (408/408 tests passed).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
