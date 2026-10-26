@@ -23,7 +23,7 @@ export function createBargeInDetector({ threshold, minMs }: BargeInDetectorOptio
   return {
     push(level: number, tMs: number): boolean {
       const gate = Math.max(threshold, echoFloor);
-      if (level <= gate) {
+      if (typeof level !== "number" || !Number.isFinite(level) || level <= gate) {
         aboveSince = null;
         return false;
       }

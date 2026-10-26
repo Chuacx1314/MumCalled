@@ -2509,3 +2509,22 @@
   - `npx vitest run src/utils/echoFloor.test.ts src/utils/bargeIn.test.ts --maxWorkers=2`: 10/10 passed.
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (409/411 tests passed; 1 failing file belongs to unbuilt ticket 44).
   - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:57] [Builder / t45] [Scope: Frontend / Call Realism & Barge-In Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts`:
+    - S1: Added validation for non-number and non-finite levels in `createBargeInDetector.push`, ensuring `NaN` or invalid audio level values reset `aboveSince = null` and return `false` instead of bypassing `<=` comparison and triggering false barge-ins.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Sanitized computed RMS microphone level with `Number.isFinite(rawLevel) ? rawLevel : 0` to prevent `NaN` values from propagating into the barge-in detector.
+    - S2: Guarded against undefined `AudioContext` and wrapped `new AudioCtx()` in `try...catch`, properly stopping media stream tracks on failure to prevent microphone leaks and unhandled rejections.
+    - S3: Retained `MediaStreamAudioSourceNode` in variable `sourceNode` to prevent premature V8 garbage collection when not connected to `ctx.destination`, and added explicit disconnection of `sourceNode` and `analyser` on barge-in trigger and unmount.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 3 suggestions for ticket 45: prevent NaN levels from bypassing gate comparison, release mic stream if AudioContext creation fails, and prevent audio source node GC drops and audio graph leaks.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal robustness improvements in `bargeIn.ts` and `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/echoFloor.test.ts src/utils/bargeIn.test.ts --maxWorkers=2`: 10/10 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (409/411 tests passed; only 2 failures in unbuilt ticket 44 EmergencyAlertBannerStages.test.tsx).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.

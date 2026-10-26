@@ -1529,6 +1529,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     let cancelled = false;
     let stream: MediaStream | null = null;
     let ctx: AudioContext | null = null;
+    let sourceNode: MediaStreamAudioSourceNode | null = null;
+    let analyser: AnalyserNode | null = null;
     let timer: number | null = null;
 
     media
@@ -1540,13 +1542,23 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }
         stream = s;
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        ctx = new AudioCtx();
+        if (!AudioCtx) {
+          s.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        try {
+          ctx = new AudioCtx();
+        } catch {
+          s.getTracks().forEach((t) => t.stop());
+          return;
+        }
         if (ctx.state === "suspended" && typeof ctx.resume === "function") {
           ctx.resume().catch(() => {});
         }
-        const analyser = ctx.createAnalyser();
+        analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
-        ctx.createMediaStreamSource(s).connect(analyser);
+        sourceNode = ctx.createMediaStreamSource(s);
+        sourceNode.connect(analyser);
         const buf = new Float32Array(analyser.fftSize);
 
         const detector = createBargeInDetector({ threshold: 0.06, minMs: 300 });
@@ -1555,10 +1567,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         let floorSet = false;
 
         timer = window.setInterval(() => {
+          if (!analyser) return;
           analyser.getFloatTimeDomainData(buf);
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-          const level = Math.sqrt(sum / buf.length);
+          const rawLevel = Math.sqrt(sum / buf.length);
+          const level = Number.isFinite(rawLevel) ? rawLevel : 0;
           const tMs = performance.now() - startedAt;
 
           // First 800 ms of playback: learn the echo floor from Mum's own voice.
@@ -1576,6 +1590,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               window.clearInterval(timer);
               timer = null;
             }
+            try {
+              sourceNode?.disconnect();
+              analyser?.disconnect();
+            } catch {}
             stream?.getTracks().forEach((t) => t.stop());
             ctx?.close().catch(() => {});
             bargeInHandlerRef.current();
@@ -1589,6 +1607,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return () => {
       cancelled = true;
       if (timer !== null) window.clearInterval(timer);
+      try {
+        sourceNode?.disconnect();
+        analyser?.disconnect();
+      } catch {}
       stream?.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
     };
