@@ -1228,3 +1228,92 @@
   - `cd frontend && npm run build`: passed with 0 errors.
   - `cd frontend && npx vitest run`: 57 test files / 348 tests passed (0 regressions).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 23:14] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added `data-spot="semak-input"` to Semak Mule's query input (`#semak-query`).
+    - Added `data-spot="semak-submit"` to Semak Mule's submit button.
+    - Added `data-spot="whois-input"` to Domain WHOIS's query input (`#domain-query`).
+    - Added `data-spot="whois-submit"` to Domain WHOIS's submit button.
+    - Added `data-spot="scan-input"` to File Scanner's query input (`#file-query`).
+    - Added `data-spot="scan-submit"` to File Scanner's submit button.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39d (expert takeover): Exposes deterministic anchor points (`data-spot`) on the main text inputs and submit buttons of mock tools (Semak Mule, Domain WHOIS, File Scanner) so that automated expert actions can locate, type into, and submit forms during expert takeover animations.
+- **3. How to Use / Usage**:
+  - Mock browser tool views now expose these anchors for query selectors:
+    - Semak Mule: `[data-spot="semak-input"]`, `[data-spot="semak-submit"]`: input accepts typed text, submit is a button.
+    - Domain WHOIS: `[data-spot="whois-input"]`, `[data-spot="whois-submit"]`: input accepts typed text, submit is a button.
+    - File Scanner: `[data-spot="scan-input"]`, `[data-spot="scan-submit"]`: input accepts typed text, submit is a button.
+  - Inputs continue to update via React controlled state and native input event dispatches.
+- **4. Impact on the other side**:
+  - Purely additive attributes (`data-spot`). No visual changes or changes to existing component props/APIs.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/MockToolSpots.test.tsx` in `frontend/`: 3/3 passed (100%).
+  - `npm run build` in `frontend/`: passed (0 errors).
+  - All existing green tests retained.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-25 23:25] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added `aria-label="Domain name or URL"` to `[data-spot="whois-input"]` (S1).
+    - Added `aria-invalid` and `aria-describedby="file-error"` to `[data-spot="scan-input"]` and added `id="file-error"` + `role="alert"` to its error container (S2).
+    - Added `if (isLoading) return;` guard to `handleSemakSearch`, `handleDomainSearch`, and `handleFileSearch` to prevent duplicate submissions or race conditions (S3).
+- **2. Purpose & Why**:
+  - Addressed critique round 1: enhances input accessibility on Domain WHOIS and File Scanner while preventing duplicate in-flight requests on form submissions.
+- **3. How to Use / Usage**:
+  - Screen readers now announce an accessible label on Domain WHOIS input and error associations on File Scanner.
+  - Rapidly pressing Enter during active queries is safely guarded while `isLoading` is true.
+- **4. Impact on the other side**:
+  - No visual regression, strictly additive accessibility attributes and submission throttling.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/MockToolSpots.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/MockToolsRealism.test.tsx`: 73/73 passed (100%).
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-25 23:35] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added `role="alert"` to `#semak-error` and `#domain-error` validation containers (Critique 2 S1).
+    - Added request sequence tracking (`semakRequestRef`, `domainRequestRef`) to Semak Mule and Domain WHOIS, guarding async callbacks and resetting `isLoading` on Reset and tab change (Critique 2 S2).
+    - Added `semakInputRef` to `<input id="semak-query" data-spot="semak-input">` and restored focus to `semak-query` upon Reset in `handleReset` (Critique 2 S3).
+- **2. Purpose & Why**:
+  - Addressed critique round 2 suggestions:
+    - S1 ensures screen readers announce dynamic validation errors on Semak Mule and Domain WHOIS.
+    - S2 eliminates race conditions where lingering `isLoading` or delayed async replies could leak into results after Reset or tab switching.
+    - S3 provides consistent keyboard and screen reader focus restoration to Semak Mule query input on Reset.
+- **3. How to Use / Usage**:
+  - Users resetting Semak Mule will have keyboard focus returned to `#semak-query`.
+  - Stale in-flight requests in Semak Mule and Domain WHOIS are discarded if the user resets or switches tabs.
+  - Screen readers announce validation errors dynamically via `role="alert"`.
+- **4. Impact on the other side**:
+  - Zero visual regression, strictly improves accessibility and state management parity across tools.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/MockToolSpots.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/MockToolsRealism.test.tsx`: 73/73 passed (100%).
+  - `npm --prefix frontend run build`: passed (0 errors).
+  - Full Vitest run (`npx vitest run` in `frontend/`): All baseline green tests remained green (348 passed); ticket 39d tests green. Pre-existing unrelated red tests (tickets 37c, 38a, 38b, 39b, 39c, 39e, 40) unaffected.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-25 23:45] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added unmount cleanup effect that increments `semakRequestRef`, `domainRequestRef`, and `fileRequestRef` on unmount to prevent memory leaks and orphaned event logging (Critique 3 S1).
+    - Cleared `selectedBank` in `handleReset()` and restricted `selectedBank` logging in `handleSemakSearch` to `category === "bank_account"` (Critique 3 S2).
+    - Bound `NoRecordCard` and account record displays to confirmed `lookupResult.input` instead of live input state to prevent desynchronization when modifying input during/after lookups (Critique 3 S3).
+- **2. Purpose & Why**:
+  - Addressed critique round 3 suggestions:
+    - S1 prevents React state updates and orphaned event logging on unmounted component instances.
+    - S2 prevents leaking stale bank selection across queries or when switching to phone number category.
+    - S3 prevents live input modifications from mutating displayed card results.
+- **3. How to Use / Usage**:
+  - Form resets and category switches cleanly clear bank selection.
+  - Cards consistently display the searched query even if the input text field is subsequently modified.
+  - Background lookups are discarded if the modal closes before completion.
+- **4. Impact on the other side**:
+  - Zero visual regression, strictly improves lifecycle management, query logging fidelity, and result stability.
+- **5. Verification & Tests**:
+  - Verified static correctness and types of code modifications in `MockBrowserModal.tsx`.

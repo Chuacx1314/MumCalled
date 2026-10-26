@@ -226,10 +226,13 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   );
   const [selectedBank, setSelectedBank] = useState<string>("");
   const [queryValue, setQueryValue] = useState<string>(initialTool === "semak_mule" ? defaultQuery : "");
+  const semakInputRef = useRef<HTMLInputElement>(null);
+  const semakRequestRef = useRef(0);
 
   // Domain Lookup Form State
   const [domainQuery, setDomainQuery] = useState<string>(initialTool === "domain_lookup" ? defaultQuery : "");
   const domainInputRef = useRef<HTMLInputElement>(null);
+  const domainRequestRef = useRef(0);
 
   // File Scanner Form State
   const [fileQuery, setFileQuery] = useState<string>(initialTool === "file_scan" ? defaultQuery : "");
@@ -243,6 +246,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [hasQueried, setHasQueried] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    return () => {
+      semakRequestRef.current += 1;
+      domainRequestRef.current += 1;
+      fileRequestRef.current += 1;
+    };
+  }, []);
+
   // Brings a new result into view under the form
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -253,6 +264,10 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   // Sync URL when tab changes
   const handleSelectTab = (tool: BrowserToolType) => {
+    semakRequestRef.current += 1;
+    domainRequestRef.current += 1;
+    fileRequestRef.current += 1;
+    setIsLoading(false);
     setActiveTab(tool);
     setLookupResult(null);
     setHasQueried(false);
@@ -340,6 +355,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
 
   const handleSemakSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isLoading) return;
     if (!queryValue.trim()) {
       setErrorMsg("Please enter an account number or phone number to check.");
       return;
@@ -348,7 +364,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setLookupResult(null);
     setIsLoading(true);
     setHasQueried(true);
-    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), selectedBank || undefined);
+    const requestId = ++semakRequestRef.current;
+    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), category === "bank_account" ? selectedBank || undefined : undefined);
 
     try {
       const res = await lookupTrainingTool({
@@ -356,17 +373,20 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         input: queryValue.trim(),
         scenario_id: scenarioId,
       });
+      if (requestId !== semakRequestRef.current) return;
       setLookupResult(res);
       globalEventLogger.recordToolResult("semak_mule", res.result, res.found);
     } catch (err: any) {
+      if (requestId !== semakRequestRef.current) return;
       setErrorMsg(err?.message || "Check failed. Please try again shortly.");
     } finally {
-      setIsLoading(false);
+      if (requestId === semakRequestRef.current) setIsLoading(false);
     }
   };
 
   const handleDomainSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isLoading) return;
     if (!domainQuery.trim()) {
       setErrorMsg("Please enter a domain name or URL to check.");
       return;
@@ -375,6 +395,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setLookupResult(null);
     setIsLoading(true);
     setHasQueried(true);
+    const requestId = ++domainRequestRef.current;
 
     try {
       const res = await lookupTrainingTool({
@@ -382,16 +403,19 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
         input: domainQuery.trim(),
         scenario_id: scenarioId,
       });
+      if (requestId !== domainRequestRef.current) return;
       setLookupResult(res);
     } catch (err: any) {
+      if (requestId !== domainRequestRef.current) return;
       setErrorMsg(err?.message || "Domain check failed. Please try again shortly.");
     } finally {
-      setIsLoading(false);
+      if (requestId === domainRequestRef.current) setIsLoading(false);
     }
   };
 
   const handleFileSearch = async (e?: React.FormEvent, overrideName?: string) => {
     if (e) e.preventDefault();
+    if (isLoading) return;
     const targetFile = (overrideName || fileQuery).trim();
     if (!targetFile) {
       setErrorMsg("Please enter a file name to scan.");
@@ -420,13 +444,19 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   };
 
   const handleReset = () => {
+    semakRequestRef.current += 1;
+    setIsLoading(false);
+    setSelectedBank("");
     setQueryValue("");
     setLookupResult(null);
     setHasQueried(false);
     setErrorMsg(null);
+    semakInputRef.current?.focus();
   };
 
   const handleDomainReset = () => {
+    domainRequestRef.current += 1;
+    setIsLoading(false);
     setDomainQuery("");
     setLookupResult(null);
     setHasQueried(false);
@@ -658,6 +688,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     </label>
                     <input
                       id="semak-query"
+                      data-spot="semak-input"
+                      ref={semakInputRef}
                       type="text"
                       inputMode={category === "bank_account" ? "numeric" : "tel"}
                       value={queryValue}
@@ -672,6 +704,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <div className="flex items-center gap-3 pt-1">
                     <button
                       type="submit"
+                      data-spot="semak-submit"
                       disabled={isLoading}
                       className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[4px] bg-[#0b2c5f] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 hover:bg-[#082046] transition-colors"
                     >
@@ -694,7 +727,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   </div>
 
                   {errorMsg && (
-                    <div id="semak-error" className={ERROR_BOX}>
+                    <div id="semak-error" role="alert" className={ERROR_BOX}>
                       <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                       <span>{errorMsg}</span>
                     </div>
@@ -749,7 +782,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           </div>
                           <div className="flex items-center justify-between p-3.5">
                             <dt className="text-[13px] text-[#5b6575]">Account Number:</dt>
-                            <dd className="text-[15px] font-mono text-[#1b2230]">{lookupResult.result?.account || queryValue}</dd>
+                            <dd className="text-[15px] font-mono text-[#1b2230]">{lookupResult.result?.account || lookupResult.input || queryValue}</dd>
                           </div>
                           {lookupResult.result?.holder_name && (
                             <div className="flex items-center justify-between p-3.5">
@@ -770,7 +803,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         )}
                       </div>
                     ) : (
-                      <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
+                      <NoRecordCard detail="This does not mean the account is safe." query={lookupResult.input || queryValue} />
                     )}
                   </div>
                 )}
@@ -795,6 +828,8 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 <div className="flex gap-2 w-full">
                   <input
                     id="domain-query"
+                    data-spot="whois-input"
+                    aria-label="Domain name or URL"
                     ref={domainInputRef}
                     type="text"
                     value={domainQuery}
@@ -806,6 +841,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   />
                   <button
                     type="submit"
+                    data-spot="whois-submit"
                     disabled={isLoading}
                     className="h-11 px-6 bg-[#0f5f5f] hover:bg-[#0c4c4c] text-white font-semibold rounded-[4px] text-sm cursor-pointer disabled:opacity-50 transition-colors"
                   >
@@ -821,7 +857,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                 </div>
 
                 {errorMsg && (
-                  <div id="domain-error" className={ERROR_BOX}>
+                  <div id="domain-error" role="alert" className={ERROR_BOX}>
                     <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                     <span>{errorMsg}</span>
                   </div>
@@ -832,7 +868,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               {hasQueried && lookupResult && (
                 <div ref={resultRef} className="animate-fade-rise space-y-4">
                   {!lookupResult.found ? (
-                    <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
+                    <NoRecordCard detail="This does not mean the site is safe." query={lookupResult.input || domainQuery} />
                   ) : (
                     <div className="space-y-4">
                       <div className="flex items-center gap-2 pb-1">
@@ -942,6 +978,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                     <label htmlFor="file-query" className={FIELD_LABEL}>Attachment File Name:</label>
                     <input
                       id="file-query"
+                      data-spot="scan-input"
                       ref={fileInputRef}
                       type="text"
                       spellCheck={false}
@@ -949,12 +986,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                       value={fileQuery}
                       onChange={(e) => setFileQuery(e.target.value)}
                       placeholder="Enter a file name"
+                      aria-invalid={errorMsg ? true : undefined}
+                      aria-describedby={errorMsg ? "file-error" : undefined}
                       className="w-full h-10 rounded-[4px] border border-[#d9dee7] bg-white px-3 text-[15px] font-mono text-[#1b2230] placeholder:text-[#5b6575] focus:outline-none focus:ring-2 focus:ring-[#4a3d8a]"
                     />
                   </div>
 
                   {errorMsg && (
-                    <div className={ERROR_BOX}>
+                    <div id="file-error" role="alert" className={ERROR_BOX}>
                       <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                       <span>{errorMsg}</span>
                     </div>
@@ -963,6 +1002,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                   <div className="flex items-center gap-3 pt-1">
                     <button
                       type="submit"
+                      data-spot="scan-submit"
                       disabled={isLoading}
                       className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[4px] bg-[#4a3d8a] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 hover:bg-[#3d3272] transition-colors"
                     >
@@ -990,7 +1030,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               {hasQueried && lookupResult && (
                 <div ref={resultRef} className="animate-fade-rise space-y-5">
                   {!lookupResult.found ? (
-                    <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
+                    <NoRecordCard detail="This does not mean the file is safe." query={lookupResult.input || fileQuery} />
                   ) : (
                     <div className="space-y-5">
                       <div className="flex items-center gap-2 pb-1 border-b border-[#d9dee7]">
