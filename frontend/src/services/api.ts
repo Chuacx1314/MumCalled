@@ -827,6 +827,7 @@ export interface ExpertStep {
   spot?: ExpertSpotType | string | null;
   caption?: string | null;
   query?: string | number | null;
+  mum?: string | null;
 }
 
 export interface ExpertScriptResponse {

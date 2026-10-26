@@ -1749,3 +1749,38 @@
   - `npx vitest run src/components/web/MockBrowserModal.test.tsx`: 62/62 passed (100%).
   - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 10:42] [Builder / t39f6] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/services/api.ts`:
+    - Added optional `mum?: string | null;` field to `ExpertStep` interface.
+  - `frontend/src/components/web/DebriefModal.tsx`:
+    - Updated `<ExpertDemoView ...>` invocation to pass `takeover` flag for expert golden path walkthrough replays.
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - Added optional `takeover?: boolean` (default `false`) and `timing?: Partial<ActionRunnerTiming>` props.
+    - Wired takeover flow into `ExpertCallStage`:
+      1. Ringing phase: displays incoming WhatsApp voice call from Mum with ghost cursor running `[{ kind: "click", spot: "call-accept" }]`. Clicking Accept transitions phase to connected and starts elapsed seconds counter.
+      2. Connected greetings: Expert greets Mum ("Hello Mum, it's me. Stay on the line, don't press anything.") with role 'expert' and adds message to call log; on end, Mum replies ("Boy? Aiyo, they said my account will be frozen!") in her voice (`emotionalState: 'DISTRESSED'`) and adds message to call log; on end, steps execution starts.
+      3. Steps execution: For each step, speaks `step.say` with role 'expert', adds message to call log, and runs `actionsForStep(step)` with `runKey = state.index` in parallel. Children renders `MockBrowserView` with `recordEvents={false}` when `step.tool` exists, else the caption card. Stage spot and caption receive runner focus spot and step caption.
+      4. Step completion: When both the expert line ends and action runner completes, if `step.mum` is provided, speaks Mum's reaction in her voice (`emotionalState: 'DISTRESSED'`), adds message to call log, and then dispatches `lineEnded`; otherwise dispatches `lineEnded` directly.
+      5. Pause & interruption handling: Pausing stops the action runner and drops pending Mum reactions, preventing premature step advancement. Next and Previous controls cleanly restart the runner via `runKey` and reset step speech. Non-takeover walkthrough behavior remains completely unchanged.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39f6 (Wire the takeover into Watch the expert): replaces plain text step walkthroughs with an interactive, convincing WhatsApp voice call takeover where the expert speaks to Mum and uses the ghost cursor to control tools, type queries, and spotlight results.
+- **3. How to Use / Usage**:
+  ```tsx
+  <ExpertDemoView
+    scenarioId="pos_laju_fpx"
+    helperTimeline={eventLog ?? []}
+    onClose={() => setIsExpertDemoOpen(false)}
+    takeover
+    timing={{ moveMs: 650, clickMs: 260, charMs: 70, zoomMs: 900, waitSpotMs: 4000 }}
+  />
+  ```
+- **4. Impact on the other side**:
+  - None. Default behavior when `takeover` is omitted or false retains the original walkthrough for existing tests and consumers.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertTakeover.test.tsx`: 5/5 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/DebriefWatchExpert.test.tsx`: 1/1 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
