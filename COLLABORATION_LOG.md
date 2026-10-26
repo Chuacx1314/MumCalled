@@ -2223,3 +2223,31 @@
   - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 10/10 tests passed (100%).
   - Full vitest run: 18 test files passed (169 tests passed; failing tests belong strictly to unbuilt downstream tickets 41b2/41c2 in `src/components/web/IdleNudgeCall.test.tsx`).
   - Code changes in `frontend/src/utils/idleNudge.ts` verified clean and strict.
+
+---
+
+### [2026-10-26 15:30] [Builder / et01 expert-takeover] [Scope: Frontend] [Branch: build/et01, NOT merged yet]
+- **1. What was changed (改动内容)**:
+  - NEW `frontend/src/components/web/ExpertTakeoverLayer.tsx` (+ `ExpertTakeoverLayer.test.tsx`, 10 tests): the "Watch the expert" replay now takes over the REAL WhatsApp screen instead of opening the separate ExpertDemoView overlay.
+    - Blue edge glow, top-centre pill `Expert in control · Step N/M` with Previous / Pause / Next / Stop (lucide icons). The pill is shorter on phones.
+    - Helper input is locked: clicks, Tab and typing are blocked (Escape exits).
+    - The expert's narration is shown ONLY as a streamed bottom caption (word by word, fades out). It is never added as a chat bubble.
+    - Mum's replies appear as normal chat bubbles. Auto-advances, then returns to the debrief.
+    - Reuses the ghost cursor, camera zoom and MockBrowserView (`recordEvents={false}`).
+  - `DebriefModal.tsx`: new prop `onWatchExpert(eventLog)`; it no longer renders ExpertDemoView (the component is kept, unused).
+  - `App.tsx`: takeover state. ChatArea shows a fresh copy of the scenario start plus the takeover's Mum bubbles; the helper's real messages are restored on exit.
+  - `ChatArea.tsx`: optional `isTakeoverActive` adds bottom padding so captions don't cover bubbles.
+  - `SpotlightOverlay.tsx`: optional `dim="light"` (lighter dim + blue ring). The default look is unchanged for other callers. An empty caption hides the floating label.
+- **2. Purpose & Why (改动用处)**: Watching the expert in the same UI the helper used teaches more than a separate replay page. Keeping narration out of the chat stops it from looking like the expert is texting Mum.
+- **3. How to Use / Usage (用法与调用示例)**: Finish a call -> "Finish and review call" -> "Watch the expert". Spec: the team's `.scratch/expert-takeover/issues/01-in-place-takeover-ui.md` (in the hackAi workspace, outside this repo).
+- **4. Impact on the other side (对另一端的影响)**: No backend changes. Uses the existing `/api/debrief/expert-script`.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run`: 405/407 pass. The 2 failures are `IdleNudgeCall.test.tsx`, which belongs to the unbuilt tickets 41b2/41c2 and was failing before this change.
+  - `npm run build`: 0 errors.
+  - Browser QA at desktop and phone width: 12/13 checks pass.
+- **6. NOT DONE (for whoever continues / 未完成事项)**:
+  1. **Script vs tool mismatch (fix before the pitch)**: on the WHOIS step the expert says "registered only 3 days ago" while the tool shows "2 Days Old". `backend/app/services/expert_script_service.py` should write the numbers from the scenario's `tool_truth`, not let the LLM invent them.
+  2. **No fallback when the script fails to load**: if `/api/debrief/expert-script` errors or is slow, the takeover hangs at "Step —" (only Stop works). Add an error message, or a bundled cached script, after about 15 s.
+  3. **The "call 997" step is narration only**: the ghost cursor should open the dialer and dial 997 (add a `dial` action in `utils/expertActions.ts`).
+  4. **Minor**: while zoomed in, the caption covers about 65 px at the bottom of the tool panel (`ExpertTakeoverLayer.tsx`, the tool wrapper's `md:bottom-36`).
+  5. **Later ideas**: an "Ask the expert why" button in the pill, and a live two-agent expert run (the expert agent talks to the real Mum agent; today Mum's lines are canned `MUM_LINE_*` constants in `expert_script_service.py`).

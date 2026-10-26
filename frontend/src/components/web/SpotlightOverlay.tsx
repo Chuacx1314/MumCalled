@@ -3,6 +3,7 @@ import React, { useState, useLayoutEffect, useEffect } from "react";
 export interface SpotlightOverlayProps {
   spot: string | null;
   caption: string;
+  dim?: "dark" | "light";
 }
 
 interface Rect {
@@ -31,7 +32,7 @@ function getTargetRect(spot: string | null): Rect | null {
   }
 }
 
-export function SpotlightOverlay({ spot, caption }: SpotlightOverlayProps) {
+export function SpotlightOverlay({ spot, caption, dim = "dark" }: SpotlightOverlayProps) {
   const [rect, setRect] = useState<Rect | null>(() => getTargetRect(spot));
   const [, setMediaTick] = useState(0);
 
@@ -103,6 +104,16 @@ export function SpotlightOverlay({ spot, caption }: SpotlightOverlayProps) {
         pointerEvents: "auto",
       };
 
+  const isLight = dim === "light";
+  const overlayBg = rect
+    ? "transparent"
+    : isLight
+    ? "rgba(0,0,0,.3)"
+    : "rgba(0,0,0,.65)";
+  const holeShadow = isLight
+    ? "0 0 0 3px #3b82f6, 0 0 16px rgba(59, 130, 246, 0.5), 0 0 0 9999px rgba(0,0,0,.3)"
+    : "0 0 0 9999px rgba(0,0,0,.65)";
+
   return (
     <div
       className="fixed inset-0 pointer-events-none z-[9999]"
@@ -111,7 +122,7 @@ export function SpotlightOverlay({ spot, caption }: SpotlightOverlayProps) {
         inset: 0,
         pointerEvents: "none",
         zIndex: 9999,
-        backgroundColor: rect ? "transparent" : "rgba(0,0,0,.65)",
+        backgroundColor: overlayBg,
         transition: isReducedMotion ? "none" : "background-color 400ms ease",
       }}
     >
@@ -126,7 +137,7 @@ export function SpotlightOverlay({ spot, caption }: SpotlightOverlayProps) {
             width: `${rect.width + 16}px`,
             height: `${rect.height + 16}px`,
             borderRadius: "8px",
-            boxShadow: "0 0 0 9999px rgba(0,0,0,.65)",
+            boxShadow: holeShadow,
             transition: isReducedMotion
               ? "none"
               : "left 400ms ease, top 400ms ease, width 400ms ease, height 400ms ease",
@@ -134,14 +145,16 @@ export function SpotlightOverlay({ spot, caption }: SpotlightOverlayProps) {
           }}
         />
       )}
-      <div
-        role="status"
-        aria-live="polite"
-        className="fixed max-w-sm px-4 py-2.5 rounded-xl bg-slate-900/95 text-slate-100 border border-slate-700/80 shadow-2xl backdrop-blur-md text-sm font-medium leading-relaxed pointer-events-auto"
-        style={captionStyle}
-      >
-        {caption}
-      </div>
+      {caption && caption.trim().length > 0 ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed max-w-sm px-4 py-2.5 rounded-xl bg-slate-900/95 text-slate-100 border border-slate-700/80 shadow-2xl backdrop-blur-md text-sm font-medium leading-relaxed pointer-events-auto"
+          style={captionStyle}
+        >
+          {caption}
+        </div>
+      ) : null}
     </div>
   );
 }

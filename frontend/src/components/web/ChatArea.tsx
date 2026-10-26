@@ -45,6 +45,7 @@ interface ChatAreaProps {
   onBackToChats?: () => void;
   language?: string;
   hasForwardedFile?: boolean;
+  isTakeoverActive?: boolean;
   scamCardData?: {
     title: string;
     subtitle: string;
@@ -70,6 +71,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onBackToChats,
   language: _language = "english",
   hasForwardedFile = false,
+  isTakeoverActive = false,
   scamCardData,
 }) => {
   const [inputText, setInputText] = React.useState("");
@@ -199,7 +201,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       </div>
 
       {/* Chat Messages Body with WhatsApp Doodle Pattern */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 md:px-8 py-3 space-y-3 bg-transparent">
+      <div className={`relative z-10 flex-1 overflow-y-auto px-4 md:px-8 py-3 space-y-3 bg-transparent ${isTakeoverActive ? "pb-28" : ""}`}>
         {/* Date Divider (Official 7.5px radius) */}
         <div className="flex justify-center">
           <span className="rounded-[7.5px] bg-[#1d1f1f] px-3 py-1 text-[11px] font-medium text-[#8696a0] shadow-sm">
