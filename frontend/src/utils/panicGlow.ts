@@ -22,12 +22,12 @@ export const EMOTIONAL_STATE_TO_MOOD: Record<string, string> = {
 export function mapMoodToEmotionalState(mood?: string | null): string | undefined {
   if (!mood || typeof mood !== "string") return undefined;
   const normalized = mood.trim().toLowerCase();
-  return MOOD_TO_EMOTIONAL_STATE[normalized] || mood;
+  return MOOD_TO_EMOTIONAL_STATE[normalized];
 }
 
 export function mapEmotionalStateToMood(state?: string | null): string | undefined {
   if (!state || typeof state !== "string") return undefined;
-  return EMOTIONAL_STATE_TO_MOOD[state.trim().toUpperCase()] || "panicked";
+  return EMOTIONAL_STATE_TO_MOOD[state.trim().toUpperCase()];
 }
 
 export function panicGlowLevel(state: string): PanicGlowLevel {

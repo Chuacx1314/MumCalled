@@ -1956,3 +1956,27 @@
   - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
   - `cd frontend && npm run build`: build succeeded with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:42] [Builder / t41a2] [Critique Round 1 Refinement] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/panicGlow.ts`:
+    - Updated `mapMoodToEmotionalState` to return `undefined` for unmapped moods instead of falling back to raw string.
+    - Updated `mapEmotionalStateToMood` to return `undefined` for unrecognized states instead of falling back unconditionally to `"panicked"`.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - In `handleSendTurn` (`callId` path): only updates `emotionalStateVal` and `lastKnownMoodRef.current` when `mapMoodToEmotionalState` returns a defined mapped state, preserving previous emotional state and mood on unmapped values.
+    - Updated `speakEmotion` in `isSameScenarioCallback` greeting to use `emotionalStateRef.current` (with fallback) so Mum's voiceover reflects her actual persisted mood rather than hardcoding `PANIC_MAX`.
+- **2. Purpose & Why (改动用处)**:
+  - Fixes edge cases identified in critique round 1 (S1, S2, S3) ensuring unmapped mood strings don't turn off panic glow or falsely escalate mood, and callback greetings honor Mum's calm/anxious state.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When backend sends an unmapped mood, the previous emotional state and glow level persist without glitching to `none`.
+  - On same-scenario callback, Mum speaks with the persisted emotional state instead of screaming with PANIC_MAX if she was calmed.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely increases resilience of frontend state mapping and voiceover emotion to arbitrary backend mood or emotional state strings.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx`: 2/2 passed.
+  - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.

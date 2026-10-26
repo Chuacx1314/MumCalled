@@ -716,7 +716,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
             const textToSpeak = isSameScenarioCallback ? callbackGreeting : currentOpener;
             const speakEmotion = isSameScenarioCallback
-              ? (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX")
+              ? (emotionalStateRef.current || (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX"))
               : (callMode === "callback_mum" ? "ANXIOUS" : (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX"));
 
             if (isSpeakerOn && !isMuted) {
@@ -1246,8 +1246,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         if (res.state && res.state.mood) {
           const mapped = mapMoodToEmotionalState(res.state.mood);
-          emotionalStateVal = mapped || emotionalStateRef.current;
-          lastKnownMoodRef.current = res.state.mood;
+          if (mapped) {
+            emotionalStateVal = mapped;
+            lastKnownMoodRef.current = res.state.mood;
+          } else {
+            emotionalStateVal = emotionalStateRef.current;
+          }
         } else {
           emotionalStateVal = emotionalStateRef.current;
         }
