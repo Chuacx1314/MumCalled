@@ -1645,4 +1645,90 @@
   - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
   - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
   - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+### [2026-10-26 09:10] [Builder / t39f4] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - Created `frontend/src/components/web/ExpertCallStage.tsx`:
+    - Presentational call stage mimicking WhatsApp dark theme (#111b21, #202c33, #00a884).
+    - Camera layer (`data-testid="camera-layer"`) applying `toCameraTransformStyle(camera)` with 900ms cubic-bezier transition (or none on `prefers-reduced-motion`), housing call header and work area (`children`).
+    - Call header displays caller 'Mum', pulsing ring and Accept button (`aria-label="Accept call"`, `data-spot="call-accept"`) during `phase="ringing"`, and timer (`Connected · mm:ss`) during `phase="connected"`.
+    - Overlay layer outside the camera layer housing `GhostCursor` (z-index 10000 above spotlight) and `SpotlightOverlay` (rendered when `spot` is set).
+    - Bottom/side call log (`role="log"`, `aria-label="Call messages"`, `aria-live="polite"`) rendering 'Expert' bubbles in green on the right and 'Mum' bubbles in grey on the left, auto-scrolling newest messages into view.
+    - Forwarded `stageRef` to the root container.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 39f4 (Expert call stage): provides the isolated presentational WhatsApp call window driving the expert takeover experience without launching live agent instances.
+- **3. How to Use / Usage (用法与调用示例)**:
+  ```tsx
+  import { ExpertCallStage } from "./components/web/ExpertCallStage";
+
+  <ExpertCallStage
+    phase="ringing"
+    elapsedSec={0}
+    messages={[{ from: "expert", text: "Mum, wait." }]}
+    camera={{ scale: 1, x: 0, y: 0 }}
+    cursor={{ x: 40, y: 60, clicking: false }}
+    spot="call-accept"
+    caption="Accept Mum's call"
+    onAccept={handleAccept}
+    stageRef={stageRef}
+  >
+    <WorkAreaComponent />
+  </ExpertCallStage>
+  ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - None on backend. Provides frontend integration point for Ticket 39f6 takeover orchestration in `ExpertDemoView`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
+### [2026-10-26 09:22] [Builder / t39f4-refine-1] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - Refined `frontend/src/components/web/ExpertCallStage.tsx` per critique round 1 (S1, S2, S3):
+    - S1: Call log auto-scroll is now guarded by `messages && messages.length > 0`, honors `prefers-reduced-motion` with `behavior: isReducedMotion ? "auto" : "smooth"`, and tracks `[messages?.length, isReducedMotion]`.
+    - S2: Ringing avatar pulse and ping animations respect `prefers-reduced-motion` (ping omitted and pulse omitted when reduced motion active), and added `aria-hidden="true"` to decorative `User` and `Phone` icons.
+    - S3: Added `willChange: isReducedMotion ? "auto" : "transform"` to camera layer style and updated camera layer container classes with `min-h-0 md:h-full` to prevent flexbox clipping on mobile.
+- **2. Purpose & Why (改动用处)**:
+  - Adhere to WCAG motion preferences, optimize GPU composition during zoom/pan transforms, and prevent unwanted scroll jumps on mount.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Same API surface on `ExpertCallStage`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-26 09:30] [Builder / t39f4-refine-2] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertCallStage.tsx` per critique round 2 (S1, S2, S3):
+    - S1: Added `min-h-0` to the work area flex child container (`<div className="flex-1 w-full min-h-0 relative overflow-auto">`) to ensure `overflow-auto` engages when children exceed available height.
+    - S2: Removed root `select-none` class from stage container to restore text selection and copyability across the work area and call log.
+    - S3: Changed call log auto-scroll from `messagesEndRef.scrollIntoView()` to direct container scrolling via `logContainerRef` (`scrollTo({ top: scrollHeight, behavior })` with fallback to `scrollTop = scrollHeight`), preventing unwanted ancestor window scroll jumping.
+- **2. Purpose & Why**:
+  - Fix flex overflow scrolling in work area, restore accessibility and text copyability, and confine call log scrolling to its own container.
+- **3. How to Use / Usage**:
+  - Same API surface on `ExpertCallStage`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-26 09:42] [Builder / t39f4-refine-3] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertCallStage.tsx` per critique round 3 (S1, S2, S3):
+    - S1: Added `shrink-0` to the Accept button and avatar container; added `min-w-0` to caller info row and caller text container; added `truncate` to caller name and status text spans.
+    - S2: Aligned expert message bubbles to the left (`items-start text-left`) within right-anchored bubbles (`ml-auto`) to ensure natural LTR typography and consistent header placement.
+    - S3: Decoupled `isReducedMotion` from auto-scroll effect dependencies using a ref (`isReducedMotionRef`), used `isInitialMount` ref to immediately jump to bottom with `behavior: "auto"` on initial mount, and added the last message text to effect dependencies to track streaming message updates.
+- **2. Purpose & Why**:
+  - Prevents flexbox squishing of avatar and Accept button in narrow layouts, improves readability and typography for English instructions in expert call bubbles, and eliminates unwanted scroll jumps on motion preference changes while supporting streaming text.
+- **3. How to Use / Usage**:
+  - Same API surface on `ExpertCallStage`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `npm --prefix frontend test -- src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `git diff --check`: 0 whitespace/LF warnings.
