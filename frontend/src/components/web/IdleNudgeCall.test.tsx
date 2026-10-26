@@ -49,6 +49,11 @@ describe("Idle nudges in the call (41b2)", () => {
     await waitFor(() => expect(screen.getByText(nudgeLine(2))).toBeTruthy(), { timeout: 2000 });
   });
 
+  it("nudges also run after the money is gone (post_incident phase, the default Pos Laju call) (43)", async () => {
+    render(<WhatsAppCallModal {...base} phase="post_incident" onEndCall={vi.fn()} idleNudgeMs={60} />);
+    await waitFor(() => expect(screen.getByText(nudgeLine(1))).toBeTruthy(), { timeout: 2000 });
+  });
+
   it("no nudges by default within a normal pause (default is ~25 s)", async () => {
     render(<WhatsAppCallModal {...base} onEndCall={vi.fn()} />);
     await new Promise((r) => setTimeout(r, 300));
