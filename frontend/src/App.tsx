@@ -14,6 +14,7 @@ import { MockBrowserModal, type BrowserToolType } from "./components/web/MockBro
 import { PastCallsModal } from "./components/web/PastCallsModal";
 import type { PastCallRecord } from "./services/pastCallsService";
 import { DebugModal } from "./components/web/DebugModal";
+import { ExpertTakeoverLayer } from "./components/web/ExpertTakeoverLayer";
 import { UserRound, PhoneCall, ShieldCheck } from "lucide-react";
 import { audioManager } from "./utils/audioEffects";
 import { fraudLineFor } from "./utils/bankFraudNumbers";
@@ -123,6 +124,42 @@ export function App() {
 
   // Chat message stream with Mum
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
+
+  // In-place expert takeover state
+  const [isTakeoverActive, setIsTakeoverActive] = React.useState(false);
+  const [takeoverHelperTimeline, setTakeoverHelperTimeline] = React.useState<CallEventItem[]>([]);
+  const [takeoverMumMessages, setTakeoverMumMessages] = React.useState<ChatMessage[]>([]);
+
+  const initialTakeoverMessages = React.useMemo<ChatMessage[]>(() => {
+    const mumIdx = messages.findIndex((m) => m.sender === "mum");
+    if (mumIdx !== -1) {
+      return messages.slice(0, mumIdx + 1);
+    }
+    const realOpener =
+      language === "english" || language === "manglish"
+        ? (activeScenario?.initial_call_opener_en || activeScenario?.initial_call_opener || currentCallOpening || "Hello? Ah boy ah!! Die already lah! What should I do now?!")
+        : (activeScenario?.initial_call_opener || currentCallOpening || "喂？Ah boy啊！妈咪不知道怎么办，你快点救我啊！");
+    return realOpener
+      ? [{ id: "takeover_init_mum", sender: "mum" as const, text: realOpener, time: "12:40" }]
+      : [];
+  }, [messages, language, activeScenario, currentCallOpening]);
+
+  const takeoverChatMessages = React.useMemo(() => {
+    return [...initialTakeoverMessages, ...takeoverMumMessages];
+  }, [initialTakeoverMessages, takeoverMumMessages]);
+
+  const handleTakeoverMumMessage = React.useCallback((text: string) => {
+    const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    setTakeoverMumMessages((prev) => [
+      ...prev,
+      {
+        id: `takeover_mum_${Date.now()}_${prev.length}`,
+        sender: "mum",
+        text,
+        time: timeStr,
+      },
+    ]);
+  }, []);
 
   // Unread = Mum messages that arrived since the Mum chat was last on screen
   const [readMessageCount, setReadMessageCount] = React.useState(0);
@@ -663,11 +700,12 @@ export function App() {
             isTyping={isMumTyping}
             callDuration={callDuration}
             onExpandCallModal={() => setCallStatus("active")}
-            messages={messages}
+            messages={isTakeoverActive ? takeoverChatMessages : messages}
             onSendMessage={handleSendMessage}
             onBackToChats={() => setMobileView("chats")}
             language={language}
-            hasForwardedFile={hasForwardedFile}
+            hasForwardedFile={isTakeoverActive ? true : hasForwardedFile}
+            isTakeoverActive={isTakeoverActive}
             onCheckForward={(target) => {
               setBrowserInitialTool(target.tool);
               setBrowserDefaultQuery(target.query);
@@ -884,6 +922,15 @@ export function App() {
         }}
         onRestart={handleRestartScenario}
         onRetry={handleRetryScenario}
+        onWatchExpert={(eventLog) => {
+          setIsDebriefOpen(false);
+          setTakeoverHelperTimeline(eventLog ?? []);
+          setTakeoverMumMessages([]);
+          setHasForwardedFile(true);
+          setIsTakeoverActive(true);
+          setActiveNavTab("chats");
+          setMobileView("chat");
+        }}
         callDuration={viewingPastDebrief?.call_duration || callDuration}
         scenarioId={viewingPastDebrief?.scenario_id || activeScenarioId}
         conversationHistory={debriefHistory}
@@ -897,6 +944,19 @@ export function App() {
         }
         scenarioTitle={viewingPastDebrief ? viewingPastDebrief.scenario_title : activeScenario?.title}
       />
+
+      {/* In-place Expert Takeover Layer */}
+      {isTakeoverActive && (
+        <ExpertTakeoverLayer
+          scenarioId={viewingPastDebrief?.scenario_id || activeScenarioId}
+          helperTimeline={takeoverHelperTimeline}
+          onMumMessage={handleTakeoverMumMessage}
+          onExit={() => {
+            setIsTakeoverActive(false);
+            setIsDebriefOpen(true);
+          }}
+        />
+      )}
 
       {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}
       <JudgeTourModal

@@ -30,7 +30,6 @@ import {
 } from "../../services/pastCallsService";
 import { momentToBeat, tierLabel } from "../../utils/debriefScore";
 import { formatRM } from "../../utils/money";
-import { ExpertDemoView } from "./ExpertDemoView";
 
 interface DebriefModalProps {
   isOpen: boolean;
@@ -47,6 +46,7 @@ interface DebriefModalProps {
   scenarioTitle?: string;
   // Retry the same scenario. Shown as the primary action when containment was not achieved.
   onRetry?: () => void;
+  onWatchExpert?: (eventLog: CallEventItem[]) => void;
 }
 
 // Containment wording per tier, so a low tier never shows the S-tier line.
@@ -131,6 +131,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   preloadedDebrief,
   phase,
   scenarioTitle,
+  onWatchExpert,
 }) => {
   const prefersReducedMotion = usePrefersReducedMotion();
 
@@ -138,7 +139,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = React.useState<boolean>(false);
-  const [isExpertDemoOpen, setIsExpertDemoOpen] = React.useState<boolean>(false);
   // Certificate ID is set once when the certificate opens, so re-renders keep it.
   const [certId, setCertId] = React.useState<string>("");
   const [qaHistory, setQaHistory] = React.useState<Array<{ question: string; answer: string }>>([]);
@@ -957,7 +957,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <button
-              onClick={() => setIsExpertDemoOpen(true)}
+              onClick={() => onWatchExpert?.(eventLog ?? [])}
               className="flex min-h-11 items-center space-x-1.5 rounded-xl border border-white/20 px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]/60 active:scale-95 cursor-pointer"
             >
               <span>Watch the expert</span>
@@ -1130,16 +1130,6 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             </div>
           </div>
         </div>
-      )}
-
-      {/* Expert walkthrough view */}
-      {isExpertDemoOpen && (
-        <ExpertDemoView
-          scenarioId={scenarioId}
-          helperTimeline={eventLog ?? []}
-          onClose={() => setIsExpertDemoOpen(false)}
-          takeover
-        />
       )}
     </div>
   );
