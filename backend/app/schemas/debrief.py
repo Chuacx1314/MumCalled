@@ -96,10 +96,14 @@ class ExpertStep(BaseModel):
     @field_validator("query", "mum", mode="before")
     @classmethod
     def normalize_blank_to_none(cls, v: Any) -> Optional[str]:
+        if isinstance(v, dict):
+            v = v.get("text") or v.get("reaction") or v.get("line") or v.get("say")
         if v is None or isinstance(v, bool) or not isinstance(v, (str, int, float)):
             return None
         v_str = str(v).strip()
-        return v_str if v_str else None
+        if not v_str or v_str.lower() in ("null", "none", "n/a", "undefined"):
+            return None
+        return v_str
 
 class ExpertScriptRequest(BaseModel):
     scenario_id: str

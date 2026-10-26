@@ -1539,3 +1539,22 @@
   - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
   - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
   - `git diff --check`: 0 warnings.
+
+### [2026-10-26 08:58] [Builder / t39f1 critique 3] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/schemas/debrief.py`:
+    - Updated `normalize_blank_to_none` to unpack nested dictionary structures and normalize string sentinels (`"null"`, `"none"`, `"n/a"`, `"undefined"`) to `None`.
+  - `backend/app/services/expert_script_service.py`:
+    - In `generate_expert_script`, stripped ASCII and Unicode quotation marks before and after speaker label regex substitution, extended speaker prefix delimiter support to hyphens and dashes (`[:\-–—]`), and sanitized `"undefined"` sentinels.
+    - In `_get_fallback_script`, added an explicit non-repeating Mum reaction to the 997 hotline step under the default fallback branch.
+    - In `fill_mum_lines`, sanitized string sentinels, booleans, nested dictionary structures, and stripped quotation marks and speaker labels before checking preserved lines.
+- **2. Purpose & Why**:
+  - Refinement round 3: Fixes leading quotation marks and dash-separated speaker prefixes for audio TTS synthesis, eliminates repetitive dialogue in default fallback scripts, and safely unrolls nested structures or string sentinels.
+- **3. How to Use / Usage**:
+  - Standard API behavior unchanged; dialogue lines are guaranteed clean of quotes, speaker labels, and sentinel values.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.

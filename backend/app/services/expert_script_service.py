@@ -83,8 +83,18 @@ def fill_mum_lines(steps: List[ExpertStep]) -> List[ExpertStep]:
     n = len(steps)
     for i, step in enumerate(steps):
         existing = getattr(step, "mum", None) if not isinstance(step, dict) else step.get("mum")
-        if existing is not None and str(existing).strip():
-            cleaned = str(existing).strip()
+        if isinstance(existing, dict):
+            existing = existing.get("text") or existing.get("reaction") or existing.get("line") or existing.get("say")
+
+        cleaned = None
+        if existing is not None and not isinstance(existing, bool) and isinstance(existing, (str, int, float)):
+            cand = str(existing).strip().strip('"\'“”‘’')
+            if cand.lower() not in ("null", "none", "n/a", "undefined", ""):
+                cand = re.sub(r'^(?:mum|mother|auntie)\s*(?:\([^)]*\))?\s*[:\-–—]\s*', '', cand, flags=re.IGNORECASE).strip().strip('"\'“”‘’')
+                if cand:
+                    cleaned = cand
+
+        if cleaned:
             if isinstance(step, dict):
                 step["mum"] = cleaned
             else:
@@ -201,6 +211,7 @@ class ExpertScriptService:
                     tool=None,
                     spot=None,
                     caption="Dial 997 NSRC hotline",
+                    mum="Dial 997 right now? Okay, I'm calling them, please stay on the line with me!",
                 ),
                 ExpertStep(
                     say="Warn Mum never to pay any recovery fee or reveal OTP and banking credentials to anyone claiming to help.",
@@ -323,10 +334,12 @@ class ExpertScriptService:
                 mum = item.get("mum")
                 if isinstance(mum, dict):
                     mum = mum.get("text") or mum.get("reaction") or mum.get("line") or mum.get("say")
-                if not mum or not isinstance(mum, str) or mum.strip().lower() in ("null", "none", "n/a"):
+                if not mum or not isinstance(mum, str) or mum.strip().lower() in ("null", "none", "n/a", "undefined"):
                     mum = None
                 else:
-                    mum = re.sub(r"^(?:mum|mother|auntie)\s*(?:\([^)]*\))?\s*:\s*", "", mum.strip(), flags=re.IGNORECASE).strip().strip('"\'') or None
+                    cleaned = mum.strip().strip('"\'“”‘’')
+                    cleaned = re.sub(r'^(?:mum|mother|auntie)\s*(?:\([^)]*\))?\s*[:\-–—]\s*', '', cleaned, flags=re.IGNORECASE).strip().strip('"\'“”‘’')
+                    mum = cleaned or None
 
                 parsed_steps.append(
                     ExpertStep(
