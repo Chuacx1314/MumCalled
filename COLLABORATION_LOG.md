@@ -2180,3 +2180,25 @@
   - `cd frontend && npx vitest run`: 71/72 test files passed (395 passed, 2 failing tests belong to unbuilt 41b2/41c2 tickets).
   - `cd frontend && npm run build`: built cleanly with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 13:17] [Builder / t41b1] [Scope: Frontend / Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/idleNudge.ts`:
+    - S1: Decoupled `maxNudges` from the `useEffect` dependency array and maintained the latest threshold via `maxNudgesRef`, preventing spurious timer restarts on re-render.
+    - S2: Sanitized `maxNudges` using `safeMaxNudges` to clamp non-finite, negative, or fractional values safely to valid integer bounds (defaulting to 3).
+    - S3: Enforced runtime immutability on `NUDGE_LINES` using `Object.freeze`.
+- **2. Purpose & Why (改动用处)**:
+  - S1 ensures changing `maxNudges` doesn't reset an ongoing idle countdown.
+  - S2 guards against immediate give-up or malformed comparisons if `NaN`, negative, or fractional numbers are passed.
+  - S3 ensures dialogue constants cannot be accidentally mutated at runtime.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged hook API; runtime behavior is strictly more resilient.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely internal robustness enhancements.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/utils/idleNudge.test.ts`: 5/5 tests passed.
+  - `cd frontend && npx vitest run`: 71/72 test files passed (unbuilt tickets 41b2/41c2 remain expectedly failing).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.

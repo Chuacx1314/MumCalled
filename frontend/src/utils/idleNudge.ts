@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 
-export const NUDGE_LINES = [
+export const NUDGE_LINES = Object.freeze([
   "Hello? Boy, you still there? Why so quiet?",
   "Boy, why aren't you saying anything? The man on the other line is rushing me, what should I do?",
   "Aiyo boy, answer me please! If you don't say anything, I'll just do what the man says lah!",
-] as const;
+] as const);
 
 /**
  * Returns one of 3 distinct English lines of rising anxiety.
@@ -53,6 +53,13 @@ export function useIdleNudge({
   const onGiveUpRef = useRef(onGiveUp);
   onGiveUpRef.current = onGiveUp;
 
+  const safeMaxNudges =
+    typeof maxNudges === "number" && Number.isFinite(maxNudges) && maxNudges >= 0
+      ? Math.floor(maxNudges)
+      : 3;
+  const maxNudgesRef = useRef(safeMaxNudges);
+  maxNudgesRef.current = safeMaxNudges;
+
   const countRef = useRef(0);
   const gaveUpRef = useRef(false);
   const prevActivityKeyRef = useRef(activityKey);
@@ -74,7 +81,7 @@ export function useIdleNudge({
     }
 
     const intervalId = setInterval(() => {
-      if (countRef.current < maxNudges) {
+      if (countRef.current < maxNudgesRef.current) {
         countRef.current += 1;
         onNudgeRef.current?.(countRef.current);
       } else if (!gaveUpRef.current) {
@@ -87,5 +94,5 @@ export function useIdleNudge({
     return () => {
       clearInterval(intervalId);
     };
-  }, [active, activityKey, idleMs, maxNudges]);
+  }, [active, activityKey, idleMs]);
 }
