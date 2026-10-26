@@ -436,7 +436,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return () => {
       clearAllCallTimers();
       stopListening();
-      setMicSpeechCount(0);
       speechQueueRef.current.clear();
       audioManager.stopSpeaking();
       audioManager.stopOutgoingRingtone();
@@ -610,6 +609,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         setInterimTranscript("");
       };
 
+      recognition.onspeechstart = () => {
+        setMicSpeechCount((c) => c + 1);
+      };
+
       recognition.onresult = (event: any) => {
         if (isSpeakingRef.current || isLoadingRef.current || statusRef.current !== "active") return;
 
@@ -625,12 +628,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
         const spoken = (final || interim).trim();
         if (spoken) {
-          setInterimTranscript((prev) => {
-            if (!prev) {
-              setMicSpeechCount((c) => c + 1);
-            }
-            return spoken;
-          });
+          setInterimTranscript(spoken);
 
           if (silenceTimerRef.current) {
             clearTimeout(silenceTimerRef.current);
@@ -1529,6 +1527,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   const isNudgeActive = Boolean(
     status === "active" &&
+    !isConnectingOutgoing &&
     !suggestHangup &&
     !mumHungUpRef.current &&
     !isEndingCallRef.current &&
@@ -1547,9 +1546,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       const nudgeEmotion = n <= 1 ? "ANXIOUS" : n === 2 ? "PANIC_HIGH" : "PANIC_MAX";
       emotionalStateRef.current = nudgeEmotion;
       setEmotionalState(nudgeEmotion);
-      if (n > 1) {
-        lastKnownMoodRef.current = "panicked";
-      }
+      lastKnownMoodRef.current = n <= 1 ? "anxious" : "panicked";
 
       globalEventLogger.recordMessage("mum", line, secondsRef.current * 1000);
 
@@ -1559,7 +1556,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
       audioManager.speak(
         line,
-        { emotionalState: nudgeEmotion, isMuted: !isSpeakerOn || isMuted },
+        { emotionalState: nudgeEmotion, isMuted: !isSpeakerOn },
         () => {
           setIsSpeaking(true);
           isSpeakingRef.current = true;
@@ -1577,7 +1574,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }
       );
     },
-    [isChatDrawerOpen, isSpeakerOn, isMuted, stopListening, safeSetTimeout, startContinuousListening]
+    [isChatDrawerOpen, isSpeakerOn, stopListening, safeSetTimeout, startContinuousListening]
   );
 
   const handleGiveUp = React.useCallback(() => {

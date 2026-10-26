@@ -2247,3 +2247,23 @@
   - `cd frontend && npx vitest run src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppCallModal.evidenceCard.test.tsx`: 6/6 tests pass.
   - `cd frontend && npm run build`: built cleanly with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 14:10] [Builder / t41b2] [Scope: Frontend / Critique Round 1]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Corrected `audioManager.speak` options in `handleNudge` so helper microphone mute (`isMuted`) does not silence incoming speaker output for Mum's voice (`isMuted: !isSpeakerOn`).
+    - S2: Removed impure `setMicSpeechCount` call inside `setInterimTranscript` updater and removed state update on unmount; attached native `recognition.onspeechstart` to increment mic speech count cleanly.
+    - S3: Ensured `lastKnownMoodRef.current` updates to `"anxious"` on initial nudge `n <= 1` (and `"panicked"` on `n > 1`), and guarded `isNudgeActive` against firing during outgoing call connection (`!isConnectingOutgoing`).
+- **2. Purpose & Why (改动用处)**:
+  - Addressed Critique Round 1 recommendations S1, S2, and S3 for ticket 41b2.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Component API unchanged; improved audio routing, React purity, and call lifecycle robustness.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/IdleNudgeCall.test.tsx`: 41b2 suite 3/3 tests pass.
+  - `cd frontend && npx vitest run src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppCallModal.evidenceCard.test.tsx`: 6/6 tests pass.
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
