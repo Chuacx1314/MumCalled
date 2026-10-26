@@ -1065,3 +1065,84 @@
   - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
   - `npx vitest run`: 57 test suites passed (baseline maintained, no regressions).
   - `npm --prefix frontend run build`: passed cleanly with 0 TypeScript errors.
+### [2026-10-25 23:12] [Builder / t39b] [Scope: Frontend]
+- **1. What was changed**:
+  - Created `frontend/src/utils/cameraTransform.ts`:
+    - Exported interfaces `ViewBox`, `TargetBox`, and `CameraTransform`.
+    - Exported pure function `cameraTransform(view, target, maxScale = 2.2)`.
+    - Computes scale via `clamp(min(0.6*w/tw, 0.6*h/th), 1, maxScale)` and centers target via `x = w/2 - (tx + tw/2)*scale`, `y = h/2 - (ty + th/2)*scale`.
+    - Returns identity `{ scale: 1, x: 0, y: 0 }` when target is `null` or has non-positive dimensions.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39b (Parent 39: Expert Takeover): Implements camera zoom and framing math for the expert takeover animation so that focused target UI elements are centered and scaled smoothly.
+- **3. How to Use / Usage**:
+  - `import { cameraTransform } from "./utils/cameraTransform";`
+  - `const { scale, x, y } = cameraTransform({ width: 1000, height: 600 }, { x: 700, y: 400, width: 200, height: 60 }, 2.2);`
+  - Apply with CSS: `transform: translate(${x}px, ${y}px) scale(${scale}); transform-origin: 0 0;`
+- **4. Impact on the other side**:
+  - Frontend-only utility function. No backend changes.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed (0 errors).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
+
+---
+
+### [2026-10-25 23:18] [Builder / t39b] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/utils/cameraTransform.ts`:
+    - S1: Added validation for non-positive viewport dimensions (`w <= 0 || h <= 0`), returning identity `{ scale: 1, x: 0, y: 0 }`.
+    - S2: Ensured minimum scale invariant by computing `effectiveMaxScale = Math.max(1, maxScale)` before clamping.
+    - S3: Added finite number checks (`Number.isFinite(...)`) for all viewport and target inputs as well as `maxScale`, returning identity `{ scale: 1, x: 0, y: 0 }` if any value is non-finite.
+- **2. Purpose & Why**:
+  - Addresses critique round 1 (S1, S2, S3): prevents off-screen transforms during zero-size layout measurement, protects against negative or sub-unity `maxScale` violating the scale >= 1 invariant, and prevents `NaN`/`Infinity` from breaking CSS transform strings.
+- **3. How to Use / Usage**:
+  - Function interface unchanged. `cameraTransform(view, target, maxScale)` safely returns identity on invalid or unmounted dimensions.
+- **4. Impact on the other side**:
+  - Frontend-only utility hardening.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npm run build`: passed (0 errors).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
+
+---
+
+### [2026-10-25 23:28] [Builder / t39b] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/utils/cameraTransform.ts`:
+    - S1: Updated `cameraTransform` signature to accept `view: ViewBox | null | undefined` and guarded against null/undefined `view` (`if (!view || !target)`), returning the identity transform.
+    - S2: Normalized `-0` coordinates to standard `0` in `x` and `y` translation calculations via `|| 0`.
+    - S3: Exported frozen `IDENTITY_CAMERA_TRANSFORM` constant (`scale: 1, x: 0, y: 0`) and returned it on all identity fallback paths.
+- **2. Purpose & Why**:
+  - Addresses critique round 2 (S1, S2, S3): prevents runtime `TypeError` when container refs are unmounted/nullish, avoids `Object.is(-0, 0)` inequality issues in tests and React state, and eliminates GC allocation churn during continuous animation frames.
+- **3. How to Use / Usage**:
+  - `import { cameraTransform, IDENTITY_CAMERA_TRANSFORM } from "./utils/cameraTransform";`
+  - Safely pass unmounted or nullable layout refs directly to `cameraTransform(viewRef, targetRef)`.
+- **4. Impact on the other side**:
+  - Frontend-only utility refinement. No backend changes.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npx vitest run`: 57 test files passed, 348 tests passed (all failures belong to red test suites for unbuilt tickets 37c, 38a, 38b, 39d, 40; no regressions).
+  - `cd frontend && npm run build`: passed (0 errors).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
+
+---
+
+### [2026-10-25 23:36] [Builder / t39b] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/utils/cameraTransform.ts`:
+    - S1: Marked `CameraTransform` properties as `readonly`, checked for computed identity (`scale === 1 && x === 0 && y === 0`) to return singleton `IDENTITY_CAMERA_TRANSFORM`, and returned `Object.freeze({ scale, x, y })` for non-identity results.
+    - S2: Extended `TargetBox` with optional `left?: number; top?: number;` and added coordinate resolution fallback (`target.x ?? target.left; target.y ?? target.top;`) for DOMRect/CSSOM compatibility.
+    - S3: Exported `toCameraTransformStyle` helper producing `{ readonly transform: string; readonly transformOrigin: "0 0" }` to prevent unitless CSS errors and misaligned origins.
+- **2. Purpose & Why**:
+  - Addresses critique round 3 (S1, S2, S3): enforces consistent immutability across all code paths and preserves referential equality during neutral camera framing, enables interoperability with DOMRect/CSSOM elements in ticket 39 expert takeover, and standardizes CSS inline style generation with length units and origin.
+- **3. How to Use / Usage**:
+  - `import { cameraTransform, toCameraTransformStyle, IDENTITY_CAMERA_TRANSFORM } from "./utils/cameraTransform";`
+  - Pass DOMRects or `{ left, top, width, height }` objects directly as `TargetBox`.
+  - Apply `style={toCameraTransformStyle(transform)}` directly onto the zoom container element.
+- **4. Impact on the other side**:
+  - Frontend-only utility refinement. No backend changes.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/utils/cameraTransform.test.ts`: 3/3 passed (100%).
+  - `cd frontend && npx vitest run`: 57 test files passed, 348 tests passed (all failures belong to red test suites for unbuilt tickets 37c, 38a, 38b, 39d, 40; no regressions).
+  - `cd frontend && npm run build`: passed (0 errors).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
