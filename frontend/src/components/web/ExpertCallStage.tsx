@@ -79,13 +79,18 @@ export function ExpertCallStage({
     }
   }, []);
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const logContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (messages && messages.length > 0) {
-      messagesEndRef.current?.scrollIntoView?.({
-        behavior: isReducedMotion ? "auto" : "smooth",
-      });
+    if (logContainerRef.current && messages && messages.length > 0) {
+      if (typeof logContainerRef.current.scrollTo === "function") {
+        logContainerRef.current.scrollTo({
+          top: logContainerRef.current.scrollHeight,
+          behavior: isReducedMotion ? "auto" : "smooth",
+        });
+      } else {
+        logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
+      }
     }
   }, [messages?.length, isReducedMotion]);
 
@@ -98,7 +103,7 @@ export function ExpertCallStage({
   return (
     <div
       ref={stageRef}
-      className="relative w-full h-full overflow-hidden bg-[#111b21] text-white flex flex-col md:flex-row select-none"
+      className="relative w-full h-full overflow-hidden bg-[#111b21] text-white flex flex-col md:flex-row"
       style={{ position: "relative", overflow: "hidden" }}
     >
       {/* 1. Camera Layer */}
@@ -149,7 +154,7 @@ export function ExpertCallStage({
         </div>
 
         {/* Work Area (Children) */}
-        <div className="flex-1 w-full relative overflow-auto">
+        <div className="flex-1 w-full min-h-0 relative overflow-auto">
           {children}
         </div>
       </div>
@@ -171,6 +176,7 @@ export function ExpertCallStage({
 
       {/* 3. Call Log */}
       <div
+        ref={logContainerRef}
         role="log"
         aria-label="Call messages"
         aria-live="polite"
@@ -200,7 +206,6 @@ export function ExpertCallStage({
             </div>
           ))
         ) : null}
-        <div ref={messagesEndRef} />
       </div>
     </div>
   );

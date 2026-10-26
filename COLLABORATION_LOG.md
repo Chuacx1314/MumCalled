@@ -1533,3 +1533,21 @@
   - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-26 09:30] [Builder / t39f4-refine-2] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertCallStage.tsx` per critique round 2 (S1, S2, S3):
+    - S1: Added `min-h-0` to the work area flex child container (`<div className="flex-1 w-full min-h-0 relative overflow-auto">`) to ensure `overflow-auto` engages when children exceed available height.
+    - S2: Removed root `select-none` class from stage container to restore text selection and copyability across the work area and call log.
+    - S3: Changed call log auto-scroll from `messagesEndRef.scrollIntoView()` to direct container scrolling via `logContainerRef` (`scrollTo({ top: scrollHeight, behavior })` with fallback to `scrollTop = scrollHeight`), preventing unwanted ancestor window scroll jumping.
+- **2. Purpose & Why**:
+  - Fix flex overflow scrolling in work area, restore accessibility and text copyability, and confine call log scrolling to its own container.
+- **3. How to Use / Usage**:
+  - Same API surface on `ExpertCallStage`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
