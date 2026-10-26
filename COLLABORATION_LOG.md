@@ -1558,3 +1558,91 @@
   - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
   - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
   - `git diff --check`: 0 warnings.
+### [2026-10-26 08:25] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/typeIntoInput.ts` (new):
+    - Exported `typeIntoInput(element, text, options)` simulating realistic user typing into inputs and textareas character by character every `charMs`.
+    - Focuses element, clears field, and types characters using native property value setter (`HTMLInputElement.prototype` / `HTMLTextAreaElement.prototype` descriptor) and bubbling `input` events, enabling React controlled inputs to update state reliably.
+    - Exported `setNativeInputValue` and `dispatchInputEvent` utilities.
+  - `frontend/src/utils/useActionRunner.ts` (new):
+    - Exported `useActionRunner({ actions, rootRef, run, runKey, timing, onDone })` returning `{ cursor, camera, focusSpot, done }`.
+    - Implemented action execution pipeline handling `click`, `type`, and `zoom` actions on targets queried by `[data-spot="..."]`, polling up to `waitSpotMs` and skipping missing spots.
+    - Default timings: `moveMs: 650`, `clickMs: 260`, `charMs: 70`, `zoomMs: 900`, `waitSpotMs: 4000`.
+    - Handles reset/restart: sets `focusSpot = null`, `done = false`, resets non-identity camera to identity, and waits `zoomMs` before running.
+    - Aborts cleanly on unmount, when `run` becomes false, or when `runKey` changes via token per run. Calls `onDone()` exactly once on finish, and at once for empty action lists.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 39f2 (Parent 39f: Expert takeover): Drives automated cursor interactions, realistic text entry into search inputs, and camera framing/zoom sequences for the ghost cursor screen takeover during expert demonstrations.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In takeover views:
+    ```tsx
+    const { cursor, camera, focusSpot, done } = useActionRunner({
+      actions,
+      rootRef,
+      run: isTakeoverRunning,
+      runKey: currentStepIndex,
+      timing: { moveMs: 650, charMs: 70 },
+      onDone: handleActionsFinished,
+    });
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only utility and React hook. Purely additive; no backend changes or breaking changes to existing components.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build` built in 960ms, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:35] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useActionRunner.ts`:
+    - S1: Ensured `cursor.clicking` is always reset to `false` in `!run`, on unmount cleanup, at the beginning of `runExecution`, and in a `try...finally` block around `sleep(t.clickMs)`. Prevents stuck cursor clicking state upon aborts or restarts.
+    - S3: Removed premature `rootRef.current` abort before `waitForSpotElement` so async-mounted roots can be polled, and relaxed `pollInterval` clamp to `Math.min(50, Math.max(10, Math.floor(waitSpotMs / 20)))` to prevent excessive querySelector traversals and main-thread stutter during animations.
+  - `frontend/src/utils/typeIntoInput.ts`:
+    - S2: Resolved actual input target (`input, textarea`) when target `data-spot` is placed on container wrappers, and guarded `setNativeInputValue` against non-input elements to prevent `TypeError: Method set HTMLInputElement.prototype.value called on incompatible receiver`.
+- **2. Purpose & Why (改动用处)**:
+  - Refinements from critique round 1 for Ticket 39f2 (Action runner: the ghost cursor really clicks and types). Fixes stuck clicking cursor states on mid-run aborts, supports wrapper-contained inputs without crashes, and prevents unnecessary main-thread query thrashing.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged public API for `useActionRunner` and `typeIntoInput`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None. Internal hook and typing utility robustness improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:46] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useActionRunner.ts`:
+    - S1: Added `getActionTarget(el, kind)` to resolve interactive controls (`button`, `[role='button']`, `input`, `textarea`, `a`) when `data-spot` is attached to outer wrapper elements. Focuses and clicks the resolved target, and aligns ghost cursor coordinates directly with the interactive element to eliminate jumpy moves during `type` actions.
+    - S2: Added `querySpot(root, selector)` using `root.matches` to support elements where `rootRef.current` itself holds `data-spot`, and performed a final query check after the polling loop to prevent dropped actions caused by timer jitter near the deadline.
+    - S3: Updated `getTargetBoxRelativeToRoot` to un-project element bounding boxes against `cameraRef.current`, ensuring multi-step zoom sequences produce undistorted camera transformations.
+- **2. Purpose & Why (改动用处)**:
+  - Refinements from critique round 2 for Ticket 39f2 (Action runner: the ghost cursor really clicks and types). Fixes container-wrapped button/input click/type handling, enables targeting root spots, safeguards against timing jitter, and ensures accurate coordinates across multi-zoom sequences.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged public API for `useActionRunner`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None. Internal hook coordinate accuracy and DOM resolution improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:58] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useActionRunner.ts`:
+    - S1: Wrapped `target.focus()`, `target.click()`, and `sleep(t.clickMs)` in `try...finally` so that `cursor.clicking: false` is reliably restored even if click handlers throw exceptions. Also recalculated `clickCenter` after `sleep(t.moveMs)` so click coordinates stay aligned if layout shifts occur during cursor movement.
+    - S2: Added early return guards for missing or malformed `spot` values in `waitForSpotElement`, and wrapped `matches` and `querySelector` calls in a `try...catch` in `querySpot` to gracefully handle DOMExceptions from invalid CSS selectors and skip missing elements cleanly.
+  - `frontend/src/utils/typeIntoInput.ts`:
+    - S3: Safely guarded prototype and property descriptor lookups against non-browser environments to prevent ReferenceErrors and TypeErrors. In `typeIntoInput`, added `isAborted()` and `target.isConnected` checks at the beginning of each loop iteration to halt typing immediately on aborts (including when `charMs` is 0) or element detachment.
+- **2. Purpose & Why (改动用处)**:
+  - Refinements from critique round 3 for Ticket 39f2 (Action runner: the ghost cursor really clicks and types). Fixes stuck clicking state on click handler exceptions, layout shift misalignment during cursor move, DOMException crashes on malformed spot selectors, non-browser global access errors, and typing into detached elements.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged public API for `useActionRunner` and `typeIntoInput`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None. Internal hook resilience and robustness improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
