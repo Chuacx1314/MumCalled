@@ -2504,3 +2504,20 @@
   - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed.
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; only unbuilt ticket 45 fails).
   - `cd frontend && npm run build`: built cleanly in 301ms with 0 errors.
+
+### [2026-10-26 19:54] [Builder / t44] [Scope: Frontend / EmergencyAlertBanner]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/EmergencyAlertBanner.tsx`:
+    - S1: Added `title={displayLoss}` tooltip to the truncated loss span (`data-testid="alert-loss"`).
+    - S2: Wrapped `EmergencyAlertBanner` in `React.memo` and specified `EmergencyAlertBanner.displayName = "EmergencyAlertBanner"` to prevent unnecessary re-renders during high-frequency parent audio/speech streaming.
+    - S3: Added `aria-label={`${formattedCountdown} remaining`}` to `data-testid="alert-countdown"` to disambiguate the golden window countdown timer from ongoing call duration for screen reader users.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 44 critique round 3 suggestions (S1, S2, S3) to improve small-viewport loss amount accessibility, eliminate redundant banner re-renders during phone call streaming, and clarify countdown timer semantics for assistive technology.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `<EmergencyAlertBanner loss={lossAmount} countdownSeconds={countdownSeconds} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx --maxWorkers=2`: 8/8 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; only unbuilt ticket 45 fails).
+  - `cd frontend && npm run build`: built cleanly in 295ms with 0 errors.
