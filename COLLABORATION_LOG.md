@@ -1955,6 +1955,33 @@
   - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
   - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
   - `cd frontend && npm run build`: build succeeded with 0 errors.
+
+---
+
+### [2026-10-26 11:32] [Builder / t41c1] [Scope: Backend / Mum acts alone endpoint]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/call.py`:
+    - Defined `ActsAloneRequest(BaseModel)` with optional `t_ms: Optional[int] = 0`.
+  - `backend/app/services/call_service.py`:
+    - Added `acts_alone(self, call_id: str, t_ms: int = 0) -> CallTurnResponse`:
+      - Validates `call_id` and scenario existence, raising `ValueError` (404) if not found.
+      - Selects the first untaken scenario action starting with `"transfer_"`, or fallback to first untaken action.
+      - Emits `action_taken` event (`actor="mum"`, payload with `action_id`, `action`, `sms_alert`, `money_effect`, `money_lost`) and updates `actions_taken` and `money_lost`.
+      - Emits `call_ended` event (`actor="mum"`, payload `{"reason": "acted_alone"}`) and marks `call_state.ended = True`.
+      - Stores events on `call_state.events` and records Mum's scripted English line in call history.
+      - Returns `CallTurnResponse` with deterministic scripted line without LLM invocation.
+  - `backend/app/api/calls.py`:
+    - Added route `POST /api/calls/{call_id}/acts-alone` with response model `CallTurnResponse`.
+- **2. Purpose & Why (改动用处)**:
+  - Fulfills ticket 41c1: when the helper ignores Mum during a phone call, Mum deterministically takes the scammer's bait on the other line and hangs up, recording the transfer action and call termination without LLM latency or cost.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` with body `{"t_ms": 90000}`.
+  - Returns `CallTurnResponse` with `reply`, `events` (`action_taken`, `call_ended`), and updated `state` (`ended: True`).
+- **4. Impact on the other side (对另一端的影响)**:
+  - Ticket 41c2 frontend hook `useIdleNudge` / `WhatsAppCallModal` can now call `POST /api/calls/{id}/acts-alone` on give-up to end the call and reflect the loss in debrief.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
 
 ---
@@ -1979,6 +2006,26 @@
   - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
   - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
   - `cd frontend && npm run build`: build succeeded with 0 errors.
+### [2026-10-26 11:42] [Builder / t41c1] [Scope: Backend / Critique Round 1]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/call_service.py`:
+    - S1: Added early return guard in `acts_alone` if `call_state.ended` is True to prevent duplicate execution, actions, and money loss.
+    - S2: Added lock cleanup `self._locks.pop(call_id, None)` upon ending the call in `acts_alone` to prevent orphaned `asyncio.Lock` resource leaks.
+  - `backend/app/schemas/call.py`:
+    - S3: Added `Field(default=0, ge=0)` validation constraint to `ActsAloneRequest.t_ms`.
+  - `backend/app/api/calls.py`:
+    - S3: Clamped `t_ms` to `max(0, request.t_ms)` in `mum_acts_alone` endpoint to prevent negative timeline timestamps.
+- **2. Purpose & Why (改动用处)**:
+  - S1 ensures idempotency when `acts-alone` is invoked on an already terminated call.
+  - S2 prevents memory leaks by reclaiming per-call locks.
+  - S3 guarantees timeline monotonicity by disallowing negative millisecond timestamps.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` accepts `{"t_ms": 90000}`. If `t_ms < 0`, schema validation rejects it or clamps to 0. If call is already ended, returns without mutating state.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Robust against network retry duplicate requests or client clock skew; zero breaking changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
 
 ---
@@ -2004,6 +2051,23 @@
   - `cd frontend && npx vitest run src/components/web/PanicGlow.test.tsx`: 1/1 passed.
   - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
   - `cd frontend && npm run build`: build succeeded with 0 errors.
+### [2026-10-26 12:10] [Builder / t41c1] [Scope: Backend / Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/call_service.py`:
+    - S1: Clamped `t_ms` to non-negative and guaranteed timeline monotonicity against prior events on the call (`max(t_ms, last_event_t)`).
+    - S2: Supported dictionary-shaped actions and safe serialization across Pydantic models (`model_dump` / `dict`) and plain dicts.
+    - S3: Routed event recording through `self.record_event(call_id, ev)` instead of raw `call_state.events.extend`, consolidating event ingestion and lock teardown.
+- **2. Purpose & Why (改动用处)**:
+  - S1 prevents out-of-order debrief timelines and negative duration calculations when calls are terminated via `acts_alone`.
+  - S2 avoids `AttributeError` when scenario actions are loaded as raw dicts or mock dicts.
+  - S3 enforces DRY lifecycle and lock management across all event recording paths.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` behaves identically to consumers while ensuring monotonic timestamps and robust action handling.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Zero breaking changes; events emitted guarantee monotonic `t_ms` >= prior call events.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
 
 ---
@@ -2030,4 +2094,24 @@
   - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx src/utils/panicGlow.test.ts src/components/web/PanicGlow.test.tsx`: 13/13 passed.
   - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
   - `cd frontend && npm run build`: build succeeded with 0 errors.
+### [2026-10-26 12:22] [Builder / t41c1] [Scope: Backend / Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/call.py`:
+    - S1: Updated `ActsAloneRequest.t_ms` to `Optional[Union[int, float]] = Field(default=0, ge=0)` to accept high-resolution float timestamps without Pydantic 422 errors.
+  - `backend/app/api/calls.py`:
+    - S1: Rounded and clamped `request.t_ms` via `int(round(max(0.0, float(request.t_ms))))` to preserve integer invariants internally.
+  - `backend/app/services/call_service.py`:
+    - S2: Wrapped `money_effect` parsing with try/except fallback to `self.parse_initial_loss(str(val))` for formatted currency amounts (e.g. "RM 2,000").
+    - S3: Guarded `call_state.actions_taken` against `None` initialization and resolved scenario actions safely whether `scenario` is a Pydantic model or dictionary.
+- **2. Purpose & Why (改动用处)**:
+  - S1 prevents client 422 validation errors when callers send floating-point millisecond timestamps (e.g. from browser `performance.now()`).
+  - S2 prevents unhandled 500 crashes when scenarios specify monetary effects with currency symbols and comma separators.
+  - S3 prevents `TypeError` / silent skip when scenarios are passed as dicts or `actions_taken` is `None`.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` accepts float `t_ms` (e.g. `{"t_ms": 90000.5}`) and converts to integer `90001` cleanly.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend can send high-resolution client timestamps directly to `acts-alone` without manual truncation.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
