@@ -868,6 +868,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       clearTimeout(hangupTimerRef.current);
       hangupTimerRef.current = null;
     }
+    if (mumHangUpTimerRef.current) {
+      clearTimeout(mumHangUpTimerRef.current);
+      mumHangUpTimerRef.current = null;
+    }
     audioManager.stopOutgoingRingtone();
     audioManager.playDisconnectTone();
     speechQueueRef.current.clear();
@@ -883,7 +887,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // Mum hung up on her own (backend call_ended). Logged as the victim, never as the helper.
   // Reads secondsRef: it is called from timers that may hold an older render's closure.
   const endCallByMum = () => {
-    if (mumHungUpRef.current) return;
+    if (mumHungUpRef.current || isEndingCallRef.current) return;
     mumHungUpRef.current = true;
     if (mumHangUpTimerRef.current) {
       clearTimeout(mumHangUpTimerRef.current);
@@ -1013,7 +1017,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           }
           continue;
         }
-        globalEventLogger.record("mum", ev.type as any, ev.payload, seconds * 1000);
+        globalEventLogger.record("mum", ev.type as any, ev.payload, (secondsRef.current || 0) * 1000);
         if (ev.type === "fact_revealed" && ev.payload?.fact_id) {
           setDisclosedFacts((prev) => [...new Set([...prev, ev.payload.fact_id])]);
         } else if (ev.type === "evidence_sent") {
@@ -1065,7 +1069,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
           if (smsAlert) {
             setBankSmsAlert(smsAlert);
-            const smsTime = formatTimer(seconds + 1);
+            const smsTime = formatTimer((secondsRef.current || 0) + 1);
             appendTranscript([
               {
                 sender: "bank",
@@ -1095,7 +1099,17 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // Best effort: a failed poll is retried on the next tick.
   const runPressureTick = async () => {
     const id = callId;
-    if (!id || pressureInFlightRef.current || isSendingRef.current || isLoadingRef.current) return;
+    if (
+      !id ||
+      pressureInFlightRef.current ||
+      isSendingRef.current ||
+      isLoadingRef.current ||
+      actedAloneRef.current ||
+      suggestHangupRef.current ||
+      mumHungUpRef.current ||
+      isEndingCallRef.current
+    )
+      return;
     // Mum is still talking (a helper reply or an earlier pressure reply): do not start a tick
     // now, or its reply would cut hers off. The next tick picks the events up.
     if (isSpeakingRef.current) return;
@@ -1105,6 +1119,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     pressureTickPromiseRef.current = new Promise<void>((resolve) => { resolveTick = resolve; });
     try {
       const res = await fetchPressureEvents(id, secondsRef.current * 1000);
+      if (
+        actedAloneRef.current ||
+        suggestHangupRef.current ||
+        mumHungUpRef.current ||
+        isEndingCallRef.current
+      ) {
+        return;
+      }
       const events = res?.events ?? [];
       const nowTime = formatTimer(secondsRef.current);
 

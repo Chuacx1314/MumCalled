@@ -2345,3 +2345,22 @@
   - `cd frontend && npx vitest run --maxWorkers=2 src/components/web/IdleNudgeCall.test.tsx`: 4/4 tests pass.
   - `cd frontend && npm run build`: built cleanly in 267ms with 0 errors.
   - Full vitest run with `--maxWorkers=2`: 72/72 test files passed (397/397 tests passed).
+
+---
+
+### [2026-10-26 15:55] [Builder / t41c2] [Scope: Frontend / WhatsAppCallModal (Critique 2)]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added entry and post-fetch cancellation guards (`actedAloneRef.current || suggestHangupRef.current || mumHungUpRef.current || isEndingCallRef.current`) in `runPressureTick` to prevent concurrent background scammer pressure polling from racing with Mum acting alone.
+    - S2: Guarded `endCallByMum` against `isEndingCallRef.current` and explicitly cleared `mumHangUpTimerRef` in `handleEndCall` to prevent duplicate call termination events and callbacks.
+    - S3: Switched `applyCallEvents` timestamp calculations and event logging to read `(secondsRef.current || 0)` instead of component state `seconds`, eliminating stale closure drift on SMS alert timestamps and event logs.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed Critique 2 suggestions: eliminated scam pressure background poll racing when Mum acts alone, guarded against duplicate call teardown if the player ends the call while Mum hangs up, and fixed stale closure timestamp drift in call events.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal state handling in `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run --maxWorkers=2 src/components/web/IdleNudgeCall.test.tsx`: 4/4 tests pass.
+  - `cd frontend && npm run build`: built cleanly in 437ms with 0 errors.
+  - Full vitest run with `--maxWorkers=2`: 72/72 test files passed (397/397 tests passed).
