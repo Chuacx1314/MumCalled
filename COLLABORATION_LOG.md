@@ -1481,3 +1481,80 @@
   - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:22] [Builder / t39f1] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/schemas/debrief.py`:
+    - Added `mum: Optional[str] = None` to `ExpertStep`.
+    - Applied validator on `query` and `mum` normalizing blank strings to `None` and stripping whitespace.
+  - `backend/app/services/expert_script_service.py`:
+    - Added `fill_mum_lines(steps)` module function and static method.
+    - Defined 5 distinct English lines in worried auntie voice (1 sentence): tool-specific lines for `semak_mule`, `domain_lookup`, `file_scan`, a generic line for intermediate no-tool steps, and a calmer closing line for the last step.
+    - Updated LLM system prompt schema to request `mum` per step and parsed it in `generate_expert_script`.
+    - Wired `fill_mum_lines` across both LLM-generated scripts and scripted fallback responses (after `fill_step_queries`).
+- **2. Purpose & Why**:
+  - Ticket 39f1 (Expert Takeover): Populates Mum's spoken reaction lines on every expert step so the expert takeover mode can convincingly voice Mum interacting with and responding to the expert coach.
+- **3. How to Use / Usage**:
+  - Every `ExpertStep` returned by `POST /api/debrief/expert-script` now includes `mum: string`.
+  - Calling `fill_mum_lines(steps)` preserves any existing non-empty `mum` line or fills in the corresponding auntie line based on step position and tool.
+- **4. Impact on the other side**:
+  - Frontend `ExpertStep` schema receives `mum: string` on every step returned by the expert script endpoint.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.
+
+### [2026-10-26 08:35] [Builder / t39f1 critique 1] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/schemas/debrief.py`:
+    - Updated `normalize_blank_to_none` validator to reject boolean and non-scalar inputs, normalizing them to `None`.
+  - `backend/app/services/expert_script_service.py`:
+    - Prioritized tool checks (`semak_mule`, `domain_lookup`, `file_scan`) over last-step position in `fill_mum_lines` so tool steps at the end of a walkthrough receive tool reactions.
+    - Removed `| null` from `"mum"` field definition in LLM prompt schema to align with rule 3.
+    - Sanitized string sentinels (`"null"`, `"none"`, `"n/a"`) and surrounding quotes in `generate_expert_script` step parsing.
+- **2. Purpose & Why**:
+  - Refinement round 1: Ensures robust Mum reaction line generation across all steps, tools, and edge-case LLM outputs.
+- **3. How to Use / Usage**:
+  - Behavior unchanged for standard usage; edge-case schemas and LLM outputs are now strictly sanitized.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.
+
+### [2026-10-26 08:47] [Builder / t39f1 critique 2] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/services/expert_script_service.py`:
+    - Updated system instruction rule 3 and step parsing loop in `generate_expert_script` to instruct the LLM against speaker labels and strip leading speaker prefixes (e.g. `Mum:`, `Mother:`, `Auntie:`) via regex.
+    - Added contextual non-repeating `mum` reaction lines to multi-step tools in `_get_fallback_script` (`pdrm_saman_vbs_zip` and `pos_laju_fpx`).
+    - Handled nested dictionary payloads (`{"text": ...}`, etc.) when unpacking `mum` in `generate_expert_script`, and normalized whitespace on dictionary steps in `fill_mum_lines`.
+- **2. Purpose & Why**:
+  - Refinement round 2: Eliminates redundant dialogue prefixes for UI and TTS, prevents repetitive consecutive dialogue in scripted walkthrough fallbacks, and standardizes dictionary step handling.
+- **3. How to Use / Usage**:
+  - Unchanged externally; Mum lines are cleaner, non-repetitive, and resilient to varied LLM formats.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.
+
+### [2026-10-26 08:58] [Builder / t39f1 critique 3] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/schemas/debrief.py`:
+    - Updated `normalize_blank_to_none` to unpack nested dictionary structures and normalize string sentinels (`"null"`, `"none"`, `"n/a"`, `"undefined"`) to `None`.
+  - `backend/app/services/expert_script_service.py`:
+    - In `generate_expert_script`, stripped ASCII and Unicode quotation marks before and after speaker label regex substitution, extended speaker prefix delimiter support to hyphens and dashes (`[:\-–—]`), and sanitized `"undefined"` sentinels.
+    - In `_get_fallback_script`, added an explicit non-repeating Mum reaction to the 997 hotline step under the default fallback branch.
+    - In `fill_mum_lines`, sanitized string sentinels, booleans, nested dictionary structures, and stripped quotation marks and speaker labels before checking preserved lines.
+- **2. Purpose & Why**:
+  - Refinement round 3: Fixes leading quotation marks and dash-separated speaker prefixes for audio TTS synthesis, eliminates repetitive dialogue in default fallback scripts, and safely unrolls nested structures or string sentinels.
+- **3. How to Use / Usage**:
+  - Standard API behavior unchanged; dialogue lines are guaranteed clean of quotes, speaker labels, and sentinel values.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.

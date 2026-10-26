@@ -91,14 +91,19 @@ class ExpertStep(BaseModel):
     spot: Optional[str] = None
     caption: Optional[str] = None
     query: Optional[str] = None
+    mum: Optional[str] = None
 
-    @field_validator("query", mode="before")
+    @field_validator("query", "mum", mode="before")
     @classmethod
-    def normalize_query(cls, v: Any) -> Optional[str]:
-        if v is None:
+    def normalize_blank_to_none(cls, v: Any) -> Optional[str]:
+        if isinstance(v, dict):
+            v = v.get("text") or v.get("reaction") or v.get("line") or v.get("say")
+        if v is None or isinstance(v, bool) or not isinstance(v, (str, int, float)):
             return None
         v_str = str(v).strip()
-        return v_str if v_str else None
+        if not v_str or v_str.lower() in ("null", "none", "n/a", "undefined"):
+            return None
+        return v_str
 
 class ExpertScriptRequest(BaseModel):
     scenario_id: str
