@@ -1533,3 +1533,21 @@
   - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
   - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:46] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useActionRunner.ts`:
+    - S1: Added `getActionTarget(el, kind)` to resolve interactive controls (`button`, `[role='button']`, `input`, `textarea`, `a`) when `data-spot` is attached to outer wrapper elements. Focuses and clicks the resolved target, and aligns ghost cursor coordinates directly with the interactive element to eliminate jumpy moves during `type` actions.
+    - S2: Added `querySpot(root, selector)` using `root.matches` to support elements where `rootRef.current` itself holds `data-spot`, and performed a final query check after the polling loop to prevent dropped actions caused by timer jitter near the deadline.
+    - S3: Updated `getTargetBoxRelativeToRoot` to un-project element bounding boxes against `cameraRef.current`, ensuring multi-step zoom sequences produce undistorted camera transformations.
+- **2. Purpose & Why (改动用处)**:
+  - Refinements from critique round 2 for Ticket 39f2 (Action runner: the ghost cursor really clicks and types). Fixes container-wrapped button/input click/type handling, enables targeting root spots, safeguards against timing jitter, and ensures accurate coordinates across multi-zoom sequences.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged public API for `useActionRunner`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None. Internal hook coordinate accuracy and DOM resolution improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.

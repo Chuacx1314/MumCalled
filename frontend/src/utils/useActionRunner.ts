@@ -57,6 +57,31 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function getActionTarget(el: HTMLElement, kind: "click" | "type"): HTMLElement {
+  if (kind === "type") {
+    const isDirect = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+    return isDirect ? el : (el.querySelector<HTMLElement>("input, textarea") || el);
+  }
+  const role = typeof el.getAttribute === "function" ? el.getAttribute("role") : null;
+  const isDirect =
+    el.tagName === "BUTTON" ||
+    el.tagName === "INPUT" ||
+    el.tagName === "A" ||
+    role === "button" ||
+    role === "link";
+  return isDirect
+    ? el
+    : (el.querySelector<HTMLElement>("button, [role='button'], input, textarea, a") || el);
+}
+
+function querySpot(root: HTMLElement | null, selector: string): HTMLElement | null {
+  if (!root) return null;
+  if (typeof root.matches === "function" && root.matches(selector)) {
+    return root;
+  }
+  return root.querySelector<HTMLElement>(selector);
+}
+
 function getElementCenterRelativeToRoot(
   element: HTMLElement,
   root: HTMLElement
@@ -71,15 +96,17 @@ function getElementCenterRelativeToRoot(
 
 function getTargetBoxRelativeToRoot(
   element: HTMLElement,
-  root: HTMLElement
+  root: HTMLElement,
+  currentCamera: CameraTransform
 ): TargetBox {
   const elRect = element.getBoundingClientRect();
   const rootRect = root.getBoundingClientRect();
+  const scale = currentCamera.scale || 1;
   return {
-    x: elRect.left - rootRect.left,
-    y: elRect.top - rootRect.top,
-    width: elRect.width,
-    height: elRect.height,
+    x: (elRect.left - rootRect.left - currentCamera.x) / scale,
+    y: (elRect.top - rootRect.top - currentCamera.y) / scale,
+    width: elRect.width / scale,
+    height: elRect.height / scale,
   };
 }
 
@@ -92,7 +119,7 @@ async function waitForSpotElement(
   const safeSpot = spot.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const selector = `[data-spot="${safeSpot}"]`;
 
-  const immediate = rootRef.current?.querySelector<HTMLElement>(selector);
+  const immediate = querySpot(rootRef.current, selector);
   if (immediate) {
     return immediate;
   }
@@ -108,13 +135,13 @@ async function waitForSpotElement(
     await sleep(pollInterval);
     if (isAborted()) return null;
 
-    const el = rootRef.current?.querySelector<HTMLElement>(selector);
+    const el = querySpot(rootRef.current, selector);
     if (el) {
       return el;
     }
   }
 
-  return null;
+  return querySpot(rootRef.current, selector);
 }
 
 export function useActionRunner({
@@ -215,7 +242,8 @@ export function useActionRunner({
         if (!currentRoot) return;
 
         if (action.kind === "click") {
-          const center = getElementCenterRelativeToRoot(el, currentRoot);
+          const target = getActionTarget(el, "click");
+          const center = getElementCenterRelativeToRoot(target, currentRoot);
           setCursor({ x: center.x, y: center.y, clicking: false });
           cursorRef.current = { x: center.x, y: center.y, clicking: false };
 
@@ -225,11 +253,11 @@ export function useActionRunner({
           setCursor({ x: center.x, y: center.y, clicking: true });
           cursorRef.current = { x: center.x, y: center.y, clicking: true };
 
-          if (typeof el.focus === "function") {
-            el.focus();
+          if (typeof target.focus === "function") {
+            target.focus();
           }
-          if (typeof el.click === "function") {
-            el.click();
+          if (typeof target.click === "function") {
+            target.click();
           }
 
           try {
@@ -240,7 +268,8 @@ export function useActionRunner({
           }
           if (isAborted()) return;
         } else if (action.kind === "type") {
-          const center = getElementCenterRelativeToRoot(el, currentRoot);
+          const target = getActionTarget(el, "type");
+          const center = getElementCenterRelativeToRoot(target, currentRoot);
           const dist = Math.hypot(
             cursorRef.current.x - center.x,
             cursorRef.current.y - center.y
@@ -253,13 +282,13 @@ export function useActionRunner({
             if (isAborted()) return;
           }
 
-          await typeIntoInput(el, action.text, {
+          await typeIntoInput(target, action.text, {
             charMs: t.charMs,
             isAborted,
           });
           if (isAborted()) return;
         } else if (action.kind === "zoom") {
-          const targetBox = getTargetBoxRelativeToRoot(el, currentRoot);
+          const targetBox = getTargetBoxRelativeToRoot(el, currentRoot, cameraRef.current);
           const rootRect = currentRoot.getBoundingClientRect();
           const nextTransform = cameraTransform(
             { width: rootRect.width, height: rootRect.height },
