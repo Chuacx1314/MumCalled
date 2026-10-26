@@ -2267,3 +2267,22 @@
   - `cd frontend && npx vitest run src/components/web/WhatsAppCallModal.test.tsx src/components/web/WhatsAppCallModal.evidenceCard.test.tsx`: 6/6 tests pass.
   - `cd frontend && npm run build`: built cleanly with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 14:25] [Builder / t41b2] [Scope: Frontend / Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Guarded `recognition.onspeechstart` with `if (isSpeakingRef.current || isLoadingRef.current || statusRef.current !== "active") return;` so Mum's acoustic speech bleed does not trigger false helper speech recognition and reset the idle silence timer.
+    - S2: Updated `isNudgeActive` condition to `(status === "active" || status === "minimized")` so idle nudges continue ticking and do not reset when the ongoing call is minimized to the floating dock.
+    - S3: Added early teardown return guards in `handleNudge` (`mumHungUpRef.current || isEndingCallRef.current || (statusRef.current !== "active" && statusRef.current !== "minimized")`) and reset `isSpeakingRef.current = false; setIsSpeaking(false);` when toggling speaker audio off.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed Critique Round 2 recommendations S1, S2, and S3 for ticket 41b2.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Component API unchanged; hardened speech recognition, dock minimization, and audio state management.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run --maxWorkers=2 src/components/web/IdleNudgeCall.test.tsx`: 3/3 tests in 41b2 pass.
+  - Full vitest run with maxWorkers=2: all existing green tests remain green.
+  - `npm run build`: built cleanly with 0 errors.

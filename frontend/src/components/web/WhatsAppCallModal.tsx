@@ -610,6 +610,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       };
 
       recognition.onspeechstart = () => {
+        if (isSpeakingRef.current || isLoadingRef.current || statusRef.current !== "active") return;
         setMicSpeechCount((c) => c + 1);
       };
 
@@ -1526,7 +1527,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const activityKey = `${helperMessageCount}:${micSpeechCount}`;
 
   const isNudgeActive = Boolean(
-    status === "active" &&
+    (status === "active" || status === "minimized") &&
     !isConnectingOutgoing &&
     !suggestHangup &&
     !mumHungUpRef.current &&
@@ -1539,6 +1540,13 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   const handleNudge = React.useCallback(
     (n: number) => {
+      if (
+        mumHungUpRef.current ||
+        isEndingCallRef.current ||
+        (statusRef.current !== "active" && statusRef.current !== "minimized")
+      ) {
+        return;
+      }
       const line = nudgeLine(n);
       const nowTime = formatTimer(secondsRef.current);
       appendTranscript([{ sender: "mum", text: line, time: nowTime }]);
@@ -2238,6 +2246,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                       if (isSpeakerOn) {
                         speechQueueRef.current.clear();
                         audioManager.stopSpeaking();
+                        isSpeakingRef.current = false;
+                        setIsSpeaking(false);
                       }
                       setIsSpeakerOn(!isSpeakerOn);
                     }}
