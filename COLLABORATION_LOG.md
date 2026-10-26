@@ -2389,3 +2389,19 @@
   3. **The "call 997" step is narration only**: the ghost cursor should open the dialer and dial 997 (add a `dial` action in `utils/expertActions.ts`).
   4. **Minor**: while zoomed in, the caption covers about 65 px at the bottom of the tool panel (`ExpertTakeoverLayer.tsx`, the tool wrapper's `md:bottom-36`).
   5. **Later ideas**: an "Ask the expert why" button in the pill, and a live two-agent expert run (the expert agent talks to the real Mum agent; today Mum's lines are canned `MUM_LINE_*` constants in `expert_script_service.py`).
+
+
+### [2026-10-26 17:25] [Builder / t43] [Scope: Frontend / WhatsAppCallModal]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Removed `!isCrisisActive` guard from `isNudgeActive` so idle nudges and mum acts-alone can run regardless of phase (including `post_incident`, the default Pos Laju scenario).
+- **2. Purpose & Why (改动用处)**:
+  - Ticket 43: In `post_incident` calls, `isCrisisActive` was true throughout the call, inadvertently deactivating idle nudges and act-alone logic when the helper went silent. Idle nudges should run across all scenario phases while preserving all other guards (speaking, pending reply, pressure in flight, call ending).
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal logic in `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npm --prefix frontend run test -- src/components/web/IdleNudgeCall.test.tsx`: 5/5 tests pass (specifically 'nudges also run after the money is gone (post_incident phase, the default Pos Laju call) (43)').
+  - `npm --prefix frontend run test -- --maxWorkers=2`: 73/73 test files pass (408/408 tests pass).
+  - `npm --prefix frontend run build`: build passes cleanly with 0 errors.

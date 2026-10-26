@@ -1604,8 +1604,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     !isSpeaking &&
     !isLoading &&
     !isSendingRef.current &&
-    !pressureInFlightRef.current &&
-    !isCrisisActive
+    !pressureInFlightRef.current
   );
 
   const handleNudge = React.useCallback(
