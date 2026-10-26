@@ -1551,3 +1551,21 @@
   - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-26 09:42] [Builder / t39f4-refine-3] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertCallStage.tsx` per critique round 3 (S1, S2, S3):
+    - S1: Added `shrink-0` to the Accept button and avatar container; added `min-w-0` to caller info row and caller text container; added `truncate` to caller name and status text spans.
+    - S2: Aligned expert message bubbles to the left (`items-start text-left`) within right-anchored bubbles (`ml-auto`) to ensure natural LTR typography and consistent header placement.
+    - S3: Decoupled `isReducedMotion` from auto-scroll effect dependencies using a ref (`isReducedMotionRef`), used `isInitialMount` ref to immediately jump to bottom with `behavior: "auto"` on initial mount, and added the last message text to effect dependencies to track streaming message updates.
+- **2. Purpose & Why**:
+  - Prevents flexbox squishing of avatar and Accept button in narrow layouts, improves readability and typography for English instructions in expert call bubbles, and eliminates unwanted scroll jumps on motion preference changes while supporting streaming text.
+- **3. How to Use / Usage**:
+  - Same API surface on `ExpertCallStage`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `npm --prefix frontend test -- src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.

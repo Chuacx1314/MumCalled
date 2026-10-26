@@ -80,19 +80,27 @@ export function ExpertCallStage({
   }, []);
 
   const logContainerRef = useRef<HTMLDivElement | null>(null);
+  const isInitialMount = useRef(true);
+  const isReducedMotionRef = useRef(isReducedMotion);
+
+  useEffect(() => {
+    isReducedMotionRef.current = isReducedMotion;
+  }, [isReducedMotion]);
 
   useEffect(() => {
     if (logContainerRef.current && messages && messages.length > 0) {
+      const behavior = isInitialMount.current || isReducedMotionRef.current ? "auto" : "smooth";
+      isInitialMount.current = false;
       if (typeof logContainerRef.current.scrollTo === "function") {
         logContainerRef.current.scrollTo({
           top: logContainerRef.current.scrollHeight,
-          behavior: isReducedMotion ? "auto" : "smooth",
+          behavior,
         });
       } else {
         logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
       }
     }
-  }, [messages?.length, isReducedMotion]);
+  }, [messages?.length, messages?.[messages.length - 1]?.text]);
 
   const cameraStyle: React.CSSProperties = {
     ...toCameraTransformStyle(camera),
@@ -114,8 +122,8 @@ export function ExpertCallStage({
       >
         {/* Call Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-[#111b21] border-b border-[#202c33] shrink-0 z-10">
-          <div className="flex items-center space-x-3">
-            <div className="relative flex items-center justify-center">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className="relative flex shrink-0 items-center justify-center">
               {phase === "ringing" && !isReducedMotion && (
                 <span
                   className="absolute -inset-1 rounded-full border-2 border-[#00a884] animate-ping motion-reduce:animate-none opacity-75"
@@ -130,9 +138,9 @@ export function ExpertCallStage({
                 <User className="h-5 w-5" aria-hidden="true" />
               </div>
             </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-white">Mum</span>
-              <span className="text-xs text-[#8696a0]">
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm font-semibold text-white truncate">Mum</span>
+              <span className="text-xs text-[#8696a0] truncate">
                 {phase === "ringing"
                   ? "Incoming WhatsApp voice call…"
                   : `Connected · ${formatElapsed(elapsedSec)}`}
@@ -146,7 +154,7 @@ export function ExpertCallStage({
               onClick={onAccept}
               aria-label="Accept call"
               data-spot="call-accept"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#00a884] text-white shadow-md transition hover:bg-[#02906f] active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#00a884] text-white shadow-md transition hover:bg-[#02906f] active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Phone className="h-5 w-5 fill-current" aria-hidden="true" />
             </button>
@@ -191,7 +199,7 @@ export function ExpertCallStage({
               key={idx}
               className={`flex flex-col max-w-[85%] rounded-lg px-3 py-1.5 text-xs shadow-sm ${
                 msg.from === "expert"
-                  ? "ml-auto bg-[#005c4b] text-white items-end text-right"
+                  ? "ml-auto bg-[#005c4b] text-white items-start text-left"
                   : "mr-auto bg-[#202c33] text-gray-200 items-start text-left"
               }`}
             >
