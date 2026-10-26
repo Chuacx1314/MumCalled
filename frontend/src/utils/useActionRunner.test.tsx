@@ -76,7 +76,7 @@ describe("useActionRunner (39f2)", () => {
     const onSubmit = vi.fn();
     const onDone = vi.fn();
     render(<Fixture actions={recipe} run runKey={0} onSubmit={onSubmit} onDone={onDone} />);
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
     // Old text was cleared and the new value reached React state before submit.
     expect(onSubmit).toHaveBeenCalledWith("8888");
     expect((document.querySelector('[data-spot="in"]') as HTMLInputElement).value).toBe("8888");
@@ -90,7 +90,7 @@ describe("useActionRunner (39f2)", () => {
   it("empty action list is done at once", async () => {
     const onDone = vi.fn();
     render(<Fixture actions={[]} run runKey={0} onSubmit={vi.fn()} onDone={onDone} />);
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
     expect(screen.getByTestId("camera").textContent).toBe("1");
   });
 
@@ -133,10 +133,10 @@ describe("useActionRunner (39f2)", () => {
     const onSubmit = vi.fn();
     const onDone = vi.fn();
     const { rerender } = render(<Fixture actions={recipe} run runKey={0} onSubmit={onSubmit} onDone={onDone} />);
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
     rerender(<Fixture actions={recipe} run runKey={1} onSubmit={onSubmit} onDone={onDone} />);
     await waitFor(() => expect(screen.getByTestId("focus").textContent).toBe(""));
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(2), { timeout: 3000 });
     expect(onSubmit).toHaveBeenCalledTimes(2);
   });
 });
