@@ -21,6 +21,18 @@ export function setNativeInputValue(
   const isTextArea =
     element.tagName === "TEXTAREA" ||
     (typeof win.HTMLTextAreaElement === "function" && element instanceof win.HTMLTextAreaElement);
+  const isInput =
+    element.tagName === "INPUT" ||
+    (typeof win.HTMLInputElement === "function" && element instanceof win.HTMLInputElement);
+
+  if (!isTextArea && !isInput) {
+    if ("value" in element) {
+      (element as HTMLInputElement).value = value;
+    } else {
+      element.textContent = value;
+    }
+    return;
+  }
 
   const prototype = isTextArea
     ? win.HTMLTextAreaElement?.prototype || HTMLTextAreaElement.prototype
@@ -57,13 +69,26 @@ export async function typeIntoInput(
 
   if (isAborted()) return;
 
-  if (typeof (element as HTMLElement).focus === "function") {
-    (element as HTMLElement).focus();
+  const win = element.ownerDocument?.defaultView || window;
+  const isDirectInput =
+    element.tagName === "INPUT" ||
+    element.tagName === "TEXTAREA" ||
+    (typeof win.HTMLInputElement === "function" && element instanceof win.HTMLInputElement) ||
+    (typeof win.HTMLTextAreaElement === "function" && element instanceof win.HTMLTextAreaElement);
+
+  const target = isDirectInput
+    ? element
+    : element.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+
+  if (!target) return;
+
+  if (typeof (target as HTMLElement).focus === "function") {
+    (target as HTMLElement).focus();
   }
 
   // Clear the field first
-  setNativeInputValue(element, "");
-  dispatchInputEvent(element);
+  setNativeInputValue(target, "");
+  dispatchInputEvent(target);
 
   const textToType = String(text ?? "");
   let currentText = "";
@@ -74,7 +99,7 @@ export async function typeIntoInput(
       if (isAborted()) return;
     }
     currentText += char;
-    setNativeInputValue(element, currentText);
-    dispatchInputEvent(element);
+    setNativeInputValue(target, currentText);
+    dispatchInputEvent(target);
   }
 }

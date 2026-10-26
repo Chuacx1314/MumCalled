@@ -1514,3 +1514,22 @@
   - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
   - `npm --prefix frontend run build`: passed (`tsc -b && vite build` built in 960ms, 0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:35] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useActionRunner.ts`:
+    - S1: Ensured `cursor.clicking` is always reset to `false` in `!run`, on unmount cleanup, at the beginning of `runExecution`, and in a `try...finally` block around `sleep(t.clickMs)`. Prevents stuck cursor clicking state upon aborts or restarts.
+    - S3: Removed premature `rootRef.current` abort before `waitForSpotElement` so async-mounted roots can be polled, and relaxed `pollInterval` clamp to `Math.min(50, Math.max(10, Math.floor(waitSpotMs / 20)))` to prevent excessive querySelector traversals and main-thread stutter during animations.
+  - `frontend/src/utils/typeIntoInput.ts`:
+    - S2: Resolved actual input target (`input, textarea`) when target `data-spot` is placed on container wrappers, and guarded `setNativeInputValue` against non-input elements to prevent `TypeError: Method set HTMLInputElement.prototype.value called on incompatible receiver`.
+- **2. Purpose & Why (改动用处)**:
+  - Refinements from critique round 1 for Ticket 39f2 (Action runner: the ghost cursor really clicks and types). Fixes stuck clicking cursor states on mid-run aborts, supports wrapper-contained inputs without crashes, and prevents unnecessary main-thread query thrashing.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged public API for `useActionRunner` and `typeIntoInput`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None. Internal hook and typing utility robustness improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.

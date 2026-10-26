@@ -102,7 +102,7 @@ async function waitForSpotElement(
   }
 
   const startTime = Date.now();
-  const pollInterval = Math.max(5, Math.min(15, Math.floor(waitSpotMs / 10)));
+  const pollInterval = Math.min(50, Math.max(10, Math.floor(waitSpotMs / 20)));
 
   while (Date.now() - startTime < waitSpotMs) {
     await sleep(pollInterval);
@@ -159,6 +159,8 @@ export function useActionRunner({
   useEffect(() => {
     if (!run) {
       tokenRef.current++;
+      setCursor((prev) => (prev.clicking ? { ...prev, clicking: false } : prev));
+      cursorRef.current.clicking = false;
       return;
     }
 
@@ -174,7 +176,9 @@ export function useActionRunner({
     };
 
     const runExecution = async () => {
-      // Start: focusSpot null, done false
+      // Start: focusSpot null, done false, clicking false
+      setCursor((prev) => (prev.clicking ? { ...prev, clicking: false } : prev));
+      cursorRef.current.clicking = false;
       setFocusSpot(null);
       setDone(false);
 
@@ -199,9 +203,6 @@ export function useActionRunner({
 
       for (const action of currentActions) {
         if (isAborted()) return;
-
-        const root = rootRef.current;
-        if (!root) return;
 
         const el = await waitForSpotElement(rootRef, action.spot, t.waitSpotMs, isAborted);
         if (isAborted()) return;
@@ -231,11 +232,13 @@ export function useActionRunner({
             el.click();
           }
 
-          await sleep(t.clickMs);
+          try {
+            await sleep(t.clickMs);
+          } finally {
+            setCursor((prev) => (prev.clicking ? { ...prev, clicking: false } : prev));
+            cursorRef.current.clicking = false;
+          }
           if (isAborted()) return;
-
-          setCursor({ x: center.x, y: center.y, clicking: false });
-          cursorRef.current = { x: center.x, y: center.y, clicking: false };
         } else if (action.kind === "type") {
           const center = getElementCenterRelativeToRoot(el, currentRoot);
           const dist = Math.hypot(
@@ -283,6 +286,8 @@ export function useActionRunner({
 
     return () => {
       tokenRef.current++;
+      cursorRef.current.clicking = false;
+      setCursor((prev) => (prev.clicking ? { ...prev, clicking: false } : prev));
     };
   }, [run, runKey]);
 
