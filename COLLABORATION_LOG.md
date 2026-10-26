@@ -1481,3 +1481,36 @@
   - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:25] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/typeIntoInput.ts` (new):
+    - Exported `typeIntoInput(element, text, options)` simulating realistic user typing into inputs and textareas character by character every `charMs`.
+    - Focuses element, clears field, and types characters using native property value setter (`HTMLInputElement.prototype` / `HTMLTextAreaElement.prototype` descriptor) and bubbling `input` events, enabling React controlled inputs to update state reliably.
+    - Exported `setNativeInputValue` and `dispatchInputEvent` utilities.
+  - `frontend/src/utils/useActionRunner.ts` (new):
+    - Exported `useActionRunner({ actions, rootRef, run, runKey, timing, onDone })` returning `{ cursor, camera, focusSpot, done }`.
+    - Implemented action execution pipeline handling `click`, `type`, and `zoom` actions on targets queried by `[data-spot="..."]`, polling up to `waitSpotMs` and skipping missing spots.
+    - Default timings: `moveMs: 650`, `clickMs: 260`, `charMs: 70`, `zoomMs: 900`, `waitSpotMs: 4000`.
+    - Handles reset/restart: sets `focusSpot = null`, `done = false`, resets non-identity camera to identity, and waits `zoomMs` before running.
+    - Aborts cleanly on unmount, when `run` becomes false, or when `runKey` changes via token per run. Calls `onDone()` exactly once on finish, and at once for empty action lists.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 39f2 (Parent 39f: Expert takeover): Drives automated cursor interactions, realistic text entry into search inputs, and camera framing/zoom sequences for the ghost cursor screen takeover during expert demonstrations.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In takeover views:
+    ```tsx
+    const { cursor, camera, focusSpot, done } = useActionRunner({
+      actions,
+      rootRef,
+      run: isTakeoverRunning,
+      runKey: currentStepIndex,
+      timing: { moveMs: 650, charMs: 70 },
+      onDone: handleActionsFinished,
+    });
+    ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only utility and React hook. Purely additive; no backend changes or breaking changes to existing components.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build` built in 960ms, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.
