@@ -274,9 +274,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, [injectedAdvice]);
 
   // Live state tracking
-  const [emotionalState, setEmotionalState] = React.useState<string>("PANIC_MAX");
-  const emotionalStateRef = React.useRef<string>("PANIC_MAX");
-  const lastKnownMoodRef = React.useRef<string>("panicked");
+  const isInitialAnxious = callMode === "callback_mum" || phase === "pre_incident";
+  const [emotionalState, setEmotionalState] = React.useState<string>(isInitialAnxious ? "ANXIOUS" : "PANIC_MAX");
+  const emotionalStateRef = React.useRef<string>(isInitialAnxious ? "ANXIOUS" : "PANIC_MAX");
+  const lastKnownMoodRef = React.useRef<string>(isInitialAnxious ? "anxious" : "panicked");
 
   React.useEffect(() => {
     emotionalStateRef.current = emotionalState;
@@ -550,7 +551,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       suggestHangupRef.current = false;
       resetCrisisFlash();
 
-      if (callMode === "callback_mum") {
+      if (callMode === "callback_mum" || currentPhase === "pre_incident" || phase === "pre_incident") {
         setEmotionalState("ANXIOUS");
         emotionalStateRef.current = "ANXIOUS";
         lastKnownMoodRef.current = "anxious";
@@ -1668,9 +1669,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const glowLevel = panicGlowLevel(emotionalState);
   const effectiveLevel = isCrisisFlash ? "red" : glowLevel;
   const srPanicText =
-    glowLevel === "red"
+    effectiveLevel === "red"
       ? "Mum: panicking"
-      : glowLevel === "amber"
+      : effectiveLevel === "amber"
       ? "Mum: worried"
       : "Mum: calm";
 
@@ -1811,7 +1812,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             >
               {/* Top status indicator badge with real-time AI capsule */}
             <div className="flex items-center space-x-2 z-10 flex-wrap justify-center gap-y-1">
-              <span className="sr-only">{srPanicText}</span>
+              <span className="sr-only" role="status" aria-live="polite">{srPanicText}</span>
               <span className="text-[10px] font-mono text-[#00a884] font-semibold bg-[#00a884]/10 px-2 py-0.5 rounded-full border border-[#00a884]/20">
                 {formatTimer(seconds)}
               </span>

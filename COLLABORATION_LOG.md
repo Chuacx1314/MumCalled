@@ -1980,3 +1980,28 @@
   - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
   - `cd frontend && npm run build`: build succeeded with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:13] [Builder / t41a2] [Critique Round 2 Refinement] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/panicGlow.ts`:
+    - Added `PANICKED: "panicked"` and `CALMER: "calmer"` to `EMOTIONAL_STATE_TO_MOOD` dictionary.
+    - Normalized input in `panicGlowLevel` with trimming and uppercasing to avoid casing and whitespace mismatches.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Updated initial `emotionalState`, `emotionalStateRef`, and `lastKnownMoodRef` as well as call reset logic to initialize to `"ANXIOUS"` / `"anxious"` when `phase === "pre_incident"`, synchronizing visual glow with spoken opener emotion.
+    - Updated screen reader panic text `srPanicText` to reflect `effectiveLevel` (accounting for crisis flash) and added `role="status"` and `aria-live="polite"` for live screen reader announcements.
+- **2. Purpose & Why (改动用处)**:
+  - Implements accepted suggestions S1, S2, and S3 from critique round 2 to handle mood casing variations, align opener emotional state with pre-incident phase audio, and ensure screen reader accessibility accurately announces live mood states.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Pre-incident calls start with Mum in ANXIOUS state and amber glow matching her speech.
+  - Screen readers receive live status announcements when Mum's emotional state or crisis flash changes.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely frontend UI/UX alignment and accessibility robustness.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx`: 2/2 passed.
+  - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
+  - `cd frontend && npx vitest run src/components/web/PanicGlow.test.tsx`: 1/1 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
