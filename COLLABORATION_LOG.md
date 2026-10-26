@@ -2421,3 +2421,19 @@
 - **5. Verification & Tests (测试状态)**:
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/73 test files pass (408/408 tests pass).
   - `cd frontend && npm run build`: built in 288ms with 0 errors.
+
+### [2026-10-26 18:14] [Builder / t43] [Scope: Frontend / WhatsAppCallModal]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added `callMode !== "callback_mum"` guard in `isNudgeActive` and `handleGiveUp` to prevent panic nudges and scam acts-alone transfers during celebratory relief callbacks.
+    - S2: Guarded `handleNudge`'s `audioManager.speak` callbacks (`onStart` and `onEnd`) against call termination or give-up lifecycle flags (`mumHungUpRef`, `isEndingCallRef`, `actedAloneRef`, `suggestHangupRef`, active/minimized status).
+    - S3: Managed `isLoading` and `isLoadingRef.current` across `mumActsAlone` in `handleGiveUp` with a `finally` block to prevent speech input leakage and reflect processing state in UI.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 2 suggestions for ticket 43 to eliminate celebratory callback regressions, orphan TTS / mic reactivations on ended calls, and unhandled loading state during give-up transitions.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal logic in `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/73 test files passed (408/408 tests passed).
+  - `cd frontend && npm run build`: built cleanly in 393ms with 0 errors.

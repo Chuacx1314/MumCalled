@@ -1596,6 +1596,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   const isNudgeActive = Boolean(
     (status === "active" || status === "minimized") &&
+    callMode !== "callback_mum" &&
     !isConnectingOutgoing &&
     !suggestHangup &&
     !mumHungUpRef.current &&
@@ -1644,6 +1645,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         line,
         { emotionalState: nudgeEmotion, isMuted: !isSpeakerOn },
         () => {
+          if (
+            mumHungUpRef.current ||
+            isEndingCallRef.current ||
+            actedAloneRef.current ||
+            suggestHangupRef.current ||
+            (statusRef.current !== "active" && statusRef.current !== "minimized")
+          ) {
+            audioManager.stopSpeaking();
+            return;
+          }
           setIsSpeaking(true);
           isSpeakingRef.current = true;
           stopListening();
@@ -1652,7 +1663,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         () => {
           setIsSpeaking(false);
           isSpeakingRef.current = false;
-          if (continuousVoiceRef.current && !suggestHangupRef.current) {
+          if (
+            continuousVoiceRef.current &&
+            !suggestHangupRef.current &&
+            !mumHungUpRef.current &&
+            !isEndingCallRef.current &&
+            !actedAloneRef.current &&
+            (statusRef.current === "active" || statusRef.current === "minimized")
+          ) {
             safeSetTimeout(() => {
               startContinuousListening();
             }, 300);
@@ -1666,6 +1684,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const handleGiveUp = React.useCallback(async () => {
     if (
       !callId ||
+      callMode === "callback_mum" ||
       actedAloneRef.current ||
       mumHungUpRef.current ||
       isEndingCallRef.current ||
@@ -1681,6 +1700,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     suggestHangupRef.current = true;
     setSuggestHangup(true);
     stopListening();
+    isLoadingRef.current = true;
+    setIsLoading(true);
     try {
       const res = await mumActsAlone(callId, (secondsRef.current || 0) * 1000);
       if (
@@ -1723,8 +1744,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       ) {
         endCallByMum();
       }
+    } finally {
+      isLoadingRef.current = false;
+      setIsLoading(false);
     }
-  }, [callId, isChatDrawerOpen, stopListening]);
+  }, [callId, callMode, isChatDrawerOpen, stopListening]);
 
   useIdleNudge({
     active: isNudgeActive,
