@@ -246,6 +246,14 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const [hasQueried, setHasQueried] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    return () => {
+      semakRequestRef.current += 1;
+      domainRequestRef.current += 1;
+      fileRequestRef.current += 1;
+    };
+  }, []);
+
   // Brings a new result into view under the form
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -357,7 +365,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
     setIsLoading(true);
     setHasQueried(true);
     const requestId = ++semakRequestRef.current;
-    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), selectedBank || undefined);
+    globalEventLogger.recordToolQuery("semak_mule", queryValue.trim(), category === "bank_account" ? selectedBank || undefined : undefined);
 
     try {
       const res = await lookupTrainingTool({
@@ -438,6 +446,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
   const handleReset = () => {
     semakRequestRef.current += 1;
     setIsLoading(false);
+    setSelectedBank("");
     setQueryValue("");
     setLookupResult(null);
     setHasQueried(false);
@@ -773,7 +782,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                           </div>
                           <div className="flex items-center justify-between p-3.5">
                             <dt className="text-[13px] text-[#5b6575]">Account Number:</dt>
-                            <dd className="text-[15px] font-mono text-[#1b2230]">{lookupResult.result?.account || queryValue}</dd>
+                            <dd className="text-[15px] font-mono text-[#1b2230]">{lookupResult.result?.account || lookupResult.input || queryValue}</dd>
                           </div>
                           {lookupResult.result?.holder_name && (
                             <div className="flex items-center justify-between p-3.5">
@@ -794,7 +803,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
                         )}
                       </div>
                     ) : (
-                      <NoRecordCard detail="This does not mean the account is safe." query={queryValue} />
+                      <NoRecordCard detail="This does not mean the account is safe." query={lookupResult.input || queryValue} />
                     )}
                   </div>
                 )}
@@ -859,7 +868,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               {hasQueried && lookupResult && (
                 <div ref={resultRef} className="animate-fade-rise space-y-4">
                   {!lookupResult.found ? (
-                    <NoRecordCard detail="This does not mean the site is safe." query={domainQuery} />
+                    <NoRecordCard detail="This does not mean the site is safe." query={lookupResult.input || domainQuery} />
                   ) : (
                     <div className="space-y-4">
                       <div className="flex items-center gap-2 pb-1">
@@ -1021,7 +1030,7 @@ export const MockBrowserView: React.FC<MockBrowserProps> = ({
               {hasQueried && lookupResult && (
                 <div ref={resultRef} className="animate-fade-rise space-y-5">
                   {!lookupResult.found ? (
-                    <NoRecordCard detail="This does not mean the file is safe." query={fileQuery} />
+                    <NoRecordCard detail="This does not mean the file is safe." query={lookupResult.input || fileQuery} />
                   ) : (
                     <div className="space-y-5">
                       <div className="flex items-center gap-2 pb-1 border-b border-[#d9dee7]">

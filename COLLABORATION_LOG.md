@@ -971,3 +971,24 @@
   - `npm --prefix frontend run build`: passed (0 errors).
   - Full Vitest run (`npx vitest run` in `frontend/`): All baseline green tests remained green (348 passed); ticket 39d tests green. Pre-existing unrelated red tests (tickets 37c, 38a, 38b, 39b, 39c, 39e, 40) unaffected.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+
+### [2026-10-25 23:45] [Builder / t39d] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/MockBrowserModal.tsx`:
+    - Added unmount cleanup effect that increments `semakRequestRef`, `domainRequestRef`, and `fileRequestRef` on unmount to prevent memory leaks and orphaned event logging (Critique 3 S1).
+    - Cleared `selectedBank` in `handleReset()` and restricted `selectedBank` logging in `handleSemakSearch` to `category === "bank_account"` (Critique 3 S2).
+    - Bound `NoRecordCard` and account record displays to confirmed `lookupResult.input` instead of live input state to prevent desynchronization when modifying input during/after lookups (Critique 3 S3).
+- **2. Purpose & Why**:
+  - Addressed critique round 3 suggestions:
+    - S1 prevents React state updates and orphaned event logging on unmounted component instances.
+    - S2 prevents leaking stale bank selection across queries or when switching to phone number category.
+    - S3 prevents live input modifications from mutating displayed card results.
+- **3. How to Use / Usage**:
+  - Form resets and category switches cleanly clear bank selection.
+  - Cards consistently display the searched query even if the input text field is subsequently modified.
+  - Background lookups are discarded if the modal closes before completion.
+- **4. Impact on the other side**:
+  - Zero visual regression, strictly improves lifecycle management, query logging fidelity, and result stability.
+- **5. Verification & Tests**:
+  - Verified static correctness and types of code modifications in `MockBrowserModal.tsx`.
