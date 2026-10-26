@@ -233,6 +233,17 @@ Your current mood is: {call_state.mood}
                 elif isinstance(item, dict) and "name" in item:
                     tool_calls.append(ToolCall(name=item["name"], arguments=item.get("arguments", item.get("args", {}))))
             reply_text = getattr(raw_response, "text", None) or ""
+
+            # S3: Update mood and refresh system prompt before fallback speech generation
+            for tc in tool_calls:
+                if tc.name == "set_mood" and isinstance(tc.arguments, dict):
+                    mood_val = tc.arguments.get("mood")
+                    norm_val = mood_val.strip().lower() if isinstance(mood_val, str) else None
+                    if norm_val in {"panicked", "anxious", "calmer", "calm"}:
+                        call_state.mood = norm_val
+                        system_instruction = cls.build_system_prompt(scenario, call_state)
+                        break
+
             if not reply_text and tool_calls:
                 # Attempt to get spoken reply if model returned only tool calls
                 try:
@@ -319,8 +330,9 @@ Your current mood is: {call_state.mood}
 
             elif name == "set_mood":
                 mood_arg = args.get("mood") if isinstance(args, dict) else None
-                if mood_arg in {"panicked", "anxious", "calmer", "calm"}:
-                    call_state.mood = mood_arg
+                norm_mood = mood_arg.strip().lower() if isinstance(mood_arg, str) else None
+                if norm_mood in {"panicked", "anxious", "calmer", "calm"}:
+                    call_state.mood = norm_mood
                 else:
                     events.append(CallEvent(
                         type="tool_rejected",
@@ -399,6 +411,15 @@ Your current mood is: {call_state.mood}
         Uses process_call_turn under the hood.
         """
         # No keyword overrides: Mum's own reply and end_call decide how the call goes (spec S4).
+        MOOD_MAP = {
+            "panicked": ("PANIC_MAX", "Panicked", 90),
+            "anxious": ("ANXIOUS", "Anxious", 60),
+            "calmer": ("PANIC_ANXIOUS", "Calmer", 35),
+            "calm": ("CALM", "Calm", 10),
+        }
+        norm_mood = mood.strip().lower() if isinstance(mood, str) else None
+        seed_mood = norm_mood if norm_mood in MOOD_MAP else "panicked"
+
         dummy_state = CallState(
             call_id=call_id or "legacy_call",
             scenario_id=scenario.id,
@@ -407,7 +428,7 @@ Your current mood is: {call_state.mood}
             money_lost=0.0,
             frozen=False,
             ended=False,
-            mood=mood or "panicked"
+            mood=seed_mood
         )
 
         history_dicts = [{"role": m.role, "content": m.content} for m in conversation_history]
@@ -428,12 +449,6 @@ Your current mood is: {call_state.mood}
         evidence_sent = any(e.type == "evidence_sent" for e in turn_res.events)
         suggest_hangup = turn_res.state.ended
 
-        MOOD_MAP = {
-            "panicked": ("PANIC_MAX", "Panicked", 90),
-            "anxious": ("ANXIOUS", "Anxious", 60),
-            "calmer": ("PANIC_ANXIOUS", "Calmer", 35),
-            "calm": ("CALM", "Calm", 10),
-        }
         current_mood = turn_res.state.mood if turn_res.state.mood in MOOD_MAP else "panicked"
         mood_state, mood_label, mood_panic_index = MOOD_MAP[current_mood]
 
@@ -451,5 +466,5 @@ Your current mood is: {call_state.mood}
             evidence_collected=evidence_sent,
             file_forwarded=evidence_sent,
             events=[e.model_dump() if hasattr(e, "model_dump") else e.dict() for e in turn_res.events],
-            mood=turn_res.state.mood,
+            mood=current_mood,
         )

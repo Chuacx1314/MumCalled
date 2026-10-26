@@ -1771,3 +1771,25 @@
   - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed (100%).
   - `cd backend && python -m pytest -q tests`: 345 passed (3 unbuilt tests in `test_mum_acts_alone.py` remain red).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 10:46] [Builder / t41a1] [Scope: Backend / Critique Round 1]
+- **1. What was changed (改动内容)**:
+  - `backend/app/agents/victim_agent.py`:
+    - S1: Normalized casing and whitespace on `set_mood` tool argument (`.strip().lower()`) while keeping raw input in `tool_rejected` event payload for unknown moods.
+    - S2: Sanitized and validated `mood` in `process_turn` before initializing `dummy_state.mood`, and returned validated `mood=current_mood` in `ChatTurnResponse`.
+    - S3: Pre-scanned `tool_calls` for a valid `set_mood` call in `process_call_turn` before triggering the empty `reply_text` fallback speech generation, updating `call_state.mood` and refreshing `system_instruction`.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1 suggestions S1-S3:
+    - S1 avoids false-positive `tool_rejected` events from LLM whitespace/capitalization quirks (e.g. `"Calm"`).
+    - S2 prevents system prompt poisoning from malformed input moods and ensures response `mood` strictly matches `emotional_state`.
+    - S3 guarantees follow-up speech generated on tool-only turns aligns with Mum's updated mood instead of the stale mood.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - No API signature changes; behaves more robustly during live calls and external requests.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Cleaner and more consistent responses for `mood` and `emotional_state`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
+  - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
+  - `git diff --check`: 0 whitespace/LF warnings.
