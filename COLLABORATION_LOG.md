@@ -1011,3 +1011,57 @@
   - Full repo vitest: 57 test files passed (348/350 tests passed; only 2 pre-existing unmerged 37c debrief tests failed).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `pytest -q backend/tests`: 327 passed in 2.24s.
+### [2026-10-25 23:16] [Builder / t39a] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/GhostCursor.tsx`:
+    - Created presentational component `GhostCursor` accepting props `{ x: number, y: number, clicking?: boolean }`.
+    - Absolutely positioned at `top: 0, left: 0` with `transform: translate(${x}px, ${y}px)`.
+    - Applied 600ms ease CSS transition on `transform`, disabling transitions when `prefers-reduced-motion: reduce` is active.
+    - Set `aria-hidden="true"`, `pointer-events: none`, and high z-index (`z-[9999]`).
+    - Rendered an SVG arrow pointer whose tip aligns with (0, 0).
+    - Rendered a pulsing click ripple with `data-testid="ghost-click"` at the tip when `clicking` is true.
+- **2. Purpose & Why**:
+  - Resolves Ticket 39a (Parent 39 expert takeover): Provides the ghost cursor element for the upcoming expert takeover walkthrough view, visually showing where the expert moves and clicks on the screen.
+- **3. How to Use / Usage**:
+  - `<GhostCursor x={120} y={45} clicking={isClicking} />`
+- **4. Impact on the other side**:
+  - Independent presentational component. No impact on backend or existing frontend views.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
+  - `npx vitest run`: all 57 previously passing test suites continue to pass.
+  - `npm --prefix frontend run build`: passed (0 TS errors, clean Vite production bundle).
+  - `git diff --check`: 0 warnings, LF line endings preserved.
+
+### [2026-10-25 23:24] [Builder / t39a-critique-1] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/GhostCursor.tsx`:
+    - Refactored `isReducedMotion` to direct state initialized lazily via `matchMedia`, updated via event listener (S1).
+    - Added finite number guards `safeX` and `safeY` against `NaN` and `Infinity` (S2).
+    - Added `willChange: isReducedMotion ? "auto" : "transform"` for GPU compositing layer promotion (S3).
+- **2. Purpose & Why**:
+  - Addressed Critique Round 1: avoids repetitive media query parsing on high-frequency coordinate renders, prevents invalid CSS transform syntax on non-finite coordinates, and promotes the cursor overlay to GPU layer to prevent repaint stutter.
+- **3. How to Use / Usage**:
+  - `<GhostCursor x={120} y={45} clicking={isClicking} />` (unaltered API).
+- **4. Impact on the other side**:
+  - Zero external breaking changes; strictly performance, rendering, and edge case resilience improvements.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
+  - `npx vitest run`: all 57 test suites continue to pass.
+  - `npm run build`: built cleanly with 0 TypeScript errors.
+
+### [2026-10-25 23:33] [Builder / t39a-critique-2] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/GhostCursor.tsx`:
+    - S1: Wrapped `matchMedia` state initialization in `try...catch` and synchronized `setIsReducedMotion(Boolean(mql.matches))` on component mount inside `useEffect`.
+    - S2: Added explicit `boxSizing: "border-box"`, `transformOrigin: "center"`, and fallback colors (`border: "2px solid #60a5fa"`, `backgroundColor: "rgba(96, 165, 250, 0.3)"`) to `ghost-click` ripple style to guarantee true centering and visibility.
+    - S3: Wrapped `GhostCursor` in `React.memo` to eliminate unnecessary re-renders during high-frequency parent timeline/audio ticks when coordinates are unchanged.
+- **2. Purpose & Why**:
+  - Addressed Critique Round 2: prevents crashes in restricted iframe/browser environments without matchMedia, fixes 2px ripple alignment offset caused by default content-box sizing, and avoids redundant re-renders.
+- **3. How to Use / Usage**:
+  - `<GhostCursor x={120} y={45} clicking={isClicking} />` (unaltered API).
+- **4. Impact on the other side**:
+  - Zero external API impact; purely rendering accuracy and performance enhancements.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/GhostCursor.test.tsx`: 2/2 passed (100%).
+  - `npx vitest run`: 57 test suites passed (baseline maintained, no regressions).
+  - `npm --prefix frontend run build`: passed cleanly with 0 TypeScript errors.
