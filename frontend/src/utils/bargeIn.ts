@@ -64,7 +64,8 @@ export function echoFloorFrom(levels: number[]): number {
     const nzIdx = Math.min(nonZero.length - 1, Math.floor(nonZero.length * 0.9));
     p90 = nonZero[nzIdx];
   }
-  return Math.min(0.95, Math.max(0, p90 * 1.5));
+  const maxLevel = sorted[sorted.length - 1];
+  return Math.min(0.95, Math.max(maxLevel, p90 * 1.5));
 }
 
 /**

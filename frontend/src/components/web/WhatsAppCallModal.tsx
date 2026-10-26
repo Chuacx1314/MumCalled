@@ -1541,6 +1541,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         stream = s;
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         ctx = new AudioCtx();
+        if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+          ctx.resume().catch(() => {});
+        }
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
         ctx.createMediaStreamSource(s).connect(analyser);
@@ -1569,6 +1572,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           }
 
           if (detector.push(level, tMs)) {
+            if (timer !== null) {
+              window.clearInterval(timer);
+              timer = null;
+            }
+            stream?.getTracks().forEach((t) => t.stop());
+            ctx?.close().catch(() => {});
             bargeInHandlerRef.current();
           }
         }, 50);
