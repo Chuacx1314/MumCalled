@@ -2521,3 +2521,77 @@
   - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx --maxWorkers=2`: 8/8 passed.
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; only unbuilt ticket 45 fails).
   - `cd frontend && npm run build`: built cleanly in 295ms with 0 errors.
+### [2026-10-26 19:20] [Builder / t45] [Scope: Frontend / Call Realism & Barge-In]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts`:
+    - Implemented `echoFloorFrom(levels: number[]): number` to compute the echo floor from the 90th percentile of valid non-negative mic levels multiplied by 1.5 (returning 0 for empty or silent input, never negative).
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Replaced the median x 1.3 echo floor calculation with `echoFloorFrom(openingLevels)`.
+    - Extended the opening echo floor learning period from 400 ms to 800 ms.
+- **2. Purpose & Why (改动用处)**:
+  - Ticket 45: When Mum's audio starts late or quiet (e.g. "Hello?"), learning the echo floor via median x 1.3 over the first 400 ms set the gate too low, causing her own louder words ("Hello? Ah—") playing from speakers to trigger self-echo barge-in and cut off her own speech. Learning the echo floor via `echoFloorFrom` over the first 800 ms ensures the gate is at least as loud as the loudest sustained echo without false triggers.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `echoFloorFrom(levels)` accepts an array of mic level RMS numbers and returns the floor gate level.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/echoFloor.test.ts`: 3/3 tests pass.
+  - `npx vitest run src/utils/bargeIn.test.ts`: 7/7 tests pass.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files pass (409/411 tests pass; 1 failure is unbuilt ticket 44 EmergencyAlertBannerStages.test.tsx).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:33] [Builder / t45] [Scope: Frontend / Call Realism & Barge-In Refinement]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts`:
+    - S1: Clamped computed echo floor to `Math.min(0.95, Math.max(0, p90 * 1.5))` to prevent high-amplitude opening audio from setting a floor >= 1.0 that mathematically bricks barge-in detection.
+    - S2: In `echoFloorFrom`, if `p90 === 0` due to leading silence dominating >90% of samples but non-zero echo is present, calculate the 90th percentile across non-zero samples so late-starting speech does not collapse the floor to 0.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S3: Pushed `level` to `openingLevels` unconditionally before checking `tMs < 800`, ensuring at least one sample is recorded before finalizing `floorSet` even under browser timer delay or throttling.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1 suggestions for ticket 45: avoid permanently disabled barge-in on loud opening utterances, avoid zero floor collapse on late speech, and protect calibration against timer throttling jitter.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal logic in `bargeIn.ts` and `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/echoFloor.test.ts --maxWorkers=2`: 3/3 passed.
+  - `npx vitest run src/utils/bargeIn.test.ts --maxWorkers=2`: 7/7 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (409/411 tests passed; 1 failing file belongs to unbuilt ticket 44).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:45] [Builder / t45] [Scope: Frontend / Call Realism & Barge-In Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts`:
+    - S1: Ensured `echoFloorFrom` never falls below the loudest sample in `levels` by returning `Math.min(0.95, Math.max(maxLevel, p90 * 1.5))`, preventing low-level ambient noise from bypassing the floor on late-starting speech.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S2: Resumed suspended `AudioContext` if `ctx.state === "suspended"` so analyser receives non-zero microphone data during initial calibration.
+    - S3: Immediately cleared timer, stopped media stream tracks, and closed audio context upon detecting barge-in before triggering `bargeInHandlerRef.current()`, avoiding mic hardware contention with subsequent speech recognition.
+- **2. Purpose & Why (改动用处)**:
+  - Implemented accepted suggestions from critique round 2 for ticket 45.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal logic in `bargeIn.ts` and `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/echoFloor.test.ts src/utils/bargeIn.test.ts --maxWorkers=2`: 10/10 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (409/411 tests passed; 1 failing file belongs to unbuilt ticket 44).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:57] [Builder / t45] [Scope: Frontend / Call Realism & Barge-In Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts`:
+    - S1: Added validation for non-number and non-finite levels in `createBargeInDetector.push`, ensuring `NaN` or invalid audio level values reset `aboveSince = null` and return `false` instead of bypassing `<=` comparison and triggering false barge-ins.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Sanitized computed RMS microphone level with `Number.isFinite(rawLevel) ? rawLevel : 0` to prevent `NaN` values from propagating into the barge-in detector.
+    - S2: Guarded against undefined `AudioContext` and wrapped `new AudioCtx()` in `try...catch`, properly stopping media stream tracks on failure to prevent microphone leaks and unhandled rejections.
+    - S3: Retained `MediaStreamAudioSourceNode` in variable `sourceNode` to prevent premature V8 garbage collection when not connected to `ctx.destination`, and added explicit disconnection of `sourceNode` and `analyser` on barge-in trigger and unmount.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 3 suggestions for ticket 45: prevent NaN levels from bypassing gate comparison, release mic stream if AudioContext creation fails, and prevent audio source node GC drops and audio graph leaks.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal robustness improvements in `bargeIn.ts` and `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/echoFloor.test.ts src/utils/bargeIn.test.ts --maxWorkers=2`: 10/10 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (409/411 tests passed; only 2 failures in unbuilt ticket 44 EmergencyAlertBannerStages.test.tsx).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.

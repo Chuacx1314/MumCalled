@@ -23,7 +23,7 @@ export function createBargeInDetector({ threshold, minMs }: BargeInDetectorOptio
   return {
     push(level: number, tMs: number): boolean {
       const gate = Math.max(threshold, echoFloor);
-      if (level <= gate) {
+      if (typeof level !== "number" || !Number.isFinite(level) || level <= gate) {
         aboveSince = null;
         return false;
       }
@@ -42,6 +42,30 @@ export function createBargeInDetector({ threshold, minMs }: BargeInDetectorOptio
       fired = false;
     },
   };
+}
+
+/**
+ * Learns an echo floor from opening mic levels so Mum's own voice from speakers
+ * does not trigger a barge-in.
+ * Returns at least the loudest sustained echo (90th percentile x 1.5; 0 for empty/silent input, never negative).
+ */
+export function echoFloorFrom(levels: number[]): number {
+  if (!levels || levels.length === 0) return 0;
+  const valid = levels
+    .filter((v) => typeof v === "number" && Number.isFinite(v))
+    .map((v) => Math.max(0, v));
+  if (valid.length === 0) return 0;
+  const sorted = valid.sort((a, b) => a - b);
+  if (sorted[sorted.length - 1] === 0) return 0;
+  const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9));
+  let p90 = sorted[idx];
+  if (p90 === 0) {
+    const nonZero = sorted.filter((v) => v > 0);
+    const nzIdx = Math.min(nonZero.length - 1, Math.floor(nonZero.length * 0.9));
+    p90 = nonZero[nzIdx];
+  }
+  const maxLevel = sorted[sorted.length - 1];
+  return Math.min(0.95, Math.max(maxLevel, p90 * 1.5));
 }
 
 /**

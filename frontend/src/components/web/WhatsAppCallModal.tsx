@@ -31,7 +31,7 @@ import { MockBrowserView } from "./MockBrowserModal";
 import { WhatsAppLogo, WdsPersonFilled } from "./WhatsAppIcons";
 import { audioManager } from "../../utils/audioEffects";
 import { stripAudioTags } from "../../utils/audioTags";
-import { createBargeInDetector, truncateSpoken } from "../../utils/bargeIn";
+import { createBargeInDetector, echoFloorFrom, truncateSpoken } from "../../utils/bargeIn";
 import { createSpeechQueue } from "../../utils/speechQueue";
 import { sendChatTurn, sendCallMessage, resumeCall, fetchPressureEvents, mumActsAlone, type ChatMessageItem } from "../../services/api";
 import { globalEventLogger } from "../../services/eventLogger";
@@ -1529,6 +1529,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     let cancelled = false;
     let stream: MediaStream | null = null;
     let ctx: AudioContext | null = null;
+    let sourceNode: MediaStreamAudioSourceNode | null = null;
+    let analyser: AnalyserNode | null = null;
     let timer: number | null = null;
 
     media
@@ -1540,10 +1542,23 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }
         stream = s;
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        ctx = new AudioCtx();
-        const analyser = ctx.createAnalyser();
+        if (!AudioCtx) {
+          s.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        try {
+          ctx = new AudioCtx();
+        } catch {
+          s.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+          ctx.resume().catch(() => {});
+        }
+        analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
-        ctx.createMediaStreamSource(s).connect(analyser);
+        sourceNode = ctx.createMediaStreamSource(s);
+        sourceNode.connect(analyser);
         const buf = new Float32Array(analyser.fftSize);
 
         const detector = createBargeInDetector({ threshold: 0.06, minMs: 300 });
@@ -1552,25 +1567,35 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         let floorSet = false;
 
         timer = window.setInterval(() => {
+          if (!analyser) return;
           analyser.getFloatTimeDomainData(buf);
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-          const level = Math.sqrt(sum / buf.length);
+          const rawLevel = Math.sqrt(sum / buf.length);
+          const level = Number.isFinite(rawLevel) ? rawLevel : 0;
           const tMs = performance.now() - startedAt;
 
-          // First 400 ms of playback: learn the echo of Mum's own voice (median x 1.3).
+          // First 800 ms of playback: learn the echo floor from Mum's own voice.
           if (!floorSet) {
-            if (tMs < 400) {
-              openingLevels.push(level);
+            openingLevels.push(level);
+            if (tMs < 800) {
               return;
             }
             floorSet = true;
-            const sorted = [...openingLevels].sort((a, b) => a - b);
-            const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
-            detector.setEchoFloor(1.3 * median);
+            detector.setEchoFloor(echoFloorFrom(openingLevels));
           }
 
           if (detector.push(level, tMs)) {
+            if (timer !== null) {
+              window.clearInterval(timer);
+              timer = null;
+            }
+            try {
+              sourceNode?.disconnect();
+              analyser?.disconnect();
+            } catch {}
+            stream?.getTracks().forEach((t) => t.stop());
+            ctx?.close().catch(() => {});
             bargeInHandlerRef.current();
           }
         }, 50);
@@ -1582,6 +1607,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return () => {
       cancelled = true;
       if (timer !== null) window.clearInterval(timer);
+      try {
+        sourceNode?.disconnect();
+        analyser?.disconnect();
+      } catch {}
       stream?.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
     };
