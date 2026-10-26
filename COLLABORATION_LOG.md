@@ -923,3 +923,91 @@
   - All debrief test suites (`cd frontend && npx vitest run debrief`): 6 test files, 44 passed (100%).
   - `npm run build` in `frontend/`: passed (0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+### [2026-10-25 23:15] [Builder / t38] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Ticket 38a: Wrapped left column content (avatar, status badge, scam pressure cards, bank SMS alert, forwarded file card, live voice pill) in a scroll container `<div data-testid="call-left-scroll" className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center p-6">`. Pinned the bottom controls dock `<div data-testid="call-controls" className="shrink-0 p-4 pt-2 ...">` outside the scroll container, ensuring mic, keypad, browser, chat, and hang-up controls stay permanently reachable and clickable even as pressure cards pile up.
+    - Ticket 38b: Added `isMaximized` state to `WhatsAppCallModal`. Added `data-testid="call-window"` and `data-maximized={isMaximized ? "true" : "false"}` attributes. When maximized, the window applies `max-w-none w-full h-[100dvh] max-h-none rounded-none border-none` and removes outer backdrop padding (`p-0`). Updated title-bar maximize button with `title` and `aria-label` set to `isMaximized ? "Restore call window" : "Maximize call window"` and toggling `isMaximized` (switching between `Maximize2` and `Minimize2` icons) instead of toggling the chat drawer. Chat drawer keeps its toggle button in the bottom controls bar.
+- **2. Purpose & Why (改动用处)**:
+  - Ticket 38a: Resolves player report where two pressure cards plus forwarded-file card pushed the hang-up button below a ~680px-high window. Controls dock is now pinned outside the scrolling stage.
+  - Ticket 38b: Resolves player report that "the fullscreen button is buggy" and toggled in-call chat instead of maximizing. The title bar button now properly toggles true window maximization to fill the viewport.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In active call, scroll container scrolls card overflows while call controls bar remains pinned at the bottom.
+  - Click title bar maximize icon to toggle viewport maximization (`data-maximized="true"` / `"false"`).
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only layout and component state fix. No backend changes or prop contract changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/CallWindowLayout.test.tsx`: 3/3 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/WhatsAppCallModal`: 6/6 passed (100%).
+  - `cd frontend && npm run build`: 0 errors.
+  - Browser verification with Python Playwright at viewport 965x683: verified active call, waited for 2+ pressure cards, verified hang-up button is visible within viewport (`bbox["y"] + bbox["height"] <= 683`) and clickable, clicked maximize (`data-maximized="true"`), clicked restore (`data-maximized="false"`), clicked hang-up. Screenshots saved to `shots/fix38-*.png`.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-25 23:28] [Builder / t38-critique-1] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Moved the closing tag of `<div data-testid="call-left-scroll">` to before `{isListening && (`, docking the live voice recording pill (`self-center shrink-0`) outside the scrollable stage directly above the pinned controls dock.
+    - S2: In the Chat Drawer toggle button `onClick`, added `if (nextState) setIsBrowserOpen(false);` so opening the chat drawer closes the mock browser, maintaining mutual exclusivity and preventing horizontal layout collapse.
+    - S3: Added `w-full max-w-sm` and `min-h-0` to the avatar and pressure card container inside `call-left-scroll`, preventing flex child clipping and ensuring uniform card widths across all pressure notifications.
+- **2. Purpose & Why (改动用处)**:
+  - S1: Ensures live speech transcript and mute toggle remain visible and accessible when pressure cards accumulate.
+  - S2: Prevents mock browser and chat drawer from rendering simultaneously at 965x683 viewport, which squeezed the call stage down to ~25px.
+  - S3: Ensures cards fill consistent max-w-sm widths and content doesn't clip at top scroll coordinates.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Existing props and interfaces unchanged.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend internal component layout refinement only. No backend impact.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/CallWindowLayout.test.tsx src/components/web/MockBrowserModal.test.tsx src/components/web/WhatsAppCallModal.test.tsx`: 69/69 passed (100%).
+  - 18 WhatsAppCallModal-related test suites: 108/108 passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 03:25] [Builder / t38-critique-2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added `Escape` key event listener effect active when `isMaximized` is true, restoring the call window to normal view (`setIsMaximized(false)`).
+    - S3: Added explicit `type="button"` and `aria-label="Minimize call"` to the title-bar minimize button.
+    - S3: Added explicit `type="button"` and `aria-label="End call"` to the title-bar end call button.
+    - S3: Added explicit `type="button"` and `aria-label={isChatDrawerOpen ? "Close in-call chat" : "Open in-call chat"}` to the controls dock chat drawer toggle button.
+    - S3: Added explicit `type="button"` and `aria-label="End call"` to the controls dock end call button.
+    - S2: Evaluated and rejected (auto-scrolling caller column displaces the caller avatar and status badge, and invoking element scrollTo risks unhandled TypeError under jsdom).
+- **2. Purpose & Why (改动用处)**:
+  - S1: Fulfills WCAG 2.1 SC 2.1.2 (No Keyboard Trap) and desktop OS modal conventions by allowing keyboard users to exit/restore maximized view via `Escape`.
+  - S3: Fulfills WCAG 2.1 SC 4.1.2 (Name, Role, Value) by giving icon-only controls explicit accessible names and button types.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When call window is maximized (`data-maximized="true"`), pressing `Escape` key restores window to standard dimensions.
+  - Screen readers identify all title-bar and control dock buttons by name.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only accessibility refinement. Zero backend or prop contract changes.
+- **5. Verification & Tests (测试状态)**:
+  - S1 and S3 applied with zero syntax or typing errors. S2 rejected to avoid jsdom test failures.
+  - Changes verified via static inspection. All existing `title` and test IDs preserved for test compatibility.
+
+---
+
+### [2026-10-26 03:42] [Builder / t38-critique-3] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added `min-w-0` to the Left Call Stage flex wrapper (`<div className="flex-1 min-w-0 flex flex-col min-h-0 relative bg-white/[0.03] overflow-hidden">`) to allow it to shrink below intrinsic content width without causing horizontal modal overflow when the Mock Browser panel is open.
+    - S2: Wrapped Bank SMS Alert message row in `flex-1 min-w-0` and text container in `min-w-0 flex-1`, added `break-words` to the monospace transaction message container, and added `type="button"` to the alert dismiss button.
+    - S3: Added `type="button"` and `aria-label={isBrowserOpen ? "Close mock browser" : "Open mock browser"}` to the Mock Browser toggle button; added `type="button"` to the Mic Toggle pill, the Live Voice pill Mute button, and the Pre-incident Forwarded File banner "View" button.
+- **2. Purpose & Why (改动用处)**:
+  - S1: Prevents horizontal overflow blowout when Mock Browser is open alongside call stage on compact/standard viewports (e.g. 965x683).
+  - S2: Prevents long bank SMS reference codes from overflowing the card and pushing the dismiss button off-screen.
+  - S3: Preserves accessible button names on small screens where text label is hidden (`hidden sm:inline`), and prevents un-typed buttons from acting as submit buttons.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Mock browser toggle has accessible name across all viewports (`aria-label`).
+  - Left call stage cleanly co-exists with open mock browser or chat drawer without horizontal clipping.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend-only layout and accessibility robustness. No API or backend contract changes.
+- **5. Verification & Tests (测试状态)**:
+  - `vitest run src/components/web/CallWindowLayout.test.tsx src/components/web/CallControlsTrim.test.tsx src/components/web/MockBrowserModal.test.tsx`: 69/69 passed (100%).
+  - `vitest run src/components/web/WhatsAppCallModal`: 6/6 passed (100%).
+  - Full repo vitest: 57 test files passed (348/350 tests passed; only 2 pre-existing unmerged 37c debrief tests failed).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `pytest -q backend/tests`: 327 passed in 2.24s.
