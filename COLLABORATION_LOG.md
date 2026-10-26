@@ -1838,4 +1838,91 @@
   - `npm --prefix frontend test -- --run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
   - `npm --prefix frontend test -- --run src/components/web/Debrief`: 39/39 passed across 5 test files (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build` in 267ms).
+### [2026-10-26 10:35] [Builder / t41a1] [Scope: Backend]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/call.py`: Added `mood: str = "panicked"` to `CallState`.
+  - `backend/app/schemas/chat.py`: Added `mood: Optional[str] = "panicked"` to `ChatTurnRequest` and `ChatTurnResponse`.
+  - `backend/app/agents/victim_agent.py`:
+    - Added `set_mood` tool to `MUM_TOOLS` with enum `["panicked", "anxious", "calmer", "calm"]`.
+    - Updated system prompt instructions to direct Mum to call `set_mood` every turn based on advice received, and surfaced Mum's current mood.
+    - Added `set_mood` handling in `process_call_turn`: valid mood updates `call_state.mood`; invalid mood emits a `tool_rejected` event and preserves the current mood.
+    - Updated `process_turn` to accept optional `mood` to seed `dummy_state.mood`, returned `turn_res.state.mood` in `ChatTurnResponse`, and mapped mood to `emotional_state` (`panicked` -> `PANIC_MAX`, `anxious` -> `ANXIOUS`, `calmer` -> `PANIC_ANXIOUS`, `calm` -> `CALM`), `emotional_label` (`Panicked`/`Anxious`/`Calmer`/`Calm`), and `panic_index` (`90`/`60`/`35`/`10`), with `RESOLVED` still taking precedence when the call ends.
+  - `backend/app/api/chat.py`: Passed `call_id=request.call_id` and `mood=request.mood` into `VictimAgent.process_turn`.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 41a1: Mum reports her real mood via the `set_mood` tool instead of hardcoding `DISTRESSED`, driving the emotional state and call glow dynamically.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In `/api/chat/turn`: optionally include `mood: "anxious"` in request body; response returns `mood: "anxious"`, `emotional_state: "ANXIOUS"`, `panic_index: 60`, `emotional_label: "Anxious"`.
+  - In `/api/calls/{call_id}/message`: `CallState.mood` persists across turns on the stored call session.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend can read `mood` from `/api/chat/turn` and `callState.mood` from `/api/calls/{call_id}` to drive Mum's avatar mood glow (41a2).
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed (100%).
+  - `cd backend && python -m pytest -q tests`: 345 passed (3 unbuilt tests in `test_mum_acts_alone.py` remain red).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 10:46] [Builder / t41a1] [Scope: Backend / Critique Round 1]
+- **1. What was changed (改动内容)**:
+  - `backend/app/agents/victim_agent.py`:
+    - S1: Normalized casing and whitespace on `set_mood` tool argument (`.strip().lower()`) while keeping raw input in `tool_rejected` event payload for unknown moods.
+    - S2: Sanitized and validated `mood` in `process_turn` before initializing `dummy_state.mood`, and returned validated `mood=current_mood` in `ChatTurnResponse`.
+    - S3: Pre-scanned `tool_calls` for a valid `set_mood` call in `process_call_turn` before triggering the empty `reply_text` fallback speech generation, updating `call_state.mood` and refreshing `system_instruction`.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1 suggestions S1-S3:
+    - S1 avoids false-positive `tool_rejected` events from LLM whitespace/capitalization quirks (e.g. `"Calm"`).
+    - S2 prevents system prompt poisoning from malformed input moods and ensures response `mood` strictly matches `emotional_state`.
+    - S3 guarantees follow-up speech generated on tool-only turns aligns with Mum's updated mood instead of the stale mood.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - No API signature changes; behaves more robustly during live calls and external requests.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Cleaner and more consistent responses for `mood` and `emotional_state`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
+  - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:00] [Builder / t41a1] [Scope: Backend / Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `backend/app/agents/victim_agent.py`:
+    - S1: Dynamically adapted system prompt Rule 5 voice instructions based on `call_state.mood` (panicked/anxious vs calmer/calm tags and tone).
+    - S2: Decoded stringified JSON tool call arguments (`isinstance(args, str)` -> `json.loads`), unified mood refresh and follow-up speech generation across response formats, and made default speech fallback context-aware (ended vs calmer/calm vs panicked).
+  - `backend/app/schemas/call.py`:
+    - S3: Defined `CallMood = Literal["panicked", "anxious", "calmer", "calm"]` and typed `CallState.mood: CallMood = "panicked"`.
+  - `backend/app/schemas/chat.py`:
+    - S3: Typed `ChatTurnResponse.mood: Literal["panicked", "anxious", "calmer", "calm"] = "panicked"` (non-optional).
+- **2. Purpose & Why (改动用处)**:
+  - S1 ensures Mum's verbal speech and ElevenLabs audio tags match her visual glow and emotional state when calmed down.
+  - S2 prevents tool execution failures when LLM providers return serialized JSON arguments, unifies fallback lookahead, and prevents hysterical fallback lines when Mum is calm or ended the call.
+  - S3 tightens the OpenAPI schema so frontend clients receive non-nullable union types instead of optional arbitrary strings.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - OpenAPI schema now exposes strict string literals for `mood` on `CallState` and `ChatTurnResponse`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend type generation (or types in `api.ts`) gets a clean non-null union type `"panicked" | "anxious" | "calmer" | "calm"`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
+  - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:12] [Builder / t41a1] [Scope: Backend / Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `backend/app/agents/victim_agent.py`:
+    - S1: Stripped markdown code fences (` ```json `) in `process_call_turn` when handling stringified raw responses and supported root-level single tool call objects (`{"name": ...}`).
+    - S2: Conditioned lookahead `system_instruction` prompt rebuild strictly under `if not reply_text and tool_calls:` to eliminate redundant re-renders on standard turns, and accepted direct bare string arguments for `set_mood` (`"calm"` / `"calmer"` / etc.). Also guarded all dictionary access across tool handlers against non-dict arguments.
+    - S3: Updated Rule 1 in `build_system_prompt` from "panicked victim" to "victim" to prevent contradiction with calmed moods and Rule 5, and used defensive `getattr(call_state, "mood", "panicked")` in the `=== CURRENT MOOD ===` section.
+- **2. Purpose & Why (改动用处)**:
+  - S1 prevents Mum from speaking raw markdown fence syntax when models return fenced JSON, and ensures single root tool call structures are parsed.
+  - S2 eliminates unnecessary CPU overhead on every normal conversational turn and prevents valid single-string tool arguments from being rejected.
+  - S3 removes persona prompt contradictions when Mum's mood calms down, and guards against `AttributeError` on legacy or mock `CallState` instances.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal prompt and tool argument parser enhancements; no change to external API endpoints.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Mum agent dialogue is more coherent and tool parsing is more resilient to varying LLM output formats.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
+  - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
   - `git diff --check`: 0 whitespace/LF warnings.

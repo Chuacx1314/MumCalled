@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 # The actors that can appear in a call's event log (same list as the frontend's EventActor).
 CallActor = Literal["helper", "mum", "nsrc", "bank", "system", "victim"]
+CallMood = Literal["panicked", "anxious", "calmer", "calm"]
 
 class CallEvent(BaseModel):
     type: str  # e.g. "fact_revealed", "evidence_sent", "call_ended", "action_taken", "tool_rejected", "link_clicked"
@@ -20,6 +21,7 @@ class CallState(BaseModel):
     ended: bool = False
     events: List[CallEvent] = Field(default_factory=list)
     delivered_pressure_ids: List[str] = Field(default_factory=list)  # scripted pressure events already delivered
+    mood: CallMood = "panicked"
 
 class StartCallRequest(BaseModel):
     scenario_id: str

@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 
 class ChatMessage(BaseModel):
@@ -15,6 +15,7 @@ class ChatTurnRequest(BaseModel):
     call_mode: bool = True  # True if inside phone call dialog, False if WhatsApp text
     language: str = "english"  # "english" | "chinese"
     call_id: Optional[str] = None
+    mood: Optional[str] = "panicked"
 
 class ChatTurnResponse(BaseModel):
     reply: str
@@ -35,6 +36,7 @@ class ChatTurnResponse(BaseModel):
     mule_bank: Optional[str] = None
     mule_account: Optional[str] = None
     events: List[Dict[str, Any]] = Field(default_factory=list)
+    mood: Literal["panicked", "anxious", "calmer", "calm"] = "panicked"
 
 class NSRCTurnRequest(BaseModel):
     user_message: str
