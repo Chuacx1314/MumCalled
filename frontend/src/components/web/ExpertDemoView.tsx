@@ -48,13 +48,179 @@ function formatTime(t_ms?: number): string {
 
 function getEventLabel(item: CallEventItem): string {
   if (!item) return "Event";
+
+  // Message events: You: <text> (actor helper) / Mum: <text> (actor mum or victim)
+  if (
+    item.type === "message" ||
+    item.type === "hotline_message" ||
+    (!item.type && (typeof item.payload === "string" || item.payload?.text || item.payload?.say))
+  ) {
+    let speaker = "You";
+    const rawActor =
+      item.actor ||
+      item.payload?.role ||
+      item.payload?.sender ||
+      item.payload?.from ||
+      "";
+    const actor = String(rawActor).toLowerCase();
+    if (actor === "mum" || actor === "victim") {
+      speaker = "Mum";
+    } else if (actor === "helper" || actor === "player" || actor === "user") {
+      speaker = "You";
+    } else if (actor === "nsrc") {
+      speaker = "NSRC";
+    } else if (actor === "bank") {
+      speaker = "Bank";
+    } else if (actor === "pdrm") {
+      speaker = "PDRM";
+    } else if (actor === "bnm") {
+      speaker = "BNM";
+    } else if (rawActor) {
+      speaker = String(rawActor).charAt(0).toUpperCase() + String(rawActor).slice(1);
+    }
+
+    const rawText =
+      typeof item.payload === "string"
+        ? item.payload
+        : item.payload?.text ??
+          item.payload?.message ??
+          item.payload?.content ??
+          item.payload?.say ??
+          "";
+    const text = String(rawText)
+      .replace(/\[([a-z]+(?: [a-z]+)?)\]/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return text ? `${speaker}: ${text}` : speaker;
+  }
+
+  // Dial events: Dialled <number>
+  if (item.type === "dial" || ((item.payload?.number || item.payload?.target) && (!item.type || item.type === "call_started"))) {
+    const dest = item.payload?.number || item.payload?.target;
+    return dest ? `Dialled ${dest}` : "Dialled";
+  }
+
+  // Call ended events
+  if (item.type === "call_ended") {
+    const rawActor = item.actor || item.payload?.by || "";
+    const actor = String(rawActor).toLowerCase();
+    const reason = item.payload?.reason ? String(item.payload.reason).toLowerCase() : "";
+
+    if (actor === "mum" || actor === "victim") {
+      if (reason === "rude") return "Mum hung up (upset)";
+      if (reason === "told_to_act") return "Mum hung up (acting on advice)";
+      return "Mum hung up";
+    }
+    if (actor === "helper" || actor === "player" || actor === "user") {
+      return "You hung up";
+    }
+    return "Call ended";
+  }
+
+  // Tool events: Checked <Tool name> (Semak Mule, Domain WHOIS, File Scanner, Search)
+  const isToolAction =
+    (item.type as string) === "tool_used" ||
+    item.type === "tool_query" ||
+    item.type === "tool_opened" ||
+    (!item.type && (item.payload?.tool || item.payload?.tool_name));
+
+  if (isToolAction || item.type === "tool_result") {
+    const rawTool = item.payload?.tool || item.payload?.tool_name || item.payload?.name || "";
+    const key = String(rawTool).toLowerCase().replace(/[- ]/g, "_");
+    let toolName = "";
+    if (key === "semak_mule" || key === "semakmule") {
+      toolName = "Semak Mule";
+    } else if (key === "domain_lookup" || key === "domain_whois" || key === "whois") {
+      toolName = "Domain WHOIS";
+    } else if (key === "file_scan" || key === "file_scanner" || key === "filescan") {
+      toolName = "File Scanner";
+    } else if (key === "search") {
+      toolName = "Search";
+    } else if (rawTool) {
+      toolName = String(rawTool).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    if (item.type === "tool_result") {
+      return toolName ? `${toolName} Result` : "Tool Result";
+    }
+
+    if (item.type === "tool_opened") {
+      return toolName ? `Opened ${toolName}` : "Opened tool";
+    }
+
+    if (item.type === "tool_query" && item.payload?.query) {
+      return toolName ? `Checked ${toolName}: ${item.payload.query}` : `Checked tool: ${item.payload.query}`;
+    }
+
+    return toolName ? `Checked ${toolName}` : "Checked tool";
+  }
+
+  if (item.type === "tool_rejected") {
+    const rawTool = item.payload?.tool || item.payload?.tool_name || item.payload?.name || "";
+    const key = String(rawTool).toLowerCase().replace(/[- ]/g, "_");
+    let toolName = "";
+    if (key === "semak_mule" || key === "semakmule") {
+      toolName = "Semak Mule";
+    } else if (key === "domain_lookup" || key === "domain_whois" || key === "whois") {
+      toolName = "Domain WHOIS";
+    } else if (key === "file_scan" || key === "file_scanner" || key === "filescan") {
+      toolName = "File Scanner";
+    } else if (key === "search") {
+      toolName = "Search";
+    } else if (rawTool) {
+      toolName = String(rawTool).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    return toolName ? `Tool rejected: ${toolName}` : "Tool rejected";
+  }
+
+  if (item.type === "link_clicked") {
+    const target = item.payload?.label || item.payload?.url;
+    return target ? `Clicked link: ${target}` : "Clicked link";
+  }
+
+  if (item.type === "action_taken" && (item.payload?.action_id || item.payload?.action)) {
+    const actionName = String(item.payload.action_id || item.payload.action)
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    return `Action: ${actionName}`;
+  }
+
+  if (item.type === "fact_revealed") {
+    const fact = item.payload?.fact_id || item.payload?.fact || item.payload?.name;
+    if (fact) {
+      const formatted = String(fact)
+        .replace(/^fact_/i, "")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      return `Fact revealed: ${formatted}`;
+    }
+    return "Fact revealed";
+  }
+
+  if (item.type === "evidence_sent") {
+    const evName =
+      item.payload?.evidence_id ||
+      item.payload?.title ||
+      (typeof item.payload?.evidence === "string" ? item.payload.evidence : item.payload?.evidence?.title);
+    if (evName) {
+      const formatted = String(evName)
+        .replace(/^evidence_/i, "")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      return `Evidence sent: ${formatted}`;
+    }
+    return "Evidence sent";
+  }
+
   if (item.payload?.label) return String(item.payload.label);
   if (item.payload?.name) return String(item.payload.name);
-  if (item.payload?.tool) return `Tool: ${item.payload.tool}`;
-  if (item.payload?.number) return `Dial ${item.payload.number}`;
+  if (item.payload?.number) return `Dialled ${item.payload.number}`;
+
   if (item.type) {
-    return item.type.replace(/_/g, " ");
+    const words = item.type.replace(/_/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
   }
+
   return "Event";
 }
 

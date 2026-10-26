@@ -1407,3 +1407,77 @@
   - `cd backend && python -m pytest -v tests/test_expert_step_query.py tests/test_expert_script.py`: 8/8 passed (100%).
   - `cd backend && python -m pytest -q tests`: 330 passed, 2 warnings (all backend tests passed).
   - Gate verified with exit code 0.
+### [2026-10-25 23:17] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - Updated `getEventLabel` to display event content and readable labels instead of raw event type strings:
+      - `message` and `hotline_message` events format as `'You: <text>'` for helper/player and `'Mum: <text>'` for mum/victim.
+      - `dial` and phone events format as `'Dialled <number>'`.
+      - `tool_used`, `tool_opened`, and `tool_query` events format as `'Checked <Tool name>'` with tool names mapped cleanly (`semak_mule` -> `Semak Mule`, `domain_lookup` -> `Domain WHOIS`, `file_scan` -> `File Scanner`, `search` -> `Search`).
+      - Other types format as readable capitalized words (`'Call started'`, `'Evidence sent'`, etc.).
+- **2. Purpose & Why**:
+  - Resolves Ticket 40: Player reported helper timeline rows read 'message' on every row. `getEventLabel` now surfaces readable content for messages, dials, tool lookups, and actions.
+- **3. How to Use / Usage**:
+  - `<ExpertDemoView helperTimeline={...} ... />` helper timeline items display human-readable labels automatically.
+- **4. Impact on the other side**:
+  - Frontend internal presentation improvement only. No changes to component props or backend schema.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx`: 1/1 passed (100%).
+  - `npx vitest run src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx src/components/web/ExpertTimelineLabels.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 23:28] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - In `getEventLabel`:
+      - S1: Stripped bracketed ElevenLabs audio tags (`[crying]`, `[gasps]`, etc.) and normalized excess whitespace from message text.
+      - S2: Separated tool queries/checks from system `tool_result` events so `tool_result` renders as `"<Tool Name> Result"` instead of duplicate `"Checked <Tool name>"`.
+      - S3: Formatted `link_clicked` as `"Clicked link: <label/url>"` and `action_taken` as `"Action: <Action Name>"`.
+- **2. Purpose & Why**:
+  - Refinements from critique round 1 for Ticket 40: ensures audio tags do not leak into helper timeline, avoids duplicate check actions on tool results, and makes link clicks and actions readable.
+- **3. How to Use / Usage**:
+  - Unchanged; `getEventLabel` handles formatting internally for all `CallEventItem` objects rendered in `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None. Internal presentation refinement.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-25 23:38] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - In `getEventLabel`:
+      - S1: Differentiated `tool_opened` (`"Opened <Tool name>"`) from `tool_used` / `tool_query` (`"Checked <Tool name>"`), included queried parameter in `tool_query` when present (`"Checked <Tool name>: <query>"`), and added `tool_name` payload key support.
+      - S2: Formatted `fact_revealed` (`"Fact revealed: <formatted fact>"`) and `evidence_sent` (`"Evidence sent: <formatted evidence>"`) with readable capitalized descriptions.
+      - S3: Prevented hotline officer messages from misattributing to `"You"` by resolving `item.payload?.role` and `item.payload?.sender`, and supported string/say message payloads.
+- **2. Purpose & Why**:
+  - Refinements from critique round 2 for Ticket 40: ensures accurate distinction between opening tools vs active checks, surfaces clear titles for facts and evidence, and prevents speaker misattribution for hotline officers.
+- **3. How to Use / Usage**:
+  - Unchanged; `getEventLabel` formats timeline events automatically within `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None. Internal presentation refinement.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 03:30] [Builder / t40] [Scope: Frontend]
+- **1. What was changed**:
+  - `frontend/src/components/web/ExpertDemoView.tsx`:
+    - In `getEventLabel`:
+      - S1: Mapped `actor: "user"` to `"You"`, inspected `payload.from`, and preserved standard acronym casing for regulatory/enforcement agencies (`PDRM`, `BNM`).
+      - S2: Added narrative-aware labels for `call_ended` events distinguishing caller hang-ups (`"Mum hung up"`, `"Mum hung up (upset)"`, `"Mum hung up (acting on advice)"`) from helper hang-ups (`"You hung up"`).
+      - S3: Supported `payload.target` in dial event labels (`"Dialled <target>"`) and added formatted `tool_rejected` event labels (`"Tool rejected: <Tool Name>"`).
+- **2. Purpose & Why**:
+  - Refinements from critique round 3 for Ticket 40: ensures player messages are consistently attributed to "You", handles sender identities under `payload.from`, displays agency acronyms accurately, clarifies call termination outcomes, and formats tool rejections cleanly.
+- **3. How to Use / Usage**:
+  - Unchanged; `getEventLabel` automatically handles label generation for timeline rows rendered in `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None. Internal presentation refinement.
+- **5. Verification & Tests**:
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx`: 1/1 passed (100%).
+  - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
+  - `npm --prefix frontend run build`: passed with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
