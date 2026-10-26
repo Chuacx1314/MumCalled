@@ -96,7 +96,7 @@ class ExpertStep(BaseModel):
     @field_validator("query", "mum", mode="before")
     @classmethod
     def normalize_blank_to_none(cls, v: Any) -> Optional[str]:
-        if v is None:
+        if v is None or isinstance(v, bool) or not isinstance(v, (str, int, float)):
             return None
         v_str = str(v).strip()
         return v_str if v_str else None

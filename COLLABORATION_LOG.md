@@ -1503,3 +1503,22 @@
   - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
   - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
   - `git diff --check`: 0 warnings.
+
+### [2026-10-26 08:35] [Builder / t39f1 critique 1] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/schemas/debrief.py`:
+    - Updated `normalize_blank_to_none` validator to reject boolean and non-scalar inputs, normalizing them to `None`.
+  - `backend/app/services/expert_script_service.py`:
+    - Prioritized tool checks (`semak_mule`, `domain_lookup`, `file_scan`) over last-step position in `fill_mum_lines` so tool steps at the end of a walkthrough receive tool reactions.
+    - Removed `| null` from `"mum"` field definition in LLM prompt schema to align with rule 3.
+    - Sanitized string sentinels (`"null"`, `"none"`, `"n/a"`) and surrounding quotes in `generate_expert_script` step parsing.
+- **2. Purpose & Why**:
+  - Refinement round 1: Ensures robust Mum reaction line generation across all steps, tools, and edge-case LLM outputs.
+- **3. How to Use / Usage**:
+  - Behavior unchanged for standard usage; edge-case schemas and LLM outputs are now strictly sanitized.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.

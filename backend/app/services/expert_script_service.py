@@ -86,14 +86,14 @@ def fill_mum_lines(steps: List[ExpertStep]) -> List[ExpertStep]:
             continue
 
         tool = getattr(step, "tool", None) if not isinstance(step, dict) else step.get("tool")
-        if i == n - 1:
-            line = MUM_LINE_CLOSING
-        elif tool == "semak_mule":
+        if tool == "semak_mule":
             line = MUM_LINE_SEMAK_MULE
         elif tool == "domain_lookup":
             line = MUM_LINE_DOMAIN_LOOKUP
         elif tool == "file_scan":
             line = MUM_LINE_FILE_SCAN
+        elif i == n - 1:
+            line = MUM_LINE_CLOSING
         else:
             line = MUM_LINE_GENERIC
 
@@ -251,7 +251,7 @@ class ExpertScriptService:
             '      "tool": "domain_lookup" | "semak_mule" | "file_scan" | null,\n'
             '      "spot": "whois-age" | ... | null,\n'
             '      "caption": "Short spotlight caption" | null,\n'
-            '      "mum": "Short spoken reaction from Mum in English (worried auntie voice, 1 sentence)" | null\n'
+            '      "mum": "Short spoken reaction from Mum in English (worried auntie voice, 1 sentence)"\n'
             "    }\n"
             "  ]\n"
             "}\n"
@@ -312,10 +312,10 @@ class ExpertScriptService:
                 if not caption or not isinstance(caption, str):
                     caption = None
                 mum = item.get("mum")
-                if not mum or not isinstance(mum, str):
+                if not mum or not isinstance(mum, str) or mum.strip().lower() in ("null", "none", "n/a"):
                     mum = None
                 else:
-                    mum = mum.strip() or None
+                    mum = mum.strip().strip('"\'') or None
 
                 parsed_steps.append(
                     ExpertStep(
