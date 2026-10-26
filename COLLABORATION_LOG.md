@@ -1955,3 +1955,27 @@
   - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
   - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:42] [Builder / t41c1] [Scope: Backend / Critique Round 1]
+- **1. What was changed (改动内容)**:
+  - `backend/app/services/call_service.py`:
+    - S1: Added early return guard in `acts_alone` if `call_state.ended` is True to prevent duplicate execution, actions, and money loss.
+    - S2: Added lock cleanup `self._locks.pop(call_id, None)` upon ending the call in `acts_alone` to prevent orphaned `asyncio.Lock` resource leaks.
+  - `backend/app/schemas/call.py`:
+    - S3: Added `Field(default=0, ge=0)` validation constraint to `ActsAloneRequest.t_ms`.
+  - `backend/app/api/calls.py`:
+    - S3: Clamped `t_ms` to `max(0, request.t_ms)` in `mum_acts_alone` endpoint to prevent negative timeline timestamps.
+- **2. Purpose & Why (改动用处)**:
+  - S1 ensures idempotency when `acts-alone` is invoked on an already terminated call.
+  - S2 prevents memory leaks by reclaiming per-call locks.
+  - S3 guarantees timeline monotonicity by disallowing negative millisecond timestamps.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` accepts `{"t_ms": 90000}`. If `t_ms < 0`, schema validation rejects it or clamps to 0. If call is already ended, returns without mutating state.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Robust against network retry duplicate requests or client clock skew; zero breaking changes.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
+  - `git diff --check`: 0 whitespace/LF warnings.

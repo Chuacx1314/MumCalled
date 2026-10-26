@@ -74,4 +74,4 @@ class PressureResponse(BaseModel):
     events_raw: List[CallEvent] = Field(default_factory=list)  # CallEvents from Mum's reaction turn
 
 class ActsAloneRequest(BaseModel):
-    t_ms: Optional[int] = 0
+    t_ms: Optional[int] = Field(default=0, ge=0)

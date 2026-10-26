@@ -249,6 +249,14 @@ class CallService:
         if not call_state:
             raise ValueError(f"Call '{call_id}' not found")
 
+        if call_state.ended:
+            return CallTurnResponse(
+                call_id=call_state.call_id,
+                reply="The call has already ended.",
+                events=[],
+                state=call_state,
+            )
+
         scenario = scenario_service.get_scenario(call_state.scenario_id)
         if not scenario:
             raise ValueError(f"Scenario '{call_state.scenario_id}' not found")
@@ -294,6 +302,10 @@ class CallService:
         ))
 
         call_state.events.extend(events)
+
+        lock = self._locks.get(call_id)
+        if lock is None or not lock.locked():
+            self._locks.pop(call_id, None)
 
         reply_text = "You're not answering, boy... the police officer is on the other line, I'll just do what he says. Bye first."
         call_hist = self._call_histories.setdefault(call_id, [])
