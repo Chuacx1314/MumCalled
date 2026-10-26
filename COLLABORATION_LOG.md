@@ -2453,3 +2453,20 @@
 - **5. Verification & Tests (测试状态)**:
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/73 test files passed (408/408 tests passed).
   - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:19] [Builder / t44] [Scope: Frontend / EmergencyAlertBanner]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/EmergencyAlertBanner.tsx`:
+    - Removed `data-testid="alert-stage"` span with stage label text and tooltip source.
+    - Updated stage progress markers' `aria-label` from stage label to unnamed `"Stage ${idx + 1} of ${GOLDEN_STAGES.length}"`.
+    - Maintained training-clock note (`TRAINING_CLOCK_NOTE`), loss display (`alert-loss`), countdown (`alert-countdown`), urgency styling, and unnamed progress markers.
+- **2. Purpose & Why (改动用处)**:
+  - Resolves Ticket 44: Prevents the emergency alert banner from giving away the debrief action / answer during active calls by removing stage names ("Call 997 now", "Call your bank's fraud line"), while preserving the 4 visual stage markers and training clock disclaimer.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `<EmergencyAlertBanner loss={lossAmount} countdownSeconds={countdownSeconds} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - None. Stage progression and debrief scoring via `goldenStages.ts` remain unchanged.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; the only failing test is unbuilt ticket 45 `src/utils/echoFloor.test.ts`).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.

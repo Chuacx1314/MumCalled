@@ -90,17 +90,10 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
         </div>
       </div>
 
-      {/* Stage info and progress markers */}
+      {/* Training clock note and progress markers */}
       <div className="flex flex-col gap-1.5 pt-1.5 border-t border-[#ff4d4f33]">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span
-            data-testid="alert-stage"
-            title={currentStage.source}
-            className="font-semibold text-[#f5d38a] truncate"
-          >
-            {currentStage.label}
-          </span>
-          <span className="text-[10px] text-[#ff9b9b]/70 shrink-0">
+        <div className="flex items-center justify-end text-xs">
+          <span className="text-[10px] text-[#ff9b9b]/70">
             {TRAINING_CLOCK_NOTE}
           </span>
         </div>
@@ -114,7 +107,7 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
               <div
                 key={stage.id}
                 data-testid="golden-stage-marker"
-                aria-label={stage.label}
+                aria-label={`Stage ${idx + 1} of ${GOLDEN_STAGES.length}`}
                 aria-current={isCurrent ? "step" : undefined}
                 className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
                   isCurrent
