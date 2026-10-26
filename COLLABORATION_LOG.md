@@ -1551,3 +1551,22 @@
   - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
   - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 08:58] [Builder / t39f2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/useActionRunner.ts`:
+    - S1: Wrapped `target.focus()`, `target.click()`, and `sleep(t.clickMs)` in `try...finally` so that `cursor.clicking: false` is reliably restored even if click handlers throw exceptions. Also recalculated `clickCenter` after `sleep(t.moveMs)` so click coordinates stay aligned if layout shifts occur during cursor movement.
+    - S2: Added early return guards for missing or malformed `spot` values in `waitForSpotElement`, and wrapped `matches` and `querySelector` calls in a `try...catch` in `querySpot` to gracefully handle DOMExceptions from invalid CSS selectors and skip missing elements cleanly.
+  - `frontend/src/utils/typeIntoInput.ts`:
+    - S3: Safely guarded prototype and property descriptor lookups against non-browser environments to prevent ReferenceErrors and TypeErrors. In `typeIntoInput`, added `isAborted()` and `target.isConnected` checks at the beginning of each loop iteration to halt typing immediately on aborts (including when `charMs` is 0) or element detachment.
+- **2. Purpose & Why (改动用处)**:
+  - Refinements from critique round 3 for Ticket 39f2 (Action runner: the ghost cursor really clicks and types). Fixes stuck clicking state on click handler exceptions, layout shift misalignment during cursor move, DOMException crashes on malformed spot selectors, non-browser global access errors, and typing into detached elements.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Unchanged public API for `useActionRunner` and `typeIntoInput`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None. Internal hook resilience and robustness improvements.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/useActionRunner.test.tsx`: 5/5 passed (100%).
+  - `npx vitest run src/utils/`: 77/77 passed across 17 test files (100%).
+  - `npm --prefix frontend run build`: passed (`tsc -b && vite build`, 0 errors).
+  - `git diff --check`: 0 whitespace/LF warnings.

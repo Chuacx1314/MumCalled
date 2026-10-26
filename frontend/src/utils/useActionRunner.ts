@@ -75,11 +75,15 @@ function getActionTarget(el: HTMLElement, kind: "click" | "type"): HTMLElement {
 }
 
 function querySpot(root: HTMLElement | null, selector: string): HTMLElement | null {
-  if (!root) return null;
-  if (typeof root.matches === "function" && root.matches(selector)) {
-    return root;
+  if (!root || !selector) return null;
+  try {
+    if (typeof root.matches === "function" && root.matches(selector)) {
+      return root;
+    }
+    return root.querySelector<HTMLElement>(selector);
+  } catch {
+    return null;
   }
-  return root.querySelector<HTMLElement>(selector);
 }
 
 function getElementCenterRelativeToRoot(
@@ -116,6 +120,10 @@ async function waitForSpotElement(
   waitSpotMs: number,
   isAborted: () => boolean
 ): Promise<HTMLElement | null> {
+  if (!spot || typeof spot !== "string" || !spot.trim()) {
+    return null;
+  }
+
   const safeSpot = spot.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const selector = `[data-spot="${safeSpot}"]`;
 
@@ -250,17 +258,20 @@ export function useActionRunner({
           await sleep(t.moveMs);
           if (isAborted()) return;
 
-          setCursor({ x: center.x, y: center.y, clicking: true });
-          cursorRef.current = { x: center.x, y: center.y, clicking: true };
-
-          if (typeof target.focus === "function") {
-            target.focus();
-          }
-          if (typeof target.click === "function") {
-            target.click();
-          }
+          const clickCenter = getElementCenterRelativeToRoot(
+            target,
+            rootRef.current || currentRoot
+          );
+          setCursor({ x: clickCenter.x, y: clickCenter.y, clicking: true });
+          cursorRef.current = { x: clickCenter.x, y: clickCenter.y, clicking: true };
 
           try {
+            if (typeof target.focus === "function") {
+              target.focus();
+            }
+            if (typeof target.click === "function") {
+              target.click();
+            }
             await sleep(t.clickMs);
           } finally {
             setCursor((prev) => (prev.clicking ? { ...prev, clicking: false } : prev));

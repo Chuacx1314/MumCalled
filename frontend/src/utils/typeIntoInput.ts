@@ -35,10 +35,14 @@ export function setNativeInputValue(
   }
 
   const prototype = isTextArea
-    ? win.HTMLTextAreaElement?.prototype || HTMLTextAreaElement.prototype
-    : win.HTMLInputElement?.prototype || HTMLInputElement.prototype;
+    ? win.HTMLTextAreaElement?.prototype ||
+      (typeof HTMLTextAreaElement !== "undefined" ? HTMLTextAreaElement.prototype : undefined)
+    : win.HTMLInputElement?.prototype ||
+      (typeof HTMLInputElement !== "undefined" ? HTMLInputElement.prototype : undefined);
 
-  const descriptor = Object.getOwnPropertyDescriptor(prototype, "value");
+  const descriptor = prototype
+    ? Object.getOwnPropertyDescriptor(prototype, "value")
+    : undefined;
   if (descriptor?.set) {
     descriptor.set.call(element, value);
   } else {
@@ -94,6 +98,14 @@ export async function typeIntoInput(
   let currentText = "";
 
   for (const char of textToType) {
+    if (isAborted()) return;
+    if (
+      target.isConnected === false &&
+      target.ownerDocument &&
+      !target.ownerDocument.contains(target)
+    ) {
+      return;
+    }
     if (charMs > 0) {
       await new Promise<void>((resolve) => setTimeout(resolve, charMs));
       if (isAborted()) return;
