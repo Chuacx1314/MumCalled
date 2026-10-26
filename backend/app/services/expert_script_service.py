@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from typing import List, Dict, Optional, Any
 from app.schemas.debrief import ExpertScriptResponse, ExpertStep
 from app.services.llm_client import LLMClient
@@ -83,6 +84,11 @@ def fill_mum_lines(steps: List[ExpertStep]) -> List[ExpertStep]:
     for i, step in enumerate(steps):
         existing = getattr(step, "mum", None) if not isinstance(step, dict) else step.get("mum")
         if existing is not None and str(existing).strip():
+            cleaned = str(existing).strip()
+            if isinstance(step, dict):
+                step["mum"] = cleaned
+            else:
+                step.mum = cleaned
             continue
 
         tool = getattr(step, "tool", None) if not isinstance(step, dict) else step.get("tool")
@@ -132,6 +138,7 @@ class ExpertScriptService:
                     tool=None,
                     spot=None,
                     caption="Call 997 within 24 hours",
+                    mum="Call 997 now? Okay, please help me talk to them, I'm so scared they won't believe me!",
                 ),
                 ExpertStep(
                     say="Contact Maybank's 24/7 fraud hotline to activate the Kill Switch and reject any third-party recovery offers.",
@@ -159,12 +166,14 @@ class ExpertScriptService:
                     tool="file_scan",
                     spot="scan-detections",
                     caption="63/70 security vendors detect malware",
+                    mum="Aiyoh, look at all the red malware detections, is my computer completely infected already?!",
                 ),
                 ExpertStep(
                     say="Advise Mum that genuine traffic summons are only verified via official portals like MyBayar PDRM or MyJPJ.",
                     tool=None,
                     spot=None,
                     caption="Verify on official MyBayar PDRM",
+                    mum="I see, so traffic police will never send summons in a ZIP file like this.",
                 ),
                 ExpertStep(
                     say="Instruct Mum to permanently delete the malicious ZIP file from Downloads and empty the Recycle Bin.",
@@ -242,7 +251,7 @@ class ExpertScriptService:
             "CRITICAL RULES:\n"
             "1. Steps must be concise and actionable in English.\n"
             "2. If helper_timeline is provided, compare what the helper did with the ideal response and include at least one step explaining where the helper diverged or what they should have done differently.\n"
-            "3. For each step, include 'mum' with a short spoken reaction from Mum in English (worried auntie voice, 1 sentence, reacting to the step or calming down at the end).\n"
+            "3. For each step, include 'mum' with a short spoken reaction from Mum in English (worried auntie voice, 1 sentence, reacting to the step or calming down at the end; do not prefix with speaker labels like 'Mum:').\n"
             "4. Return ONLY a valid JSON object matching this schema:\n"
             "{\n"
             '  "steps": [\n'
@@ -312,10 +321,12 @@ class ExpertScriptService:
                 if not caption or not isinstance(caption, str):
                     caption = None
                 mum = item.get("mum")
+                if isinstance(mum, dict):
+                    mum = mum.get("text") or mum.get("reaction") or mum.get("line") or mum.get("say")
                 if not mum or not isinstance(mum, str) or mum.strip().lower() in ("null", "none", "n/a"):
                     mum = None
                 else:
-                    mum = mum.strip().strip('"\'') or None
+                    mum = re.sub(r"^(?:mum|mother|auntie)\s*(?:\([^)]*\))?\s*:\s*", "", mum.strip(), flags=re.IGNORECASE).strip().strip('"\'') or None
 
                 parsed_steps.append(
                     ExpertStep(

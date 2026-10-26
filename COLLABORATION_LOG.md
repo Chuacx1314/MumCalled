@@ -1522,3 +1522,20 @@
   - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
   - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
   - `git diff --check`: 0 warnings.
+
+### [2026-10-26 08:47] [Builder / t39f1 critique 2] [Scope: Backend]
+- **1. What was changed**:
+  - `backend/app/services/expert_script_service.py`:
+    - Updated system instruction rule 3 and step parsing loop in `generate_expert_script` to instruct the LLM against speaker labels and strip leading speaker prefixes (e.g. `Mum:`, `Mother:`, `Auntie:`) via regex.
+    - Added contextual non-repeating `mum` reaction lines to multi-step tools in `_get_fallback_script` (`pdrm_saman_vbs_zip` and `pos_laju_fpx`).
+    - Handled nested dictionary payloads (`{"text": ...}`, etc.) when unpacking `mum` in `generate_expert_script`, and normalized whitespace on dictionary steps in `fill_mum_lines`.
+- **2. Purpose & Why**:
+  - Refinement round 2: Eliminates redundant dialogue prefixes for UI and TTS, prevents repetitive consecutive dialogue in scripted walkthrough fallbacks, and standardizes dictionary step handling.
+- **3. How to Use / Usage**:
+  - Unchanged externally; Mum lines are cleaner, non-repetitive, and resilient to varied LLM formats.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `python -m pytest -q tests/test_expert_mum_line.py`: 4 passed (100%).
+  - `python -m pytest -q tests`: 334 passed, 2 warnings (100%).
+  - `git diff --check`: 0 warnings.
