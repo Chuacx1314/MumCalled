@@ -2035,11 +2035,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  const nextState = !isChatDrawerOpen;
-                  setIsChatDrawerOpen(nextState);
-                  if (nextState) {
-                    setIsBrowserOpen(false);
-                  }
+                  setIsChatDrawerOpen(!isChatDrawerOpen);
                   setHasNewMessagePing(false);
                 }}
                 className={`relative flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
