@@ -2487,3 +2487,20 @@
   - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed.
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; only unbuilt ticket 45 fails).
   - `cd frontend && npm run build`: built cleanly in 288ms with 0 errors.
+
+### [2026-10-26 19:42] [Builder / t44] [Scope: Frontend / EmergencyAlertBanner]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/EmergencyAlertBanner.tsx`:
+    - S1: Floored `safeCountdown` (`Math.floor(countdownSeconds)`) to integer seconds to prevent countdown and stage transition desynchronization between 0 and 1s.
+    - S2: Added `aria-atomic="false"` to root `<div role="alert">` and `aria-live="off"` to the timer span (`data-testid="alert-countdown"`) to prevent screen readers from re-announcing the whole banner on every 1-second tick.
+    - S3: Sanitized `loss` input (`safeLoss = Number.isFinite(loss) ? Math.max(0, loss) : 0`) before formatting to prevent invalid negative currency values.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 44 critique round 2 suggestions (S1, S2, S3) to resolve sub-second stage boundary desynchronization, eliminate assistive technology alert re-announcement spam during active calls, and defensively guard against negative loss amounts.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `<EmergencyAlertBanner loss={lossAmount} countdownSeconds={countdownSeconds} />`
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/EmergencyAlertBannerStages.test.tsx src/components/web/EmergencyAlertBanner.test.tsx`: 8/8 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (408/411 tests passed; only unbuilt ticket 45 fails).
+  - `cd frontend && npm run build`: built cleanly in 301ms with 0 errors.

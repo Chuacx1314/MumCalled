@@ -38,7 +38,7 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
   countdownSeconds,
 }) => {
   const safeCountdown = Number.isFinite(countdownSeconds)
-    ? Math.max(0, countdownSeconds)
+    ? Math.max(0, Math.floor(countdownSeconds))
     : 0;
   const urgency = getAlertUrgency(safeCountdown);
   const urgencyColor = URGENCY_COLORS[urgency];
@@ -46,11 +46,13 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
   const currentStage = goldenStageAt(safeCountdown);
   const currentIndex = GOLDEN_STAGES.findIndex((s) => s.id === currentStage.id);
 
-  const displayLoss = formatRM(loss);
+  const safeLoss = Number.isFinite(loss) ? Math.max(0, loss) : 0;
+  const displayLoss = formatRM(safeLoss);
 
   return (
     <div
       role="alert"
+      aria-atomic="false"
       className="alert-enter w-full bg-[#3b0d11] border-b border-[#ff4d4f66] border-l-4 border-l-[#ff4d4f] px-4 py-3 flex flex-col gap-2 shrink-0 text-white select-none"
     >
       <div className="flex items-center justify-between gap-4">
@@ -82,6 +84,7 @@ export const EmergencyAlertBanner: React.FC<EmergencyAlertBannerProps> = ({
           <span
             data-testid="alert-countdown"
             data-urgency={urgency}
+            aria-live="off"
             className="font-mono text-[22px] font-bold tabular-nums leading-tight"
             style={{
               color: urgencyColor,
