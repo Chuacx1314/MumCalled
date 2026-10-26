@@ -1,3 +1,4 @@
+import asyncio
 import re
 import json
 from typing import List, Dict, Tuple, Optional, Any
@@ -208,24 +209,37 @@ Your current mood is: {getattr(call_state, "mood", "panicked")}
         raw_response = None
         for attempt in range(2):
             try:
-                raw_response = await LLMClient.generate_response(
-                    messages=llm_messages,
-                    system_instruction=system_instruction,
-                    temperature=0.7,
-                    tools=MUM_TOOLS,
-                    header_api_key=header_api_key,
-                    header_provider=header_provider,
-                    header_model=header_model
+                raw_response = await asyncio.wait_for(
+                    LLMClient.generate_response(
+                        messages=llm_messages,
+                        system_instruction=system_instruction,
+                        temperature=0.7,
+                        tools=MUM_TOOLS,
+                        header_api_key=header_api_key,
+                        header_provider=header_provider,
+                        header_model=header_model,
+                        timeout=4.5
+                    ),
+                    timeout=5.0
                 )
                 break
             except Exception as exc:
                 if attempt == 1:
-                    # Retry also failed -> neutral fallback
+                    # Retry also failed -> neutral fallback with debug warning
+                    err_str = str(exc)
+                    warning = None
+                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "quota" in err_str.lower():
+                        warning = "Gemini quota limit reached (429 RESOURCE_EXHAUSTED). Switched to offline response."
+                    elif isinstance(exc, asyncio.TimeoutError):
+                        warning = "Gemini response timed out (>4.5s). Switched to offline response."
+                    elif "503" in err_str:
+                        warning = "Gemini service temporarily unavailable (503). Switched to offline response."
                     return CallTurnResponse(
                         call_id=call_state.call_id,
                         reply="Sorry, line bad, say again?",
                         events=[],
-                        state=call_state
+                        state=call_state,
+                        debug_warning=warning
                     )
 
         tool_calls: List[ToolCall] = []
@@ -289,13 +303,17 @@ Your current mood is: {getattr(call_state, "mood", "panicked")}
                     {"role": "assistant", "content": f"Called tools: {[t.name for t in tool_calls]}"},
                     {"role": "user", "content": "Speak to your child in character now in 1 sentence."}
                 ]
-                follow_res = await LLMClient.generate_response(
-                    messages=follow_msgs,
-                    system_instruction=system_instruction,
-                    temperature=0.7,
-                    header_api_key=header_api_key,
-                    header_provider=header_provider,
-                    header_model=header_model
+                follow_res = await asyncio.wait_for(
+                    LLMClient.generate_response(
+                        messages=follow_msgs,
+                        system_instruction=system_instruction,
+                        temperature=0.7,
+                        header_api_key=header_api_key,
+                        header_provider=header_provider,
+                        header_model=header_model,
+                        timeout=3.5
+                    ),
+                    timeout=4.0
                 )
                 if isinstance(follow_res, str):
                     reply_text = follow_res
@@ -303,6 +321,25 @@ Your current mood is: {getattr(call_state, "mood", "panicked")}
                     reply_text = follow_res.text
             except Exception:
                 pass
+
+            if not reply_text:
+                # Fast in-character speech synthesis when model emits only tool calls (0.000s)
+                mood = getattr(call_state, "mood", "panicked")
+                tc_names = [tc.name for tc in tool_calls]
+                if "end_call" in tc_names:
+                    reply_text = "Okay okay, I go do what you say now, hanging up now ah!"
+                elif "send_sms" in tc_names:
+                    reply_text = "I sent the screenshot to your WhatsApp already, go check your phone!"
+                elif "reveal_fact" in tc_names:
+                    reply_text = "Wait, let me tell you... that is what happened just now!"
+                elif mood == "calm":
+                    reply_text = "Okay, thank goodness you're here. I feel much safer now."
+                elif mood == "calmer":
+                    reply_text = "Okay okay, I'm listening to you. Tell me what to do step by step."
+                elif mood == "anxious":
+                    reply_text = "Aiyoh, I'm so worried... are you sure my bank account will be okay?"
+                else:
+                    reply_text = "Aiyoh so scary ah! My hands are shaking! What should I do?!" 
 
         # Validate and apply tool calls
         events: List[CallEvent] = []
@@ -507,4 +544,5 @@ Your current mood is: {getattr(call_state, "mood", "panicked")}
             file_forwarded=evidence_sent,
             events=[e.model_dump() if hasattr(e, "model_dump") else e.dict() for e in turn_res.events],
             mood=current_mood,
+            debug_warning=turn_res.debug_warning,
         )

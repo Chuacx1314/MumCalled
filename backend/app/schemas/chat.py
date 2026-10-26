@@ -37,6 +37,7 @@ class ChatTurnResponse(BaseModel):
     mule_account: Optional[str] = None
     events: List[Dict[str, Any]] = Field(default_factory=list)
     mood: Literal["panicked", "anxious", "calmer", "calm"] = "panicked"
+    debug_warning: Optional[str] = None
 
 class NSRCTurnRequest(BaseModel):
     user_message: str

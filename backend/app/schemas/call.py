@@ -55,6 +55,7 @@ class CallTurnResponse(BaseModel):
     events: List[CallEvent] = Field(default_factory=list)
     state: CallState
     privacy_preview: Optional[PrivacyPreview] = None
+    debug_warning: Optional[str] = None
 
 class PressureRequest(BaseModel):
     t_ms: int = 0  # call time in milliseconds

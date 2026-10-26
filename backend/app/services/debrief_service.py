@@ -351,7 +351,8 @@ class DebriefService:
             total_milestones=len(milestones),
             reached_count=reached,
             late_count=late,
-            missed_count=missed
+            missed_count=missed,
+            debug_warning=debrief_agent.pop_last_warning()
         )
 
     async def answer_question(
@@ -384,7 +385,8 @@ class DebriefService:
             scenario_id=scenario_id,
             call_id=call_id,
             question=question,
-            answer=answer
+            answer=answer,
+            debug_warning=debrief_agent.pop_last_warning()
         )
 
 debrief_service = DebriefService()

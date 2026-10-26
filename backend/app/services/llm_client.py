@@ -1,3 +1,4 @@
+import asyncio
 import os
 import json
 import contextlib
@@ -125,7 +126,8 @@ class LLMClient:
         header_provider: Optional[str] = None,
         header_model: Optional[str] = None,
         header_base_url: Optional[str] = None,
-        for_authoring: bool = False
+        for_authoring: bool = False,
+        timeout: Optional[float] = None
     ) -> Union[str, List[ToolCall]]:
         from app.services.privacy import PrivacyService
 
@@ -184,7 +186,8 @@ class LLMClient:
                 max_output_tokens=max_output_tokens,
                 response_format=response_format,
                 tools=tools,
-                for_authoring=for_authoring
+                for_authoring=for_authoring,
+                timeout=timeout
             )
         else:
             return await cls._call_openai(
@@ -197,7 +200,8 @@ class LLMClient:
                 response_format=response_format,
                 tools=tools,
                 base_url=base_url,
-                provider_name=provider
+                provider_name=provider,
+                timeout=timeout
             )
 
     @classmethod
@@ -211,7 +215,8 @@ class LLMClient:
         max_output_tokens: Optional[int] = None,
         response_format: Optional[str] = None,
         tools: Optional[List[Dict[str, Any]]] = None,
-        for_authoring: bool = False
+        for_authoring: bool = False,
+        timeout: Optional[float] = None
     ) -> Union[str, List[ToolCall]]:
         try:
             from google import genai
@@ -266,13 +271,18 @@ class LLMClient:
                 if fallback not in candidate_models:
                     candidate_models.append(fallback)
 
+            cand_timeout = timeout or (10.0 if for_authoring else 4.5)
             last_error = None
             for cand_model in candidate_models:
                 try:
-                    response = client.models.generate_content(
-                        model=cand_model,
-                        contents=formatted_contents,
-                        config=config
+                    response = await asyncio.wait_for(
+                        asyncio.to_thread(
+                            client.models.generate_content,
+                            model=cand_model,
+                            contents=formatted_contents,
+                            config=config
+                        ),
+                        timeout=cand_timeout
                     )
                     if response:
                         if getattr(response, "function_calls", None):
@@ -282,15 +292,25 @@ class LLMClient:
                                 parsed_calls.append(ToolCall(name=fc.name or "", arguments=args))
                             text_content = None
                             try:
-                                text_content = response.text.strip() if response.text else None
+                                parts_text = []
+                                for cand in (getattr(response, "candidates", []) or []):
+                                    if cand.content and cand.content.parts:
+                                        for p in cand.content.parts:
+                                            if hasattr(p, "text") and p.text:
+                                                parts_text.append(p.text)
+                                if parts_text:
+                                    text_content = "".join(parts_text).strip()
                             except Exception:
                                 text_content = None
                             return ToolCallList(parsed_calls, text=text_content)
-                        if response.text:
-                            return response.text.strip()
+                        try:
+                            if response.text:
+                                return response.text.strip()
+                        except Exception:
+                            pass
                 except Exception as cand_err:
                     last_error = cand_err
-                    print(f"[LLMClient] Candidate {cand_model} failed: {cand_err}, trying next fallback...")
+                    print(f"[LLMClient] Candidate {cand_model} failed/timed out: {cand_err}, trying next fallback...")
                     continue
 
             if last_error:
@@ -312,7 +332,8 @@ class LLMClient:
         response_format: Optional[str] = None,
         tools: Optional[List[Dict[str, Any]]] = None,
         base_url: Optional[str] = None,
-        provider_name: str = "openai"
+        provider_name: str = "openai",
+        timeout: Optional[float] = None
     ) -> Union[str, List[ToolCall]]:
         try:
             from openai import AsyncOpenAI

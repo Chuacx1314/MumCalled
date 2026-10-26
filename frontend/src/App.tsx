@@ -1,3 +1,4 @@
+import { ToastNotificationContainer } from "./components/web/ToastNotification";
 import React from "react";
 import { Sidebar, type Conversation } from "./components/web/Sidebar";
 import { ChatArea, type ChatMessage } from "./components/web/ChatArea";
@@ -1064,6 +1065,7 @@ export function App() {
           setNsrcFreezeOrder(null);
         }}
       />
+      <ToastNotificationContainer />
     </div>
   );
 }

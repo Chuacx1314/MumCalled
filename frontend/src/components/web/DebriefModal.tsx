@@ -235,9 +235,9 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     } catch (evalErr: any) {
       console.warn("Failed to fetch debrief evaluation:", evalErr);
       setError("We could not review this call. Try again.");
+    } finally {
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   }, [scenarioId, conversationHistory, callDuration, eventLog, callId, preloadedDebrief]);
 
   React.useEffect(() => {

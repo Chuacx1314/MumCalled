@@ -1,3 +1,4 @@
+import { toastService } from "./notificationService";
 export interface ScenarioSummary {
   id: string;
   title: string;
@@ -87,6 +88,7 @@ export interface ChatTurnResponse {
   mule_bank?: string;
   mule_account?: string;
   mood?: string;
+  debug_warning?: string;
 }
 
 export interface TyposquattingCheck {
@@ -319,11 +321,20 @@ export async function sendChatTurn(payload: ChatTurnRequest): Promise<ChatTurnRe
   });
 
   if (!res.ok) {
+    if (res.status === 429) {
+      toastService.warning("Gemini Quota Exceeded (429)", "Free tier daily limit reached. Switched to offline response.");
+    } else if (res.status === 503) {
+      toastService.warning("AI Provider Busy (503)", "High demand encountered. Switched to offline response.");
+    }
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.detail || `Chat turn failed: ${res.status}`);
   }
 
-  return res.json();
+  const data: ChatTurnResponse = await res.json();
+  if (data.debug_warning) {
+    toastService.warning("AI Diagnostic Notice", data.debug_warning);
+  }
+  return data;
 }
 
 export interface NSRCTurnRequest {
@@ -592,11 +603,20 @@ export async function sendCallMessage(
   });
 
   if (!res.ok) {
+    if (res.status === 429) {
+      toastService.warning("Gemini Quota Exceeded (429)", "Free tier daily limit reached. Switched to offline response.");
+    } else if (res.status === 503) {
+      toastService.warning("AI Provider Busy (503)", "High demand encountered. Switched to offline response.");
+    }
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.detail || `Send call message failed: ${res.status}`);
   }
 
-  return res.json();
+  const data: CallTurnResponse = await res.json();
+  if (data.debug_warning) {
+    toastService.warning("AI Diagnostic Notice", data.debug_warning);
+  }
+  return data;
 }
 
 export async function mumActsAlone(
@@ -782,23 +802,46 @@ export async function fetchDebriefEvaluation(
   callId?: string,
   pastSummaries?: PastCallSummaryPayload[]
 ): Promise<DebriefEvaluationResponse> {
-  const res = await fetch(`${API_BASE}/api/debrief`, {
-    method: "POST",
-    headers: getHeaders(),
-    body: JSON.stringify({
-      scenario_id: scenarioId,
-      events: eventLog,
-      call_id: callId,
-      past_summaries: pastSummaries || [],
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(`${API_BASE}/api/debrief`, {
+      method: "POST",
+      headers: getHeaders(),
+      signal: controller.signal,
+      body: JSON.stringify({
+        scenario_id: scenarioId,
+        events: eventLog,
+        call_id: callId,
+        past_summaries: pastSummaries || [],
+      }),
+    });
 
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Debrief evaluation failed: ${res.status}`);
+    if (!res.ok) {
+      if (res.status === 429) {
+        toastService.warning("Gemini Quota Exceeded (429)", "Free tier daily limit reached. Switched to offline deterministic review.");
+      } else if (res.status === 503) {
+        toastService.warning("AI Provider Busy (503)", "High demand encountered. Switched to offline deterministic review.");
+      }
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `Debrief evaluation failed: ${res.status}`);
+    }
+
+    const data: DebriefEvaluationResponse = await res.json();
+    if (data.debug_warning) {
+      toastService.warning("Debrief Notice", data.debug_warning);
+    }
+    return data;
+  } catch (err: any) {
+    if (err?.name === "AbortError") {
+      toastService.info("Request Timed Out", "Debrief calculation took over 12s. Offline deterministic review active.");
+    } else if (err?.message?.includes("429") || err?.message?.includes("RESOURCE_EXHAUSTED")) {
+      toastService.warning("Gemini Quota Exceeded (429)", "Free tier daily limit reached. Switched to offline deterministic review.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  return res.json();
 }
 
 export interface DebriefQuestionResponse {
@@ -806,6 +849,7 @@ export interface DebriefQuestionResponse {
   call_id?: string;
   question: string;
   answer: string;
+  debug_warning?: string;
 }
 
 export async function askDebriefQuestion(
@@ -814,23 +858,42 @@ export async function askDebriefQuestion(
   eventLog: CallEventItem[] = [],
   callId?: string
 ): Promise<DebriefQuestionResponse> {
-  const res = await fetch(`${API_BASE}/api/debrief/question`, {
-    method: "POST",
-    headers: getHeaders(),
-    body: JSON.stringify({
-      scenario_id: scenarioId,
-      question,
-      events: eventLog,
-      call_id: callId,
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(`${API_BASE}/api/debrief/question`, {
+      method: "POST",
+      headers: getHeaders(),
+      signal: controller.signal,
+      body: JSON.stringify({
+        scenario_id: scenarioId,
+        question,
+        events: eventLog,
+        call_id: callId,
+      }),
+    });
 
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Debrief question failed: ${res.status}`);
+    if (!res.ok) {
+      if (res.status === 429) {
+        toastService.warning("Gemini Quota Exceeded (429)", "Free tier limit reached. Generated deterministic answer.");
+      }
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `Debrief question failed: ${res.status}`);
+    }
+
+    const data: DebriefQuestionResponse = await res.json();
+    if (data.debug_warning) {
+      toastService.warning("Debrief Notice", data.debug_warning);
+    }
+    return data;
+  } catch (err: any) {
+    if (err?.name === "AbortError") {
+      toastService.info("Request Timed Out", "Question took over 12s to answer.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  return res.json();
 }
 
 export type ExpertToolType = "semak_mule" | "domain_lookup" | "file_scan";

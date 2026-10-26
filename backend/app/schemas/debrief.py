@@ -68,6 +68,7 @@ class DebriefResponse(BaseModel):
     reached_count: int = 0
     late_count: int = 0
     missed_count: int = 0
+    debug_warning: Optional[str] = None
 
 class DebriefQuestionRequest(BaseModel):
     scenario_id: str
@@ -84,6 +85,7 @@ class DebriefQuestionResponse(BaseModel):
     call_id: Optional[str] = None
     question: str
     answer: str
+    debug_warning: Optional[str] = None
 
 class ExpertStep(BaseModel):
     say: str
