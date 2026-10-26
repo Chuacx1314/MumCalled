@@ -38,7 +38,7 @@ import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem, CallEvent, CallState, PressureEventItem } from "../../services/api";
 import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
 import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
-import { panicGlowLevel } from "../../utils/panicGlow";
+import { panicGlowLevel, mapMoodToEmotionalState, mapEmotionalStateToMood } from "../../utils/panicGlow";
 import { useCrisisFlash } from "../../utils/useCrisisFlash";
 import { formatRM } from "../../utils/money";
 
@@ -274,7 +274,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, [injectedAdvice]);
 
   // Live state tracking
-  const [emotionalState, setEmotionalState] = React.useState<string>("PANIC_MAX");
+  const isInitialAnxious = callMode === "callback_mum" || phase === "pre_incident";
+  const [emotionalState, setEmotionalState] = React.useState<string>(isInitialAnxious ? "ANXIOUS" : "PANIC_MAX");
+  const emotionalStateRef = React.useRef<string>(isInitialAnxious ? "ANXIOUS" : "PANIC_MAX");
+  const lastKnownMoodRef = React.useRef<string>(isInitialAnxious ? "anxious" : "panicked");
+
+  React.useEffect(() => {
+    emotionalStateRef.current = emotionalState;
+  }, [emotionalState]);
   const [disclosedFacts, setDisclosedFacts] = React.useState<string[]>([]);
   const [turnCount, setTurnCount] = React.useState<number>(1);
   const [suggestHangup, setSuggestHangup] = React.useState<boolean>(false);
@@ -489,7 +496,16 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
       // Resume the backend call (fire-and-forget; ignore errors)
       if (callId) {
-        resumeCall(callId).catch(() => {});
+        resumeCall(callId).then((st) => {
+          if (st?.mood) {
+            const mapped = mapMoodToEmotionalState(st.mood);
+            if (mapped) {
+              emotionalStateRef.current = mapped;
+              setEmotionalState(mapped);
+              lastKnownMoodRef.current = st.mood;
+            }
+          }
+        }).catch(() => {});
       }
       return;
     }
@@ -535,10 +551,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       suggestHangupRef.current = false;
       resetCrisisFlash();
 
-      if (callMode === "callback_mum") {
+      if (callMode === "callback_mum" || currentPhase === "pre_incident" || phase === "pre_incident") {
         setEmotionalState("ANXIOUS");
+        emotionalStateRef.current = "ANXIOUS";
+        lastKnownMoodRef.current = "anxious";
       } else {
         setEmotionalState("PANIC_MAX");
+        emotionalStateRef.current = "PANIC_MAX";
+        lastKnownMoodRef.current = "panicked";
       }
     }
   }, [scenarioId, language, currentOpener, status, currentPhase, callMode, stopListening]);
@@ -697,7 +717,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
             const textToSpeak = isSameScenarioCallback ? callbackGreeting : currentOpener;
             const speakEmotion = isSameScenarioCallback
-              ? (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX")
+              ? (emotionalStateRef.current || (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX"))
               : (callMode === "callback_mum" ? "ANXIOUS" : (currentPhase === "pre_incident" ? "ANXIOUS" : "PANIC_MAX"));
 
             if (isSpeakerOn && !isMuted) {
@@ -1091,18 +1111,26 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
       const applied = applyCallEvents(res?.events_raw, res?.state);
       const mumEnded = applied.sawCallEnded || Boolean(res?.state?.ended);
+      if (res?.state?.mood) {
+        const mapped = mapMoodToEmotionalState(res.state.mood);
+        if (mapped) {
+          emotionalStateRef.current = mapped;
+          setEmotionalState(mapped);
+          lastKnownMoodRef.current = res.state.mood;
+        }
+      }
       if (mumEnded) {
         // Same hang-up path as a helper turn: her reply plays, then the call ends.
         setSuggestHangup(true);
         if (res?.reply) {
-          hangUpAfterMumSpeaks(res.reply, emotionalState);
+          hangUpAfterMumSpeaks(res.reply, emotionalStateRef.current);
         } else {
           endCallByMum();
         }
       } else if (res?.reply && isSpeakerOn) {
         speechQueueRef.current.enqueue(
           res.reply,
-          { emotionalState, isMuted: false },
+          { emotionalState: emotionalStateRef.current, isMuted: false },
           () => {
             setIsSpeaking(true);
             isSpeakingRef.current = true;
@@ -1189,7 +1217,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
     try {
       let replyContent = "";
-      let emotionalStateVal = "DISTRESSED";
+      let emotionalStateVal = emotionalStateRef.current;
       let suggestHangupVal = false;
       let mumEnded = false;
 
@@ -1198,6 +1226,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           ? "真的吗？！谢天谢地！好彩有你啊 Ah boy！那笔钱截住了我就彻底安心了！我以后绝对不会乱按陌生链接了！我先准备下等你去警局做正式笔录，你路上小心啊，bye bye！"
           : "Really?! Oh thank God! Thank goodness you acted so fast Ah boy! The money is saved! I will never click suspicious links again! I'll get ready for the police report, take care on the road, bye bye!";
         suggestHangupVal = true;
+        emotionalStateVal = "CALM";
+        lastKnownMoodRef.current = "calm";
       } else if (callId) {
         const res = interruptedForTurn
           ? await sendCallMessage(callId, text, seconds * 1000, interruptedForTurn)
@@ -1216,6 +1246,18 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         const { sawCallEnded } = applyCallEvents(res.events, res.state);
         if (sawCallEnded) suggestHangupVal = true;
         mumEnded = Boolean(res.state.ended || sawCallEnded);
+
+        if (res.state && res.state.mood) {
+          const mapped = mapMoodToEmotionalState(res.state.mood);
+          if (mapped) {
+            emotionalStateVal = mapped;
+            lastKnownMoodRef.current = res.state.mood;
+          } else {
+            emotionalStateVal = emotionalStateRef.current;
+          }
+        } else {
+          emotionalStateVal = emotionalStateRef.current;
+        }
       } else {
         const history: ChatMessageItem[] = updatedTranscript.map((t) => ({
           role: t.sender === "user" ? ("user" as const) : ("assistant" as const),
@@ -1230,11 +1272,20 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           turn_count: turnCount,
           call_mode: true,
           language: language,
+          mood: lastKnownMoodRef.current,
         });
 
         replyContent = res.reply;
-        emotionalStateVal = res.emotional_state;
+        emotionalStateVal =
+          res.emotional_state ||
+          (res.mood ? mapMoodToEmotionalState(res.mood) : undefined) ||
+          emotionalStateRef.current;
         suggestHangupVal = res.suggest_hangup;
+        if (res.mood) {
+          lastKnownMoodRef.current = res.mood;
+        } else if (res.emotional_state) {
+          lastKnownMoodRef.current = mapEmotionalStateToMood(res.emotional_state) || lastKnownMoodRef.current;
+        }
 
         if (res.crisis_escalated) {
           setIsCrisisEscalated(true);
@@ -1275,6 +1326,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       globalEventLogger.recordMessage("mum", replyContent, (seconds + 1) * 1000);
       appendTranscript([{ sender: "mum" as const, text: replyContent, time: replyTime }]);
 
+      emotionalStateRef.current = emotionalStateVal;
       setEmotionalState(emotionalStateVal);
       setTurnCount((prev) => prev + 1);
 
@@ -1622,9 +1674,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const glowLevel = panicGlowLevel(emotionalState);
   const effectiveLevel = isCrisisFlash ? "red" : glowLevel;
   const srPanicText =
-    glowLevel === "red"
+    effectiveLevel === "red"
       ? "Mum: panicking"
-      : glowLevel === "amber"
+      : effectiveLevel === "amber"
       ? "Mum: worried"
       : "Mum: calm";
 
@@ -1765,7 +1817,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             >
               {/* Top status indicator badge with real-time AI capsule */}
             <div className="flex items-center space-x-2 z-10 flex-wrap justify-center gap-y-1">
-              <span className="sr-only">{srPanicText}</span>
+              <span className="sr-only" role="status" aria-live="polite">{srPanicText}</span>
               <span className="text-[10px] font-mono text-[#00a884] font-semibold bg-[#00a884]/10 px-2 py-0.5 rounded-full border border-[#00a884]/20">
                 {formatTimer(seconds)}
               </span>

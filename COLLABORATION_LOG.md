@@ -1926,3 +1926,108 @@
   - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
   - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:31] [Builder / t41a2] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/services/api.ts`:
+    - Added optional `mood?: string` to `ChatTurnRequest`, `ChatTurnResponse`, and `CallState` interfaces.
+  - `frontend/src/utils/panicGlow.ts`:
+    - Added `MOOD_TO_EMOTIONAL_STATE` and `EMOTIONAL_STATE_TO_MOOD` maps, plus helper functions `mapMoodToEmotionalState` and `mapEmotionalStateToMood`.
+    - Extended `panicGlowLevel` to directly recognize lowercase mood values (`panicked` -> `red`, `anxious` -> `amber`, `calmer` -> `amber`, `calm` -> `none`).
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - In `handleSendTurn` on the `callId` path: mapped `res.state.mood` (`panicked` -> `PANIC_MAX`, `anxious` -> `ANXIOUS`, `calmer` -> `PANIC_ANXIOUS`, `calm` -> `CALM`) when present; otherwise keeps previous `emotionalState` (without resetting to `DISTRESSED`).
+    - In legacy `/chat/turn` path: sends last known `mood` in request and uses `res.emotional_state`.
+    - Maintained `emotionalStateRef` and `lastKnownMoodRef` to preserve mood/state continuity across rapid turns and in `pollPressure`/`resumeCall`.
+    - Mum's TTS speech enqueueing and `hangUpAfterMumSpeaks` use the resolved `emotionalStateVal` so speech emotion follows Mum's mood.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 41a2: Mum's reported mood from the victim agent now drives the call edge glow and TTS emotion dynamically rather than defaulting to hardcoded `DISTRESSED`.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When Mum reports `mood: "calm"` on `CallState`, edge glow turns off (`none`).
+  - When Mum reports `anxious` or `calmer`, edge glow turns `amber`.
+  - When Mum reports `panicked`, edge glow turns `red`.
+  - Missing mood retains prior emotional state level.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Matches backend ticket 41a1 where victim agent reports mood (`set_mood`) on `CallState.mood` and `ChatTurnResponse.mood`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx`: 2/2 passed.
+  - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:42] [Builder / t41a2] [Critique Round 1 Refinement] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/panicGlow.ts`:
+    - Updated `mapMoodToEmotionalState` to return `undefined` for unmapped moods instead of falling back to raw string.
+    - Updated `mapEmotionalStateToMood` to return `undefined` for unrecognized states instead of falling back unconditionally to `"panicked"`.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - In `handleSendTurn` (`callId` path): only updates `emotionalStateVal` and `lastKnownMoodRef.current` when `mapMoodToEmotionalState` returns a defined mapped state, preserving previous emotional state and mood on unmapped values.
+    - Updated `speakEmotion` in `isSameScenarioCallback` greeting to use `emotionalStateRef.current` (with fallback) so Mum's voiceover reflects her actual persisted mood rather than hardcoding `PANIC_MAX`.
+- **2. Purpose & Why (改动用处)**:
+  - Fixes edge cases identified in critique round 1 (S1, S2, S3) ensuring unmapped mood strings don't turn off panic glow or falsely escalate mood, and callback greetings honor Mum's calm/anxious state.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - When backend sends an unmapped mood, the previous emotional state and glow level persist without glitching to `none`.
+  - On same-scenario callback, Mum speaks with the persisted emotional state instead of screaming with PANIC_MAX if she was calmed.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely increases resilience of frontend state mapping and voiceover emotion to arbitrary backend mood or emotional state strings.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx`: 2/2 passed.
+  - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:13] [Builder / t41a2] [Critique Round 2 Refinement] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/panicGlow.ts`:
+    - Added `PANICKED: "panicked"` and `CALMER: "calmer"` to `EMOTIONAL_STATE_TO_MOOD` dictionary.
+    - Normalized input in `panicGlowLevel` with trimming and uppercasing to avoid casing and whitespace mismatches.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Updated initial `emotionalState`, `emotionalStateRef`, and `lastKnownMoodRef` as well as call reset logic to initialize to `"ANXIOUS"` / `"anxious"` when `phase === "pre_incident"`, synchronizing visual glow with spoken opener emotion.
+    - Updated screen reader panic text `srPanicText` to reflect `effectiveLevel` (accounting for crisis flash) and added `role="status"` and `aria-live="polite"` for live screen reader announcements.
+- **2. Purpose & Why (改动用处)**:
+  - Implements accepted suggestions S1, S2, and S3 from critique round 2 to handle mood casing variations, align opener emotional state with pre-incident phase audio, and ensure screen reader accessibility accurately announces live mood states.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Pre-incident calls start with Mum in ANXIOUS state and amber glow matching her speech.
+  - Screen readers receive live status announcements when Mum's emotional state or crisis flash changes.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; purely frontend UI/UX alignment and accessibility robustness.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx`: 2/2 passed.
+  - `cd frontend && npx vitest run src/utils/panicGlow.test.ts`: 10/10 passed.
+  - `cd frontend && npx vitest run src/components/web/PanicGlow.test.tsx`: 1/1 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:30] [Builder / t41a2] [Critique Round 3 Refinement] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Updated `handleSendTurn` legacy path to fallback to mapping `res.mood` or preserving `emotionalStateRef.current` when `res.emotional_state` is missing or undefined, preventing inadvertent reset of emotional state and panic glow to undefined/none.
+    - Updated `handleSendTurn` `callback_mum` resolution branch to set `emotionalStateVal = "CALM"` and `lastKnownMoodRef.current = "calm"` upon successfully securing funds, extinguishing amber panic glow and speaking in Mum's calm voice.
+  - `frontend/src/utils/panicGlow.ts`:
+    - Added `CRITICAL: "panicked"` and `RELIEVED: "calm"` to `EMOTIONAL_STATE_TO_MOOD` dictionary.
+    - Added `case "CRITICAL":` to `panicGlowLevel` red tier.
+- **2. Purpose & Why (改动用处)**:
+  - Implements accepted suggestions S1, S2, and S3 from critique round 3:
+    - S1: Prevents undefined emotional state and abrupt glow extinction on responses without explicit emotional_state.
+    - S2: Correctly transitions Mum from anxious to calm when she is told the scam transfer was intercepted in callback mode.
+    - S3: Ensures `CRITICAL` triggers red panic glow and maps to panicked mood, and `RELIEVED` maps to calm mood in line with audioEffects speech synthesis.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In `callback_mum` mode, completing the payment interception turn automatically transitions Mum to calm state and voice.
+  - `panicGlowLevel("CRITICAL")` returns `"red"`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; ensures frontend gracefully handles all backend emotional state strings and legacy `/chat/turn` formats.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx src/utils/panicGlow.test.ts src/components/web/PanicGlow.test.tsx`: 13/13 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.
