@@ -1213,7 +1213,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   // Send player's spoken advice turn to Mum (Victim Agent)
   const handleSendTurn = async (overrideText?: string) => {
     const text = overrideText || inputText;
-    if (!text.trim() || isSendingRef.current || isLoading) return;
+    if (
+      !text.trim() ||
+      isSendingRef.current ||
+      isLoading ||
+      actedAloneRef.current ||
+      mumHungUpRef.current ||
+      isEndingCallRef.current
+    )
+      return;
 
     isSendingRef.current = true;
     stopListening();
@@ -1619,9 +1627,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       return;
     }
     actedAloneRef.current = true;
+    suggestHangupRef.current = true;
+    setSuggestHangup(true);
     stopListening();
     try {
       const res = await mumActsAlone(callId, (secondsRef.current || 0) * 1000);
+      if (mumHungUpRef.current || isEndingCallRef.current) {
+        return;
+      }
       const reply = res?.reply;
       const nowTime = formatTimer(secondsRef.current + 1);
       if (reply) {
@@ -1641,9 +1654,6 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       setEmotionalState(panickedEmotion);
       lastKnownMoodRef.current = "panicked";
 
-      setSuggestHangup(true);
-      suggestHangupRef.current = true;
-
       if (reply) {
         hangUpAfterMumSpeaks(reply, panickedEmotion);
       } else {
@@ -1651,6 +1661,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
     } catch (err) {
       console.error("Mum acts alone failed:", err);
+      if (!isEndingCallRef.current) {
+        endCallByMum();
+      }
     }
   }, [callId, isChatDrawerOpen, stopListening]);
 

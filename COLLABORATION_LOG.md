@@ -2326,3 +2326,22 @@
   - `cd frontend && npx vitest run src/components/web/IdleNudgeCall.test.tsx`: 4/4 tests pass (including 41c2 describe block).
   - `cd frontend && npm run build`: built cleanly with 0 errors in 290ms.
   - Full vitest run with `--maxWorkers=2`: 72/72 test files passed (397/397 tests passed).
+
+---
+
+### [2026-10-26 15:11] [Builder / t41c2] [Scope: Frontend / WhatsAppCallModal (Critique 1)]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S1: Added early return guard in `handleGiveUp` after `await mumActsAlone` if `mumHungUpRef.current || isEndingCallRef.current`.
+    - S2: Added `actedAloneRef.current || mumHungUpRef.current || isEndingCallRef.current` guard in `handleSendTurn`, and immediately locked advice inputs with `suggestHangupRef.current = true; setSuggestHangup(true);` upon entering `handleGiveUp`.
+    - S3: Added `endCallByMum()` fallback in `handleGiveUp`'s `catch` block to cleanly terminate the call if `mumActsAlone` fails.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed Critique 1 suggestions: prevented post-await race conditions and duplicate endings, blocked concurrent player turns while Mum acts alone, and ensured resilience against network failure during acts-alone turn.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal state handling in `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run --maxWorkers=2 src/components/web/IdleNudgeCall.test.tsx`: 4/4 tests pass.
+  - `cd frontend && npm run build`: built cleanly in 267ms with 0 errors.
+  - Full vitest run with `--maxWorkers=2`: 72/72 test files passed (397/397 tests passed).
