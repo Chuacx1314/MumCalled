@@ -4,7 +4,7 @@ import { DebriefModal } from "./DebriefModal";
 
 vi.mock("./ExpertDemoView", () => ({
   ExpertDemoView: (props: any) => (
-    <div data-testid="expert-demo-view" data-scenario={props.scenarioId} data-events={props.helperTimeline?.length}>
+    <div data-testid="expert-demo-view" data-scenario={props.scenarioId} data-events={props.helperTimeline?.length} data-takeover={String(props.takeover)}>
       <button onClick={props.onClose}>Close expert</button>
     </div>
   ),
@@ -41,6 +41,8 @@ describe("Debrief 'Watch the expert' button (13d)", () => {
     const view = screen.getByTestId("expert-demo-view");
     expect(view.getAttribute("data-scenario")).toBe("pos_laju_fpx");
     expect(view.getAttribute("data-events")).toBe("2");
+    // 39f6: the debrief opens the full takeover replay.
+    expect(view.getAttribute("data-takeover")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /close expert/i }));
     expect(screen.queryByTestId("expert-demo-view")).toBeNull();
   });

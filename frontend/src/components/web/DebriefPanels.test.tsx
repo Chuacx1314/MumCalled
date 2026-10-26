@@ -162,7 +162,7 @@ describe("Ticket 11: three-panel live debrief", () => {
 
   it("retry names the moment to beat", async () => {
     open();
-    await waitFor(() => expect(screen.getByRole("button", { name: /lodge a police report/i })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^lodge a police report/i })).toBeTruthy());
   });
 
   it("has no confetti or cheerleading", async () => {
