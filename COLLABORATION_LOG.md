@@ -1481,3 +1481,39 @@
   - `npx vitest run src/components/web/ExpertTimelineLabels.test.tsx src/components/web/ExpertDemoView.test.tsx src/components/web/ExpertDemoRefetch.test.tsx src/components/web/DebriefWatchExpert.test.tsx src/components/web/ExpertEcho.test.tsx src/components/web/ExpertInterrupt.test.tsx src/components/web/ExpertLateAnswer.test.tsx src/components/web/ExpertRecognizerError.test.tsx`: 28/28 passed (8 test files, 100%).
   - `npm --prefix frontend run build`: passed with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 09:10] [Builder / t39f4] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - Created `frontend/src/components/web/ExpertCallStage.tsx`:
+    - Presentational call stage mimicking WhatsApp dark theme (#111b21, #202c33, #00a884).
+    - Camera layer (`data-testid="camera-layer"`) applying `toCameraTransformStyle(camera)` with 900ms cubic-bezier transition (or none on `prefers-reduced-motion`), housing call header and work area (`children`).
+    - Call header displays caller 'Mum', pulsing ring and Accept button (`aria-label="Accept call"`, `data-spot="call-accept"`) during `phase="ringing"`, and timer (`Connected · mm:ss`) during `phase="connected"`.
+    - Overlay layer outside the camera layer housing `GhostCursor` (z-index 10000 above spotlight) and `SpotlightOverlay` (rendered when `spot` is set).
+    - Bottom/side call log (`role="log"`, `aria-label="Call messages"`, `aria-live="polite"`) rendering 'Expert' bubbles in green on the right and 'Mum' bubbles in grey on the left, auto-scrolling newest messages into view.
+    - Forwarded `stageRef` to the root container.
+- **2. Purpose & Why (改动用处)**:
+  - Implements Ticket 39f4 (Expert call stage): provides the isolated presentational WhatsApp call window driving the expert takeover experience without launching live agent instances.
+- **3. How to Use / Usage (用法与调用示例)**:
+  ```tsx
+  import { ExpertCallStage } from "./components/web/ExpertCallStage";
+
+  <ExpertCallStage
+    phase="ringing"
+    elapsedSec={0}
+    messages={[{ from: "expert", text: "Mum, wait." }]}
+    camera={{ scale: 1, x: 0, y: 0 }}
+    cursor={{ x: 40, y: 60, clicking: false }}
+    spot="call-accept"
+    caption="Accept Mum's call"
+    onAccept={handleAccept}
+    stageRef={stageRef}
+  >
+    <WorkAreaComponent />
+  </ExpertCallStage>
+  ```
+- **4. Impact on the other side (对另一端的影响)**:
+  - None on backend. Provides frontend integration point for Ticket 39f6 takeover orchestration in `ExpertDemoView`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/ExpertCallStage.test.tsx`: 7/7 tests passed (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
