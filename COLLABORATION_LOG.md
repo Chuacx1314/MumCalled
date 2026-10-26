@@ -2005,3 +2005,29 @@
   - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
   - `cd frontend && npm run build`: build succeeded with 0 errors.
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:30] [Builder / t41a2] [Critique Round 3 Refinement] [Scope: Frontend]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - Updated `handleSendTurn` legacy path to fallback to mapping `res.mood` or preserving `emotionalStateRef.current` when `res.emotional_state` is missing or undefined, preventing inadvertent reset of emotional state and panic glow to undefined/none.
+    - Updated `handleSendTurn` `callback_mum` resolution branch to set `emotionalStateVal = "CALM"` and `lastKnownMoodRef.current = "calm"` upon successfully securing funds, extinguishing amber panic glow and speaking in Mum's calm voice.
+  - `frontend/src/utils/panicGlow.ts`:
+    - Added `CRITICAL: "panicked"` and `RELIEVED: "calm"` to `EMOTIONAL_STATE_TO_MOOD` dictionary.
+    - Added `case "CRITICAL":` to `panicGlowLevel` red tier.
+- **2. Purpose & Why (改动用处)**:
+  - Implements accepted suggestions S1, S2, and S3 from critique round 3:
+    - S1: Prevents undefined emotional state and abrupt glow extinction on responses without explicit emotional_state.
+    - S2: Correctly transitions Mum from anxious to calm when she is told the scam transfer was intercepted in callback mode.
+    - S3: Ensures `CRITICAL` triggers red panic glow and maps to panicked mood, and `RELIEVED` maps to calm mood in line with audioEffects speech synthesis.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - In `callback_mum` mode, completing the payment interception turn automatically transitions Mum to calm state and voice.
+  - `panicGlowLevel("CRITICAL")` returns `"red"`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None; ensures frontend gracefully handles all backend emotional state strings and legacy `/chat/turn` formats.
+- **5. Verification & Tests (测试状态)**:
+  - `cd frontend && npx vitest run src/components/web/MumMoodGlow.test.tsx src/utils/panicGlow.test.ts src/components/web/PanicGlow.test.tsx`: 13/13 passed.
+  - `cd frontend && npx vitest run`: 69 test files passed (385 tests passed; 2 failing suites belong to unbuilt 41b1/41b2 tickets).
+  - `cd frontend && npm run build`: build succeeded with 0 errors.
+  - `git diff --check`: 0 whitespace/LF warnings.

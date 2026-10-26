@@ -12,6 +12,7 @@ export const EMOTIONAL_STATE_TO_MOOD: Record<string, string> = {
   PANIC_HIGH: "panicked",
   DISTRESSED: "panicked",
   PANICKED: "panicked",
+  CRITICAL: "panicked",
   ANXIOUS: "anxious",
   PANIC_ANXIOUS: "calmer",
   CALMER: "calmer",
@@ -19,6 +20,7 @@ export const EMOTIONAL_STATE_TO_MOOD: Record<string, string> = {
   CALM: "calm",
   CALMED: "calm",
   RESOLVED: "calm",
+  RELIEVED: "calm",
 };
 
 export function mapMoodToEmotionalState(mood?: string | null): string | undefined {
@@ -39,6 +41,7 @@ export function panicGlowLevel(state: string): PanicGlowLevel {
     case "PANIC_HIGH":
     case "DISTRESSED":
     case "PANICKED":
+    case "CRITICAL":
       return "red";
     case "PANIC_ANXIOUS":
     case "ANXIOUS":

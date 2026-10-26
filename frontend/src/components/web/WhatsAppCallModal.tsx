@@ -1226,6 +1226,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           ? "真的吗？！谢天谢地！好彩有你啊 Ah boy！那笔钱截住了我就彻底安心了！我以后绝对不会乱按陌生链接了！我先准备下等你去警局做正式笔录，你路上小心啊，bye bye！"
           : "Really?! Oh thank God! Thank goodness you acted so fast Ah boy! The money is saved! I will never click suspicious links again! I'll get ready for the police report, take care on the road, bye bye!";
         suggestHangupVal = true;
+        emotionalStateVal = "CALM";
+        lastKnownMoodRef.current = "calm";
       } else if (callId) {
         const res = interruptedForTurn
           ? await sendCallMessage(callId, text, seconds * 1000, interruptedForTurn)
@@ -1274,7 +1276,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         });
 
         replyContent = res.reply;
-        emotionalStateVal = res.emotional_state;
+        emotionalStateVal =
+          res.emotional_state ||
+          (res.mood ? mapMoodToEmotionalState(res.mood) : undefined) ||
+          emotionalStateRef.current;
         suggestHangupVal = res.suggest_hangup;
         if (res.mood) {
           lastKnownMoodRef.current = res.mood;
