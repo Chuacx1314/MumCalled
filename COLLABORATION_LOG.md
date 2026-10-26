@@ -1793,3 +1793,27 @@
   - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
   - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 11:00] [Builder / t41a1] [Scope: Backend / Critique Round 2]
+- **1. What was changed (改动内容)**:
+  - `backend/app/agents/victim_agent.py`:
+    - S1: Dynamically adapted system prompt Rule 5 voice instructions based on `call_state.mood` (panicked/anxious vs calmer/calm tags and tone).
+    - S2: Decoded stringified JSON tool call arguments (`isinstance(args, str)` -> `json.loads`), unified mood refresh and follow-up speech generation across response formats, and made default speech fallback context-aware (ended vs calmer/calm vs panicked).
+  - `backend/app/schemas/call.py`:
+    - S3: Defined `CallMood = Literal["panicked", "anxious", "calmer", "calm"]` and typed `CallState.mood: CallMood = "panicked"`.
+  - `backend/app/schemas/chat.py`:
+    - S3: Typed `ChatTurnResponse.mood: Literal["panicked", "anxious", "calmer", "calm"] = "panicked"` (non-optional).
+- **2. Purpose & Why (改动用处)**:
+  - S1 ensures Mum's verbal speech and ElevenLabs audio tags match her visual glow and emotional state when calmed down.
+  - S2 prevents tool execution failures when LLM providers return serialized JSON arguments, unifies fallback lookahead, and prevents hysterical fallback lines when Mum is calm or ended the call.
+  - S3 tightens the OpenAPI schema so frontend clients receive non-nullable union types instead of optional arbitrary strings.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - OpenAPI schema now exposes strict string literals for `mood` on `CallState` and `ChatTurnResponse`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend type generation (or types in `api.ts`) gets a clean non-null union type `"panicked" | "anxious" | "calmer" | "calm"`.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_mood.py`: 10/10 passed.
+  - `cd backend && python -m pytest -q tests`: 345 passed, 3 failed (unbuilt `test_mum_acts_alone.py` unchanged).
+  - `git diff --check`: 0 whitespace/LF warnings.

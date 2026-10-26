@@ -124,6 +124,11 @@ class VictimAgent:
             actions_lines.append(f"- ID: {act.id} | [{status}] | Desc: {act.description} | Loss: RM {act.money_effect}{guidance}")
         actions_summary = "\n".join(actions_lines) if actions_lines else "None"
 
+        if getattr(call_state, "mood", "panicked") in ("calmer", "calm"):
+            voice_rule = "5. VOICE: put 1 to 2 ElevenLabs audio tags in each reply, such as [sighs], [relieved], [sniffles], [whispers]. The audio tag goes inside the spoken line, in square brackets. Speak in a noticeably calmer, reassured tone: more complete sentences, steady breathing, listening attentively to your child."
+        else:
+            voice_rule = '5. VOICE: put 1 to 2 ElevenLabs audio tags in each reply, such as [gasps], [panicked], [crying], [sighs], [whispers]. The audio tag goes inside the spoken line, in square brackets. Speak like an anxious, distressed person: short broken sentences, repeats ("aiyo... aiyo"), trailing off mid-sentence.'
+
         return f"""You are "Mum", a distressed Malaysian mother in an emergency crisis phone call with your child (the helper).
 You speak natural English with light colloquial Manglish expressions ("Aiyo", "lah", "lor", "mah", "alamak", "die already"). Keep your spoken lines short (1 to 2 punchy sentences, under 30 words total).
 
@@ -140,7 +145,7 @@ CRITICAL CONVERSATION RULES:
      c. Do NOT hang up otherwise. Keep talking to your child while the call is still going.
    - take_action(action_id): Call this ONLY if you execute an action under panic or bad advice.
 4. Always reply in character to your child.
-5. VOICE: put 1 to 2 ElevenLabs audio tags in each reply, such as [gasps], [panicked], [crying], [sighs], [whispers]. The audio tag goes inside the spoken line, in square brackets. Speak like a panicking person: short broken sentences, repeats ("aiyo... aiyo"), trailing off mid-sentence.
+{voice_rule}
 
 === CURRENT MOOD ===
 Your current mood is: {call_state.mood}
@@ -233,38 +238,6 @@ Your current mood is: {call_state.mood}
                 elif isinstance(item, dict) and "name" in item:
                     tool_calls.append(ToolCall(name=item["name"], arguments=item.get("arguments", item.get("args", {}))))
             reply_text = getattr(raw_response, "text", None) or ""
-
-            # S3: Update mood and refresh system prompt before fallback speech generation
-            for tc in tool_calls:
-                if tc.name == "set_mood" and isinstance(tc.arguments, dict):
-                    mood_val = tc.arguments.get("mood")
-                    norm_val = mood_val.strip().lower() if isinstance(mood_val, str) else None
-                    if norm_val in {"panicked", "anxious", "calmer", "calm"}:
-                        call_state.mood = norm_val
-                        system_instruction = cls.build_system_prompt(scenario, call_state)
-                        break
-
-            if not reply_text and tool_calls:
-                # Attempt to get spoken reply if model returned only tool calls
-                try:
-                    follow_msgs = list(llm_messages) + [
-                        {"role": "assistant", "content": f"Called tools: {[t.name for t in tool_calls]}"},
-                        {"role": "user", "content": "Speak to your child in character now in 1 sentence."}
-                    ]
-                    follow_res = await LLMClient.generate_response(
-                        messages=follow_msgs,
-                        system_instruction=system_instruction,
-                        temperature=0.7,
-                        header_api_key=header_api_key,
-                        header_provider=header_provider,
-                        header_model=header_model
-                    )
-                    if isinstance(follow_res, str):
-                        reply_text = follow_res
-                    elif getattr(follow_res, "text", None):
-                        reply_text = follow_res.text
-                except Exception:
-                    pass
         elif isinstance(raw_response, str):
             cleaned = raw_response.strip()
             # If model output raw JSON format
@@ -281,6 +254,45 @@ Your current mood is: {call_state.mood}
             else:
                 reply_text = cleaned
 
+        # Update mood and refresh system prompt before fallback speech generation
+        for tc in tool_calls:
+            if tc.name == "set_mood":
+                tc_args = tc.arguments or {}
+                if isinstance(tc_args, str):
+                    try:
+                        tc_args = json.loads(tc_args)
+                    except Exception:
+                        tc_args = {}
+                if isinstance(tc_args, dict):
+                    mood_val = tc_args.get("mood")
+                    norm_val = mood_val.strip().lower() if isinstance(mood_val, str) else None
+                    if norm_val in {"panicked", "anxious", "calmer", "calm"}:
+                        call_state.mood = norm_val
+                        system_instruction = cls.build_system_prompt(scenario, call_state)
+                        break
+
+        if not reply_text and tool_calls:
+            # Attempt to get spoken reply if model returned only tool calls
+            try:
+                follow_msgs = list(llm_messages) + [
+                    {"role": "assistant", "content": f"Called tools: {[t.name for t in tool_calls]}"},
+                    {"role": "user", "content": "Speak to your child in character now in 1 sentence."}
+                ]
+                follow_res = await LLMClient.generate_response(
+                    messages=follow_msgs,
+                    system_instruction=system_instruction,
+                    temperature=0.7,
+                    header_api_key=header_api_key,
+                    header_provider=header_provider,
+                    header_model=header_model
+                )
+                if isinstance(follow_res, str):
+                    reply_text = follow_res
+                elif getattr(follow_res, "text", None):
+                    reply_text = follow_res.text
+            except Exception:
+                pass
+
         # Validate and apply tool calls
         events: List[CallEvent] = []
         facts = scenario.hidden_facts or scenario.ground_truth_facts or []
@@ -288,6 +300,11 @@ Your current mood is: {call_state.mood}
         for tc in tool_calls:
             name = tc.name
             args = tc.arguments or {}
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except Exception:
+                    args = {}
 
             if name == "reveal_fact":
                 fact_id = args.get("fact_id")
@@ -381,7 +398,12 @@ Your current mood is: {call_state.mood}
                     ))
 
         if not reply_text:
-            reply_text = "Aiyo boy ah, help me please!"
+            if call_state.ended:
+                reply_text = "Okay boy, mummy do what you say, bye bye."
+            elif call_state.mood in ("calmer", "calm"):
+                reply_text = "Okay boy, mummy listening to you."
+            else:
+                reply_text = "Aiyo boy ah, help me please!"
 
         return CallTurnResponse(
             call_id=call_state.call_id,

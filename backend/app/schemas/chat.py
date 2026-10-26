@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 
 class ChatMessage(BaseModel):
@@ -36,7 +36,7 @@ class ChatTurnResponse(BaseModel):
     mule_bank: Optional[str] = None
     mule_account: Optional[str] = None
     events: List[Dict[str, Any]] = Field(default_factory=list)
-    mood: Optional[str] = "panicked"
+    mood: Literal["panicked", "anxious", "calmer", "calm"] = "panicked"
 
 class NSRCTurnRequest(BaseModel):
     user_message: str
