@@ -382,6 +382,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const mumEndReasonRef = React.useRef<string>("hangup");
   // Resolves when the in-flight pressure tick finishes; a helper turn waits on it before sending.
   const pressureTickPromiseRef = React.useRef<Promise<void> | null>(null);
+  const isSpeakerOnRef = React.useRef(isSpeakerOn);
+  React.useEffect(() => {
+    isSpeakerOnRef.current = isSpeakerOn;
+  }, [isSpeakerOn]);
 
   React.useEffect(() => () => {
     if (mumHangUpTimerRef.current) {
@@ -930,7 +934,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     }, MUM_HANGUP_MAX_WAIT_MS);
     audioManager.speak(
       text,
-      { emotionalState: emotion, isMuted: !isSpeakerOn },
+      { emotionalState: emotion, isMuted: !isSpeakerOnRef.current },
       () => {
         started = true;
         clearHangUpTimer();
@@ -1473,6 +1477,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
   // Ticket 06: the helper talks over Mum. Stop her voice, cut her last bubble, start listening.
   const handleBargeIn = () => {
+    if (
+      actedAloneRef.current ||
+      suggestHangupRef.current ||
+      mumHungUpRef.current ||
+      isEndingCallRef.current
+    ) {
+      return;
+    }
     setMicSpeechCount((c) => c + 1);
     // Read progress before stopSpeaking() clears the audio element.
     const rawProgress = audioManager.getSpeechProgress();
@@ -1500,7 +1512,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   });
 
   // Mic level monitor, live only while Mum speaks and the mic is not muted.
-  const bargeInActive = isSpeaking && !isMuted && status === "active";
+  const bargeInActive =
+    isSpeaking &&
+    !isMuted &&
+    status === "active" &&
+    !actedAloneRef.current &&
+    !suggestHangup &&
+    !suggestHangupRef.current &&
+    !mumHungUpRef.current &&
+    !isEndingCallRef.current;
   React.useEffect(() => {
     if (!bargeInActive) return;
     const media = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
@@ -1644,7 +1664,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       !callId ||
       actedAloneRef.current ||
       mumHungUpRef.current ||
-      isEndingCallRef.current
+      isEndingCallRef.current ||
+      (statusRef.current !== "active" && statusRef.current !== "minimized")
     ) {
       return;
     }
@@ -1654,7 +1675,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     stopListening();
     try {
       const res = await mumActsAlone(callId, (secondsRef.current || 0) * 1000);
-      if (mumHungUpRef.current || isEndingCallRef.current) {
+      if (
+        mumHungUpRef.current ||
+        isEndingCallRef.current ||
+        (statusRef.current !== "active" && statusRef.current !== "minimized")
+      ) {
         return;
       }
       const reply = res?.reply;
@@ -1683,7 +1708,11 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       }
     } catch (err) {
       console.error("Mum acts alone failed:", err);
-      if (!isEndingCallRef.current) {
+      if (
+        !isEndingCallRef.current &&
+        !mumHungUpRef.current &&
+        (statusRef.current === "active" || statusRef.current === "minimized")
+      ) {
         endCallByMum();
       }
     }
