@@ -257,6 +257,9 @@ class CallService:
                 state=call_state,
             )
 
+        if call_state.actions_taken is None:
+            call_state.actions_taken = []
+
         t_ms = max(0, t_ms) if t_ms is not None else 0
         if call_state.events:
             last_event_t = max((ev.t_ms or 0 for ev in call_state.events), default=0)
@@ -271,7 +274,7 @@ class CallService:
                 return str(act.get("id") or "")
             return str(getattr(act, "id", None) or "")
 
-        actions = getattr(scenario, "actions", []) or []
+        actions = (scenario.get("actions", []) if isinstance(scenario, dict) else getattr(scenario, "actions", [])) or []
         target_action = next(
             (act for act in actions if _action_id(act).startswith("transfer_") and _action_id(act) not in call_state.actions_taken),
             None,
@@ -291,7 +294,10 @@ class CallService:
             val = getattr(target_action, "money_effect", None)
             if val is None and isinstance(target_action, dict):
                 val = target_action.get("money_effect")
-            money_effect = float(val) if val is not None else 0.0
+            try:
+                money_effect = float(val) if val is not None else 0.0
+            except (ValueError, TypeError):
+                money_effect = self.parse_initial_loss(str(val)) if val is not None else 0.0
             if money_effect:
                 call_state.money_lost = money_effect
 

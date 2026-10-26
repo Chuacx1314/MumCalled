@@ -2000,3 +2000,27 @@
   - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
   - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+---
+
+### [2026-10-26 12:22] [Builder / t41c1] [Scope: Backend / Critique Round 3]
+- **1. What was changed (改动内容)**:
+  - `backend/app/schemas/call.py`:
+    - S1: Updated `ActsAloneRequest.t_ms` to `Optional[Union[int, float]] = Field(default=0, ge=0)` to accept high-resolution float timestamps without Pydantic 422 errors.
+  - `backend/app/api/calls.py`:
+    - S1: Rounded and clamped `request.t_ms` via `int(round(max(0.0, float(request.t_ms))))` to preserve integer invariants internally.
+  - `backend/app/services/call_service.py`:
+    - S2: Wrapped `money_effect` parsing with try/except fallback to `self.parse_initial_loss(str(val))` for formatted currency amounts (e.g. "RM 2,000").
+    - S3: Guarded `call_state.actions_taken` against `None` initialization and resolved scenario actions safely whether `scenario` is a Pydantic model or dictionary.
+- **2. Purpose & Why (改动用处)**:
+  - S1 prevents client 422 validation errors when callers send floating-point millisecond timestamps (e.g. from browser `performance.now()`).
+  - S2 prevents unhandled 500 crashes when scenarios specify monetary effects with currency symbols and comma separators.
+  - S3 prevents `TypeError` / silent skip when scenarios are passed as dicts or `actions_taken` is `None`.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - `POST /api/calls/{call_id}/acts-alone` accepts float `t_ms` (e.g. `{"t_ms": 90000.5}`) and converts to integer `90001` cleanly.
+- **4. Impact on the other side (对另一端的影响)**:
+  - Frontend can send high-resolution client timestamps directly to `acts-alone` without manual truncation.
+- **5. Verification & Tests (测试状态)**:
+  - `cd backend && python -m pytest tests/test_mum_acts_alone.py -v`: 4/4 passed.
+  - `cd backend && python -m pytest -q tests`: 348 passed (0 failed).
+  - `git diff --check`: 0 whitespace/LF warnings.

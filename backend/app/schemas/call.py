@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any, Literal
+from typing import List, Optional, Dict, Any, Literal, Union
 from pydantic import BaseModel, Field
 
 # The actors that can appear in a call's event log (same list as the frontend's EventActor).
@@ -74,4 +74,4 @@ class PressureResponse(BaseModel):
     events_raw: List[CallEvent] = Field(default_factory=list)  # CallEvents from Mum's reaction turn
 
 class ActsAloneRequest(BaseModel):
-    t_ms: Optional[int] = Field(default=0, ge=0)
+    t_ms: Optional[Union[int, float]] = Field(default=0, ge=0)

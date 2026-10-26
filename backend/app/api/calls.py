@@ -45,7 +45,7 @@ def resume_call(call_id: str):
 
 @router.post("/{call_id}/acts-alone", response_model=CallTurnResponse)
 def mum_acts_alone(call_id: str, request: Optional[ActsAloneRequest] = None):
-    t_ms = max(0, request.t_ms) if (request and request.t_ms is not None) else 0
+    t_ms = int(round(max(0.0, float(request.t_ms)))) if (request and request.t_ms is not None) else 0
     try:
         return call_service.acts_alone(call_id=call_id, t_ms=t_ms)
     except ValueError as ve:
