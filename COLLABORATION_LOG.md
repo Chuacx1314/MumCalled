@@ -1820,3 +1820,22 @@
   - `cd frontend && npx vitest run Expert`: 51/51 passed across 12 test files (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build` in 278ms).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 11:18] [Builder / t39f6-refine-3] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertDemoView.tsx` per critique round 3 (S1, S2, S3):
+    - S1: In `handleTogglePlay`, when restarting from `state.status === "done"`, reset `elapsedSec` to 0 and restore `callMessages` to the initial connected greeting dialogue, avoiding transcript message duplication and continuous timer carry-over across replays.
+    - S2: In `playerReducer`, intercepted `action.type === "next"` when `state.status === "done"` to advance or wrap to step 0 and transition `status: "playing"`. In `handleNext`, reset `elapsedSec`, restored greeting `callMessages`, and cleared message tracking sets when navigating forward from the completed final step to start a fresh replay cycle.
+    - S3: Added a `window` `keydown` listener in a `useEffect` hook to dismiss the modal dialog (`onClose()`) when the user presses the `Escape` key, adhering to W3C WAI-ARIA modal dialog accessibility patterns.
+- **2. Purpose & Why**:
+  - Prevents transcript message duplication and runaway timer on walkthrough replay, unfreezes the "Next step" button when completed, and adds standard keyboard accessibility (Escape to close) to the modal dialog.
+- **3. How to Use / Usage**:
+  - Unchanged API surface on `ExpertDemoView`. Users can now also press Escape to exit the walkthrough overlay.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `npm --prefix frontend test -- --run src/components/web/ExpertTakeover.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 6/6 passed (100%).
+  - `npm --prefix frontend test -- --run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
+  - `npm --prefix frontend test -- --run src/components/web/Debrief`: 39/39 passed across 5 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build` in 267ms).
+  - `git diff --check`: 0 whitespace/LF warnings.

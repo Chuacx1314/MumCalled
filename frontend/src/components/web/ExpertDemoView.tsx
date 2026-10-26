@@ -51,6 +51,11 @@ function playerReducer(
       if (state.steps.length === 0) return state;
       return { ...state, index: Math.max(0, state.index - 1), status: "playing" };
     }
+    if (action.type === "next") {
+      if (state.steps.length === 0) return state;
+      const index = state.index >= state.steps.length - 1 ? 0 : state.index + 1;
+      return { ...state, index, status: "playing" };
+    }
   }
   return expertPlayerReducer(state, action);
 }
@@ -529,6 +534,20 @@ export function ExpertDemoView({
     };
   }, []);
 
+  // Keyboard listener for Escape key to dismiss dialog
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
   const handleTogglePlay = () => {
     if (state.status === "playing") {
       stepRunIdRef.current++;
@@ -538,6 +557,11 @@ export function ExpertDemoView({
     } else {
       if (state.status === "done") {
         setStepRevision((r) => r + 1);
+        setElapsedSec(0);
+        setCallMessages([
+          { from: "expert", text: "Hello Mum, it's me. Stay on the line, don't press anything." },
+          { from: "mum", text: "Boy? Aiyo, they said my account will be frozen!" },
+        ]);
         stepMessagesAddedRef.current.clear();
         mumMessagesAddedRef.current.clear();
       }
@@ -561,6 +585,15 @@ export function ExpertDemoView({
     if (takeover && takeoverPhase !== "steps") {
       setStagePhase("connected");
       setTakeoverPhase("steps");
+    }
+    if (state.status === "done" && state.index >= state.steps.length - 1) {
+      setElapsedSec(0);
+      setCallMessages([
+        { from: "expert", text: "Hello Mum, it's me. Stay on the line, don't press anything." },
+        { from: "mum", text: "Boy? Aiyo, they said my account will be frozen!" },
+      ]);
+      stepMessagesAddedRef.current.clear();
+      mumMessagesAddedRef.current.clear();
     }
     setStepRevision((r) => r + 1);
     stepRunIdRef.current++;
