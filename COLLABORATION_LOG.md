@@ -2472,3 +2472,22 @@
   - `npx vitest run src/utils/bargeIn.test.ts`: 7/7 tests pass.
   - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files pass (409/411 tests pass; 1 failure is unbuilt ticket 44 EmergencyAlertBannerStages.test.tsx).
   - `cd frontend && npm run build`: built cleanly with 0 errors.
+
+### [2026-10-26 19:33] [Builder / t45] [Scope: Frontend / Call Realism & Barge-In Refinement]
+- **1. What was changed (改动内容)**:
+  - `frontend/src/utils/bargeIn.ts`:
+    - S1: Clamped computed echo floor to `Math.min(0.95, Math.max(0, p90 * 1.5))` to prevent high-amplitude opening audio from setting a floor >= 1.0 that mathematically bricks barge-in detection.
+    - S2: In `echoFloorFrom`, if `p90 === 0` due to leading silence dominating >90% of samples but non-zero echo is present, calculate the 90th percentile across non-zero samples so late-starting speech does not collapse the floor to 0.
+  - `frontend/src/components/web/WhatsAppCallModal.tsx`:
+    - S3: Pushed `level` to `openingLevels` unconditionally before checking `tMs < 800`, ensuring at least one sample is recorded before finalizing `floorSet` even under browser timer delay or throttling.
+- **2. Purpose & Why (改动用处)**:
+  - Addressed critique round 1 suggestions for ticket 45: avoid permanently disabled barge-in on loud opening utterances, avoid zero floor collapse on late speech, and protect calibration against timer throttling jitter.
+- **3. How to Use / Usage (用法与调用示例)**:
+  - Internal logic in `bargeIn.ts` and `WhatsAppCallModal.tsx`.
+- **4. Impact on the other side (对另一端的影响)**:
+  - None.
+- **5. Verification & Tests (测试状态)**:
+  - `npx vitest run src/utils/echoFloor.test.ts --maxWorkers=2`: 3/3 passed.
+  - `npx vitest run src/utils/bargeIn.test.ts --maxWorkers=2`: 7/7 passed.
+  - `cd frontend && npx vitest run --maxWorkers=2`: 73/74 test files passed (409/411 tests passed; 1 failing file belongs to unbuilt ticket 44).
+  - `cd frontend && npm run build`: built cleanly with 0 errors.

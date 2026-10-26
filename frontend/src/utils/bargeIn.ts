@@ -58,8 +58,13 @@ export function echoFloorFrom(levels: number[]): number {
   const sorted = valid.sort((a, b) => a - b);
   if (sorted[sorted.length - 1] === 0) return 0;
   const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9));
-  const p90 = sorted[idx];
-  return Math.max(0, p90 * 1.5);
+  let p90 = sorted[idx];
+  if (p90 === 0) {
+    const nonZero = sorted.filter((v) => v > 0);
+    const nzIdx = Math.min(nonZero.length - 1, Math.floor(nonZero.length * 0.9));
+    p90 = nonZero[nzIdx];
+  }
+  return Math.min(0.95, Math.max(0, p90 * 1.5));
 }
 
 /**

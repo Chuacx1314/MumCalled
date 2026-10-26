@@ -1560,8 +1560,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
           // First 800 ms of playback: learn the echo floor from Mum's own voice.
           if (!floorSet) {
+            openingLevels.push(level);
             if (tMs < 800) {
-              openingLevels.push(level);
               return;
             }
             floorSet = true;
