@@ -262,6 +262,7 @@ export function ExpertDemoView({
   const [takeoverPhase, setTakeoverPhase] = useState<"ringing" | "expert_greet" | "mum_greet" | "steps">("ringing");
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [callMessages, setCallMessages] = useState<ExpertCallMessage[]>([]);
+  const [stepRevision, setStepRevision] = useState<number>(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const isMountedRef = useRef<boolean>(true);
@@ -275,6 +276,7 @@ export function ExpertDemoView({
   const expertDoneRef = useRef<boolean>(false);
   const runnerDoneRef = useRef<boolean>(false);
   const stepMessagesAddedRef = useRef<Set<number>>(new Set());
+  const mumMessagesAddedRef = useRef<Set<number>>(new Set());
   const checkCompletionRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -332,7 +334,8 @@ export function ExpertDemoView({
       ((stagePhase === "ringing" && state.steps.length > 0) || takeoverPhase === "steps")
   );
 
-  const runnerKey = stagePhase === "ringing" ? "ringing" : state.index;
+  const runnerKey =
+    stagePhase === "ringing" ? "ringing" : `${state.index}-${stepRevision}`;
 
   const handleRunnerDone = useCallback(() => {
     if (!takeover || stagePhase !== "connected" || takeoverPhase !== "steps") return;
@@ -394,6 +397,10 @@ export function ExpertDemoView({
         }
       );
     }
+
+    return () => {
+      audioManager.stopSpeaking();
+    };
   }, [takeover, stagePhase, takeoverPhase, state.status]);
 
   // Takeover Phase 3: Steps execution
@@ -422,10 +429,13 @@ export function ExpertDemoView({
       if (!expertDoneRef.current || !runnerDoneRef.current) return;
 
       if (step.mum) {
-        setCallMessages((prev) => [
-          ...prev,
-          { from: "mum", text: step.mum! },
-        ]);
+        if (!mumMessagesAddedRef.current.has(state.index)) {
+          mumMessagesAddedRef.current.add(state.index);
+          setCallMessages((prev) => [
+            ...prev,
+            { from: "mum", text: step.mum! },
+          ]);
+        }
         audioManager.speak(
           step.mum,
           { emotionalState: "DISTRESSED" },
@@ -458,7 +468,7 @@ export function ExpertDemoView({
     return () => {
       audioManager.stopSpeaking();
     };
-  }, [takeover, takeoverPhase, state.index, state.status, state.steps]);
+  }, [takeover, takeoverPhase, state.index, state.status, state.steps, stepRevision]);
 
   // Non-takeover speech effect (existing behaviour)
   useEffect(() => {
@@ -479,7 +489,7 @@ export function ExpertDemoView({
         dispatch({ type: "lineEnded" });
       }
     );
-  }, [takeover, state.index, state.status, state.steps]);
+  }, [takeover, state.index, state.status, state.steps, stepRevision]);
 
   // Pause / non-playing speech handling
   useEffect(() => {
@@ -510,6 +520,10 @@ export function ExpertDemoView({
   };
 
   const handlePrev = () => {
+    if (takeover && stagePhase === "connected" && takeoverPhase !== "steps") {
+      setTakeoverPhase("steps");
+    }
+    setStepRevision((r) => r + 1);
     stepRunIdRef.current++;
     queueRef.current?.clear();
     audioManager.stopSpeaking();
@@ -517,6 +531,10 @@ export function ExpertDemoView({
   };
 
   const handleNext = () => {
+    if (takeover && stagePhase === "connected" && takeoverPhase !== "steps") {
+      setTakeoverPhase("steps");
+    }
+    setStepRevision((r) => r + 1);
     stepRunIdRef.current++;
     queueRef.current?.clear();
     audioManager.stopSpeaking();

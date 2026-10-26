@@ -1784,3 +1784,21 @@
   - `cd frontend && npx vitest run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
   - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
   - `git diff --check`: 0 whitespace/LF warnings.
+
+### [2026-10-26 10:50] [Builder / t39f6-refine-1] [Scope: Frontend]
+- **1. What was changed**:
+  - Refined `frontend/src/components/web/ExpertDemoView.tsx` per critique round 1 (S1, S2, S3):
+    - S1: Added `stepRevision` state incremented on `handlePrev` and `handleNext`. Included `stepRevision` in `runnerKey` (`${state.index}-${stepRevision}`) and in the step execution `useEffect` dependencies, ensuring boundary or repeated navigation properly re-triggers action runner execution and speech instead of freezing playback.
+    - S2: Added transition to `setTakeoverPhase("steps")` inside `handlePrev` and `handleNext` when `takeover && stagePhase === "connected" && takeoverPhase !== "steps"`, preventing skipping greetings from trapping the takeover in the greeting phase indefinitely.
+    - S3: Tracked Mum's added dialogue via `mumMessagesAddedRef` set, preventing duplicate entries in `callMessages` across pause/resume or ask interrupts. Added cleanup return in Phase 2 greetings `useEffect` (`audioManager.stopSpeaking()`) to cleanly cancel greeting audio on component unmount or state transitions.
+- **2. Purpose & Why**:
+  - Eliminates playback freeze at step boundaries, allows skipping greetings directly into step execution without deadlocking, prevents dialogue log duplication on pause/resume, and ensures robust audio cleanup.
+- **3. How to Use / Usage**:
+  - Unchanged API surface on `ExpertDemoView`.
+- **4. Impact on the other side**:
+  - None.
+- **5. Verification & Tests**:
+  - `cd frontend && npx vitest run src/components/web/ExpertTakeover.test.tsx src/components/web/DebriefWatchExpert.test.tsx`: 6/6 passed (100%).
+  - `cd frontend && npx vitest run src/components/web/Expert`: 39/39 passed across 9 test files (100%).
+  - `npm --prefix frontend run build`: passed with 0 errors (`tsc -b && vite build`).
+  - `git diff --check`: 0 whitespace/LF warnings.
