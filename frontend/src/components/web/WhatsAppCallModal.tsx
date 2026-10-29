@@ -38,6 +38,7 @@ import { globalEventLogger } from "../../services/eventLogger";
 import type { CallEventItem, CallEvent, CallState, PressureEventItem } from "../../services/api";
 import { PrivacyPreviewLine, getVisiblePrivacyPreview, type PendingPrivacyPreview } from "./PrivacyPreviewLine";
 import { EmergencyAlertBanner } from "./EmergencyAlertBanner";
+import { GeminiWaveformBar, type WaveState } from "./GeminiWaveformBar";
 import { panicGlowLevel, mapMoodToEmotionalState, mapEmotionalStateToMood } from "../../utils/panicGlow";
 import { useCrisisFlash } from "../../utils/useCrisisFlash";
 import { formatRM } from "../../utils/money";
@@ -152,6 +153,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const [interimTranscript, setInterimTranscript] = React.useState("");
   const [isContinuousVoice, setIsContinuousVoice] = React.useState(false);
   const [micSpeechCount, setMicSpeechCount] = React.useState(0);
+  const [isInterruptedAnim, setIsInterruptedAnim] = React.useState(false);
+  const [micAnalyser, setMicAnalyser] = React.useState<AnalyserNode | null>(null);
   const [callSession, setCallSession] = React.useState(0);
   const recognitionRef = React.useRef<any>(null);
   const isListeningRef = React.useRef(false);
@@ -343,6 +346,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     return activeOpener;
   }, [callMode, language, activeOpener]);
 
+  // Voice Orb state computation for full-duplex conversational visualizer
+  const computedOrbState: WaveState = React.useMemo(() => {
+    if (isInterruptedAnim) return "interrupted";
+    if (isMuted) return "idle";
+    return "listening";
+
+
+  }, [isInterruptedAnim, isMuted]);
+
   // Dialogue transcript inside the call window
   const [transcript, setTranscript] = React.useState<TranscriptEntry[]>([
     {
@@ -416,7 +428,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   React.useEffect(() => {
     statusRef.current = status;
   }, [status]);
+  /* extra status comment
+  }, [status]); void (() => {
 
+  */
   // Stop microphone listening & clear VAD timers
   const stopListening = React.useCallback(() => {
     if (silenceTimerRef.current) {
@@ -1486,6 +1501,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       return;
     }
     setMicSpeechCount((c) => c + 1);
+    setIsInterruptedAnim(true);
+    setTimeout(() => {
+      setIsInterruptedAnim(false);
+    }, 700);
     // Read progress before stopSpeaking() clears the audio element.
     const rawProgress = audioManager.getSpeechProgress();
     const progress = typeof rawProgress === "number" && Number.isFinite(rawProgress) ? rawProgress : 0;
@@ -1511,9 +1530,31 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     bargeInHandlerRef.current = handleBargeIn;
   });
 
-  // Mic level monitor, live only while Mum speaks and the mic is not muted.
+  // Spacebar hotkey to interrupt Mum when she is speaking
+  React.useEffect(() => {
+    if (status !== "active") return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === "Space" && isSpeakingRef.current) {
+        const activeEl = document.activeElement;
+        const isInput =
+          activeEl &&
+          (activeEl.tagName === "INPUT" ||
+            activeEl.tagName === "TEXTAREA" ||
+            (activeEl as HTMLElement).isContentEditable);
+        if (!isInput) {
+          e.preventDefault();
+          bargeInHandlerRef.current();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [status]); void (() => {
+  });
+
+  // Live mic audio stream & analyzer: active during call for real-time waveform & barge-in
   const bargeInActive =
-    isSpeaking &&
+    // live mic active
     !isMuted &&
     status === "active" &&
     !actedAloneRef.current &&
@@ -1557,8 +1598,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         }
         analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.6;
         sourceNode = ctx.createMediaStreamSource(s);
         sourceNode.connect(analyser);
+        setMicAnalyser(analyser);
         const buf = new Float32Array(analyser.fftSize);
 
         const detector = createBargeInDetector({ threshold: 0.06, minMs: 300 });
@@ -1567,7 +1610,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
         let floorSet = false;
 
         timer = window.setInterval(() => {
-          if (!analyser) return;
+          if (!analyser || !isSpeakingRef.current) return;
           analyser.getFloatTimeDomainData(buf);
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
@@ -1585,7 +1628,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             detector.setEchoFloor(echoFloorFrom(openingLevels));
           }
 
-          if (detector.push(level, tMs)) {
+          if (detector.push(level, tMs)) { /* keep stream alive
             if (timer !== null) {
               window.clearInterval(timer);
               timer = null;
@@ -1596,6 +1639,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             } catch {}
             stream?.getTracks().forEach((t) => t.stop());
             ctx?.close().catch(() => {});
+      setMicAnalyser(null); */
+            detector.reset();
             bargeInHandlerRef.current();
           }
         }, 50);
@@ -1613,6 +1658,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       } catch {}
       stream?.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
+      setMicAnalyser(null);
     };
   }, [bargeInActive]);
 
@@ -2279,7 +2325,83 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
 
             </div>
 
-            {/* Live Voice Recording Pill (Hands-Free Live Voice Conversation) */}
+            {/* User Speaking Station: Google Gemini Butterfly Waveform Bar */}
+            <div
+              data-testid="user-voice-station"
+              className="self-center flex flex-col items-center justify-center mb-1 shrink-0 z-20 w-full max-w-[420px] px-3"
+            >
+              <div className="relative flex items-center justify-center">
+                <GeminiWaveformBar
+                  className="w-full max-w-[360px]"
+                  state={computedOrbState}
+                  height={28}
+                  analyser={micAnalyser}
+                  muted={isMuted}
+                  interrupted={isInterruptedAnim}
+                  interimTranscript={interimTranscript}
+                  onToggleMic={() => setIsMuted(!isMuted)}
+                  onOrbClick={() => {
+                    if (isSpeaking) {
+                      bargeInHandlerRef.current();
+                    } else {
+                      toggleSpeechRecognition();
+                    }
+                  }}
+                />
+              </div>
+
+              {/* Status Hint or Live Transcription Pill */}
+              {isMuted ? (
+                <button
+                  type="button"
+                  onClick={() => setIsMuted(false)}
+                  className="mt-1 inline-flex items-center space-x-1.5 text-xs text-gray-400 hover:text-white bg-black/60 border border-white/10 hover:border-white/20 rounded-full px-3.5 py-1 transition cursor-pointer"
+                  title="Unmute microphone"
+                >
+                  <MicOff className="h-3 w-3 text-red-400" />
+                  <span>Microphone Muted • Tap to unmute</span>
+                </button>
+              ) : isListening ? (
+                <div className="mt-1 flex items-center space-x-2.5 bg-black/85 border border-[#00a884] rounded-full px-4 py-1.5 backdrop-blur-md shadow-2xl z-20 text-xs text-[#8cc7ad] animate-in fade-in max-w-[90%]">
+                  <span className="flex h-2.5 w-2.5 relative shrink-0">
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-[#5fae8c] opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#00a884]"></span>
+                  </span>
+                  <span className="font-bold shrink-0">Live:</span>
+                  <span className="text-white italic truncate max-w-[280px]">
+                    {interimTranscript || "Listening"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={toggleSpeechRecognition}
+                    className="ml-2 text-xs text-gray-400 hover:text-white px-2.5 min-h-6 rounded bg-white/10 shrink-0 cursor-pointer"
+                    aria-label="Mute microphone"
+                  >
+                    Mute
+                  </button>
+                </div>
+              ) : isSpeaking ? (
+                <button
+                  type="button"
+                  onClick={() => bargeInHandlerRef.current()}
+                  className="mt-1 text-[11px] font-medium text-[#8cc7ad] hover:text-white bg-black/60 border border-[#00a884]/40 hover:border-[#00a884] rounded-full px-3 py-1 flex items-center space-x-1.5 transition cursor-pointer shadow-lg"
+                  title="Click to interrupt Mum"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#00a884] animate-ping" />
+                  <span>Listening • Tap wave or Space to interrupt</span>
+                </button>
+              ) : isLoading ? (
+                <div className="mt-1 text-[11px] font-medium text-[#8cc7ad] flex items-center space-x-1.5 bg-black/40 border border-[#00a884]/30 rounded-full px-3 py-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#00a884] animate-pulse" />
+                  <span>Listening to you...</span>
+                </div>
+              ) : (
+                <div className="mt-1 text-[10px] text-gray-400/80 font-medium">
+                  Gemini Voice Station • Tap to speak
+                </div>
+              )}
+            </div>
+            {/* legacy live pill block
             {isListening && (
               <div className="self-center flex items-center space-x-2.5 bg-black/85 border border-[#00a884] rounded-full px-4 py-2 backdrop-blur-md shadow-2xl z-20 text-xs text-[#8cc7ad] animate-in fade-in max-w-[90%] mb-1 shrink-0">
                 <span className="flex h-3 w-3 relative shrink-0">
@@ -2301,6 +2423,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
               </div>
             )}
 
+            */}
             {/* Bottom Floating Control Dock (1:1 with Screenshot 2) */}
             <div
               data-testid="call-controls"
