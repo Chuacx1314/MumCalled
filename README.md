@@ -7,7 +7,7 @@
 
 ## 🌐 Live Deployment
 
-- **Frontend (Cloudflare Workers Static Assets)**: https://mumcalled.chuachenxi7.workers.dev
+- **Frontend (Cloudflare Workers + Custom Domain)**: https://mum.tim1152.site/ (Fallback `workers.dev`: https://mumcalled.chuachenxi7.workers.dev)
 - **Backend API (Render)**: https://hackai-backend-9ltl.onrender.com (Swagger Docs: [`/docs`](https://hackai-backend-9ltl.onrender.com/docs))
 
 > Note: The backend runs on Render's free tier and may take ~30–50 seconds to wake up on the first request after 15 minutes of inactivity.
