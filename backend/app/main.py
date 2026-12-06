@@ -10,13 +10,14 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# CORS Middleware (allowing frontend development, preview hosts, and Cloudflare Pages)
+# CORS Middleware (allowing frontend development, preview hosts, and Cloudflare Workers)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_private_network=True,
 )
 
 # Register API Routers

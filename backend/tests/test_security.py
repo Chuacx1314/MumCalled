@@ -160,3 +160,18 @@ def test_rate_limiter_blocks_rapid_bursts():
         assert burst_resp.status_code == 429
         assert "Rate limit exceeded" in burst_resp.json()["detail"]
 
+
+def test_cors_preflight_allows_private_network_and_security_header():
+    resp = client.options(
+        "/api/chat/turn",
+        headers={
+            "Origin": "https://mumcalled.chuachenxi7.workers.dev",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-app-security-token",
+            "Access-Control-Request-Private-Network": "true",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-private-network") == "true"
+
+
