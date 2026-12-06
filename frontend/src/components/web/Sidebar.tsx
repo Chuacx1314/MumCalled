@@ -9,6 +9,7 @@ import {
   WdsLock,
   WdsReadCheck,
 } from "./WhatsAppIcons";
+import { stripAudioTags } from "../../utils/audioTags";
 
 export interface Conversation {
   id: string;
@@ -222,7 +223,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           {conv.lastSender === "user" && (
                             <WdsReadCheck size={16} className="text-[#53bdeb] mr-1 shrink-0 inline" />
                           )}
-                          <span className="truncate">{conv.lastMessage}</span>
+                          <span className="truncate">
+                            {conv.lastSender === "user" ? conv.lastMessage : stripAudioTags(conv.lastMessage)}
+                          </span>
                         </span>
                       )}
                     </div>

@@ -93,4 +93,22 @@ describe("Sidebar filter chips (SID-05..06)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unread" }));
     expect(screen.getByText("No unread chats")).toBeTruthy();
   });
+
+  it("strips leaked audio and tool-directive tags from Mum preview messages", () => {
+    render(
+      <Sidebar
+        conversations={[
+          {
+            ...conversations[0],
+            lastMessage: "[set_mood: panicked] [gasps] Ah boy! Help mummy! Ref [A1234]",
+            lastSender: "mum",
+          },
+        ]}
+        activeId="mum"
+        onSelect={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Ah boy! Help mummy! Ref [A1234]")).toBeTruthy();
+    expect(screen.queryByText(/set_mood|gasps/)).toBeNull();
+  });
 });

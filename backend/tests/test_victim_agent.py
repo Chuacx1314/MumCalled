@@ -133,3 +133,72 @@ async def test_victim_agent_llm_failure_gives_neutral_line(fake_llm):
 
     assert "line bad, say again" in turn_resp.reply.lower()
     assert turn_resp.events == []
+
+
+@pytest.mark.asyncio
+async def test_victim_agent_strips_and_applies_inline_set_mood_directive(fake_llm):
+    scenario = scenario_service.get_scenario("pos_laju_fpx")
+    assert scenario is not None
+
+    call_state = CallState(
+        call_id="test_call_05",
+        scenario_id="pos_laju_fpx",
+        disclosed_facts=[],
+        actions_taken=[],
+        money_lost=4850.0,
+        frozen=False,
+        ended=False,
+        mood="panicked",
+    )
+
+    fake_llm.set_responses([
+        "[set_mood: anxious] Ah boy! You there ah? Aiyo, mummy so scared... the money, RM4,850 gone already!"
+    ])
+
+    turn_resp = await VictimAgent.process_call_turn(
+        call_state=call_state,
+        scenario=scenario,
+        user_message="Mum calm down, I am here.",
+        conversation_history=[],
+        t_ms=5000,
+    )
+
+    assert turn_resp.reply == "Ah boy! You there ah? Aiyo, mummy so scared... the money, RM4,850 gone already!"
+    assert "[set_mood" not in turn_resp.reply
+    assert call_state.mood == "anxious"
+
+
+@pytest.mark.asyncio
+async def test_victim_agent_strips_inline_tool_directives_even_with_native_tools(fake_llm):
+    scenario = scenario_service.get_scenario("pos_laju_fpx")
+    assert scenario is not None
+
+    call_state = CallState(
+        call_id="test_call_06",
+        scenario_id="pos_laju_fpx",
+        disclosed_facts=[],
+        actions_taken=[],
+        money_lost=4850.0,
+        frozen=False,
+        ended=False,
+        mood="panicked",
+    )
+
+    fake_llm.set_responses([
+        ToolCallList(
+            [ToolCall(name="set_mood", arguments={"mood": "calmer"})],
+            text='[set_mood(mood="calmer")] [reveal_fact: fact_tac_disclosed] [gasps] Okay boy, I typed the 6-digit TAC.'
+        )
+    ])
+
+    turn_resp = await VictimAgent.process_call_turn(
+        call_state=call_state,
+        scenario=scenario,
+        user_message="Tell me what happened.",
+        conversation_history=[],
+        t_ms=6000,
+    )
+
+    assert turn_resp.reply == "[gasps] Okay boy, I typed the 6-digit TAC."
+    assert call_state.mood == "calmer"
+    assert "fact_tac_disclosed" in call_state.disclosed_facts

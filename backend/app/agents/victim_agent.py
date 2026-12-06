@@ -7,6 +7,17 @@ from app.schemas.call import CallState, CallEvent, CallTurnResponse
 from app.schemas.chat import ChatMessage, ChatTurnResponse
 from app.services.llm_client import LLMClient, ToolCall, ToolCallList
 
+TOOL_DIRECTIVE_RE = re.compile(
+    r"\[(?P<name>set_mood|reveal_fact|send_sms|end_call|take_action)"
+    r"(?:\s*(?::|=)\s*(?P<colon_arg>[^\]]+)|\s*\((?P<paren_arg>[^)]*)\))?\s*\]",
+    re.IGNORECASE,
+)
+LEADING_BARE_TOOL_RE = re.compile(
+    r"^\s*(?P<name>set_mood|reveal_fact|send_sms|end_call|take_action)"
+    r"(?:\s*(?::|=)\s*(?P<colon_arg>[^\n]+)|\s*\((?P<paren_arg>[^)]*)\))\s*[:\-]?\s*",
+    re.IGNORECASE,
+)
+
 MUM_TOOLS = [
     {
         "type": "function",
@@ -167,6 +178,59 @@ Your current mood is: {getattr(call_state, "mood", "panicked")}
 {actions_summary}
 """
 
+    @staticmethod
+    def _parse_inline_tool_arg(name: str, raw_arg: Optional[str]) -> Dict[str, Any]:
+        if not raw_arg:
+            return {"reason": "Call ended"} if name == "end_call" else {}
+        arg_str = raw_arg.strip()
+        key_map = {
+            "set_mood": "mood",
+            "reveal_fact": "fact_id",
+            "send_sms": "evidence_id",
+            "end_call": "reason",
+            "take_action": "action_id",
+        }
+        target_key = key_map.get(name, "value")
+        # Handle key=value or key: value forms like mood="panicked"
+        m = re.match(r"^(?:mood|fact_id|evidence_id|reason|action_id)\s*[:=]\s*(.+)$", arg_str, flags=re.IGNORECASE)
+        if m:
+            arg_str = m.group(1).strip()
+        arg_str = arg_str.strip().strip('"\'“”‘’')
+        if not arg_str:
+            return {"reason": "Call ended"} if name == "end_call" else {}
+        return {target_key: arg_str}
+
+    @classmethod
+    def _extract_and_strip_inline_directives(
+        cls,
+        reply_text: str,
+        existing_tools: List[ToolCall],
+    ) -> Tuple[str, List[ToolCall]]:
+        if not reply_text:
+            return reply_text, []
+
+        extracted: List[ToolCall] = []
+        existing_names = {tc.name for tc in existing_tools}
+
+        def _record(name_raw: str, raw_arg: Optional[str]) -> None:
+            name = name_raw.lower()
+            args = cls._parse_inline_tool_arg(name, raw_arg)
+            if name not in existing_names and not any(t.name == name for t in extracted):
+                extracted.append(ToolCall(name=name, arguments=args))
+
+        def _repl_bracket(match: re.Match) -> str:
+            _record(match.group("name"), match.group("colon_arg") or match.group("paren_arg"))
+            return " "
+
+        cleaned = TOOL_DIRECTIVE_RE.sub(_repl_bracket, reply_text)
+        m_bare = LEADING_BARE_TOOL_RE.match(cleaned)
+        if m_bare:
+            _record(m_bare.group("name"), m_bare.group("colon_arg") or m_bare.group("paren_arg"))
+            cleaned = cleaned[m_bare.end():]
+
+        cleaned = re.sub(r" {2,}", " ", cleaned).strip()
+        return cleaned, extracted
+
     @classmethod
     async def process_call_turn(
         cls,
@@ -273,6 +337,11 @@ Your current mood is: {getattr(call_state, "mood", "panicked")}
             else:
                 reply_text = cleaned
 
+        if reply_text:
+            reply_text, inline_tools = cls._extract_and_strip_inline_directives(reply_text, tool_calls)
+            if inline_tools:
+                tool_calls.extend(inline_tools)
+
         if not reply_text and tool_calls:
             # Update mood and refresh system prompt before fallback speech generation
             for tc in tool_calls:
@@ -319,6 +388,8 @@ Your current mood is: {getattr(call_state, "mood", "panicked")}
                     reply_text = follow_res
                 elif getattr(follow_res, "text", None):
                     reply_text = follow_res.text
+                if reply_text:
+                    reply_text, _ = cls._extract_and_strip_inline_directives(reply_text, tool_calls)
             except Exception:
                 pass
 
