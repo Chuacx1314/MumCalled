@@ -262,8 +262,20 @@ export interface LLMTestResponse {
 
 export async function testLLMConnection(): Promise<LLMTestResponse> {
   try {
-    const res = await fetch(`${API_BASE}/api/llm/test`, { method: "POST" });
-    return await res.json();
+    const res = await fetch(`${API_BASE}/api/llm/test`, {
+      method: "POST",
+      headers: getHeaders(),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        success: false,
+        provider: data?.provider || "unknown",
+        model: data?.model || "unknown",
+        error: data?.error || data?.detail || `Backend returned HTTP ${res.status}`,
+      };
+    }
+    return data;
   } catch (err: any) {
     return {
       success: false,

@@ -11,6 +11,7 @@ import {
   Lock,
 } from "lucide-react";
 import {
+  API_BASE,
   checkBackendHealth,
   testLLMConnection,
   fetchPrivacyDemo,
@@ -686,7 +687,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {backendStatus ? (
                 <span className="inline-flex items-center space-x-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#8cc7ad]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#5fae8c]"></span>
-                  <span>Connected (Port 8000)</span>
+                  <span>{API_BASE.includes("127.0.0.1") || API_BASE.includes("localhost") ? "Connected (Port 8000)" : "Connected"}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center space-x-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#d8bd86]">
@@ -697,7 +698,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <p className="mt-2 text-[11px] text-gray-400">
               Stateless Zero-DB API active at{" "}
-              <code className="text-[#00a884]">http://127.0.0.1:8000</code>.
+              <code className="text-[#00a884]">{API_BASE}</code>.
             </p>
           </div>
         </div>
