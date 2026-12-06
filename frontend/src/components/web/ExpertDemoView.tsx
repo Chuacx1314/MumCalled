@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
-  fetchExpertScript,
   type CallEventItem,
   type ExpertStep,
   type ExpertToolType,
 } from "../../services/api";
+import { loadExpertScriptDeduped } from "../../utils/expertScriptLoader";
 import { audioManager } from "../../utils/audioEffects";
 import { createSpeechQueue, type SpeechQueue } from "../../utils/speechQueue";
 import {
@@ -315,7 +315,7 @@ export function ExpertDemoView({
     stepMessagesAddedRef.current.clear();
     mumMessagesAddedRef.current.clear();
 
-    fetchExpertScript(scenarioId, helperTimelineRef.current)
+    loadExpertScriptDeduped(scenarioId, helperTimelineRef.current)
       .then((data) => {
         if (active && data?.steps) {
           dispatch({ type: "load", steps: data.steps });

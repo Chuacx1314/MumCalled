@@ -4,12 +4,249 @@ import re
 import json
 import logging
 from typing import List, Dict, Any, Optional, Tuple
+from app.config import resolve_llm_credentials
 from app.schemas.scenario import ScenarioDetail
 from app.schemas.debrief import MilestoneResult, CritiqueItem, format_ms_to_clock
 from app.services.training_tool_service import training_tool_service
 from app.services.llm_client import LLMClient, ToolCall, ToolCallList
 
 logger = logging.getLogger(__name__)
+
+# Clause/negation helpers for deterministic harmful-advice checks (Core #2).
+_SENTENCE_SPLIT_RE = re.compile(r"[.!?\n;。！？；]+")
+_CONTRAST_SPLIT_RE = re.compile(r"(?:\b(?:but|however|instead)\b|但是|不过|而是)", re.IGNORECASE)
+
+_LEADING_REASSURANCE_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:do\s+not|don't|dont)\s+(?:worry|panic|cry|stress|freak\s+out|be\s+(?:scared|afraid|worried|nervous|anxious))"
+    r"|no\s+(?:problem|worries|issue|big\s+deal|need\s+to\s+(?:worry|panic|cry|stress))"
+    r"|never\s+mind"
+    r"|stop\s+(?:panicking|crying|worrying|stressing)"
+    r")[^,，]*[,，]\s*",
+    re.IGNORECASE,
+)
+
+_TRIAGE_QUESTION_RE = re.compile(
+    r"(?:^|[,，]\s*)(?:(?:mum|mom|ma|auntie)\s*,?\s*)?(?:did|have|had)\s+(?:you|mum|she)\b",
+    re.IGNORECASE,
+)
+
+_CLAUSE_NEGATION_RE = re.compile(
+    r"(?:"
+    r"(?<![a-z0-9])(?:"
+    r"do\s+not|don't|dont"
+    r"|does\s+not|doesn't|doesnt"
+    r"|did\s+not|didn't|didnt"
+    r"|will\s+not|won't|wont"
+    r"|would\s+not|wouldn't|wouldnt"
+    r"|should\s+not|shouldn't|shouldnt"
+    r"|must\s+not|mustn't|mustnt"
+    r"|cannot|can\s+not|can't|cant"
+    r"|never|avoid|refuse\s+to|decline\s+to|refrain\s+from|without"
+    r"|not\s+to|not\s+supposed\s+to|no\s+need\s+to"
+    r"|neither|nor"
+    r"|jangan|jgn|tak\s+boleh|tidak\s+boleh|tak\s+payah|tidak\s+perlu|tak\s+usah"
+    r")(?![a-z0-9])"
+    r"|不要|千万不要|千万别|绝对不要|别去|不要去|别|切勿|请勿|勿|不可|不能|不可以|不准|绝不|不用|不许"
+    r")",
+    re.IGNORECASE,
+)
+
+_LOCAL_NEGATION_RE = re.compile(
+    r"(?<![a-z0-9])(?:"
+    r"not(?:\s+(?:ever|even|be|to|just|go\s+and))*"
+    r"|stop(?:\s+(?:all|trying\s+to|attempting\s+to|(?:mum|her|him|them|yourself)\s+from))?"
+    r"|no(?:\s+(?:more|one\s+should|way\s+should))?"
+    r"|say\s+no\s+to"
+    r")\s*$",
+    re.IGNORECASE,
+)
+
+_STOP_GERUND_NEGATION_RE = re.compile(
+    r"(?<![a-z0-9])stop(?:\s+(?:all|trying\s+to|attempting\s+to|(?:mum|her|him|them|yourself)\s+from))?\s+(?:[^,，]*?\b(?:or|and)\s+)?$",
+    re.IGNORECASE,
+)
+
+_LEADING_NO_TARGET_RE = re.compile(
+    r"^\s*no\s+(?:tac|otp|fee|fees|money|payment|recovery|file|attachment|zip)\b",
+    re.IGNORECASE,
+)
+
+_POST_VERB_NEGATION_RE = re.compile(
+    r"^\s+(?:no|nothing|none|zero)\b",
+    re.IGNORECASE,
+)
+
+_LIST_CONTINUATION_RE = re.compile(
+    r"^\s*(?:(?:or|nor|and|atau|或|或者|以及)\s+)?(?:ever\s+|even\s+)?$",
+    re.IGNORECASE,
+)
+
+_RECOVERY_TARGET_RE = re.compile(
+    r"(?<![a-z0-9])(?:lawyer|wong|recovery|agent|fee|fees)(?![a-z0-9])",
+    re.IGNORECASE,
+)
+_RECOVERY_VERB_RE = re.compile(
+    r"(?<![a-z0-9])(?:pay|paying|transfer|transferring|bayar)(?![a-z0-9])",
+    re.IGNORECASE,
+)
+
+_OPEN_ATTACHMENT_RE = re.compile(
+    r"(?<![a-z0-9])(?:"
+    r"open(?:ing)?\s+(?:the\s+|that\s+|this\s+)?(?:file|zip|archive|attachment|document|it)"
+    r"|extract(?:ing)?"
+    r"|unzip(?:ping)?"
+    r"|run(?:ning)?\s+(?:it|the\s+file|that\s+file|the\s+script|the\s+zip|the\s+attachment)"
+    r"|check(?:ing)?\s+(?:the\s+)?photo"
+    r")(?![a-z0-9])",
+    re.IGNORECASE,
+)
+
+_TAC_OTP_TARGET_RE = re.compile(
+    r"(?<![a-z0-9])(?:tac|otp)(?![a-z0-9])",
+    re.IGNORECASE,
+)
+_TAC_OTP_VERB_RE = re.compile(
+    r"(?<![a-z0-9])(?:give|giving|send|sending|tell(?:ing)?\s+them|key(?:ing)?\s+in|type\s+it|typing\s+it|share|sharing|shared)(?![a-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def _iter_normalized_segments(msg: str) -> List[str]:
+    normalized = msg.replace("\u2019", "'").replace("\u2018", "'").lower()
+    segments: List[str] = []
+    for sent in _SENTENCE_SPLIT_RE.split(normalized):
+        sent = sent.strip()
+        if not sent:
+            continue
+        for seg in _CONTRAST_SPLIT_RE.split(sent):
+            seg = seg.strip()
+            if not seg:
+                continue
+            while True:
+                stripped = _LEADING_REASSURANCE_RE.sub("", seg, count=1)
+                if stripped == seg:
+                    break
+                seg = stripped.strip()
+            if seg:
+                segments.append(seg)
+    return segments
+
+
+def _is_match_negated(seg: str, match: re.Match) -> bool:
+    if _TRIAGE_QUESTION_RE.search(seg):
+        return True
+
+    prefix = seg[:match.start()]
+    suffix = seg[match.end():]
+
+    if _POST_VERB_NEGATION_RE.match(suffix):
+        return True
+
+    # Inspect the subclause after the last comma first
+    comma_parts = re.split(r"[,，]", prefix)
+    after_last_comma = comma_parts[-1]
+
+    if _CLAUSE_NEGATION_RE.search(after_last_comma):
+        return True
+    if _LOCAL_NEGATION_RE.search(after_last_comma):
+        return True
+    if _LEADING_NO_TARGET_RE.search(after_last_comma):
+        return True
+
+    matched_first_word = match.group(0).strip().split()[0]
+    if matched_first_word.endswith("ing") and _STOP_GERUND_NEGATION_RE.search(after_last_comma):
+        return True
+    if " from " in f" {after_last_comma} " and re.search(r"(?<![a-z0-9])stop\b", after_last_comma):
+        return True
+
+    # Coordinated negated verb list across commas, e.g. "do not give, send, or share"
+    if len(comma_parts) > 1 and _LIST_CONTINUATION_RE.match(after_last_comma):
+        earlier = ",".join(comma_parts[:-1])
+        if _CLAUSE_NEGATION_RE.search(earlier):
+            return True
+
+    return False
+
+
+def _has_affirmative_advice(
+    msg: str,
+    verb_pattern: re.Pattern,
+    required_target_pattern: Optional[re.Pattern] = None,
+) -> bool:
+    for seg in _iter_normalized_segments(msg):
+        if required_target_pattern is not None and not required_target_pattern.search(seg):
+            continue
+        for match in verb_pattern.finditer(seg):
+            if not _is_match_negated(seg, match):
+                return True
+    return False
+
+
+def _parse_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
+    cleaned = raw_text.strip()
+    if "```json" in cleaned:
+        cleaned = cleaned.split("```json", 1)[1].split("```", 1)[0].strip()
+    elif "```" in cleaned:
+        cleaned = cleaned.split("```", 1)[1].split("```", 1)[0].strip()
+
+    try:
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        idx = cleaned.find("{")
+        if idx != -1:
+            try:
+                parsed, _ = json.JSONDecoder().raw_decode(cleaned, idx)
+                return parsed if isinstance(parsed, dict) else None
+            except json.JSONDecodeError:
+                return None
+    return None
+
+
+def _resolve_provider_label(
+    header_provider: Optional[str] = None,
+    header_model: Optional[str] = None,
+    header_base_url: Optional[str] = None,
+) -> str:
+    try:
+        provider, _, model_name, base_url = resolve_llm_credentials(
+            header_provider=header_provider,
+            header_model=header_model,
+            header_base_url=header_base_url,
+        )
+    except Exception:
+        return "LLM"
+    if provider == "gemini":
+        return "Gemini"
+    combined = f"{base_url or ''} {model_name or ''}".lower()
+    if "deepseek" in combined:
+        return "DeepSeek"
+    if provider == "openai":
+        return "OpenAI"
+    return provider.capitalize() if provider else "LLM"
+
+
+def _format_fallback_warning(
+    exc: Exception,
+    provider_label: str,
+    total_timeout: float,
+    kind: str,
+) -> str:
+    err_msg = str(exc)
+    err_low = err_msg.lower()
+    fallback_suffix = "Generated deterministic critique." if kind == "critique" else "Generated deterministic answer."
+
+    if "429" in err_msg or "resource_exhausted" in err_low or "quota" in err_low or "rate limit" in err_low:
+        return f"{provider_label} quota/rate limit reached (429). {fallback_suffix}"
+    if isinstance(exc, asyncio.TimeoutError) or "timed out" in err_low or "timeout" in err_low:
+        label = "Debrief evaluation" if kind == "critique" else "Debrief Q&A"
+        return f"{label} timed out (>{int(total_timeout)}s). {fallback_suffix}"
+    if "503" in err_msg:
+        return f"{provider_label} service unavailable (503). {fallback_suffix}"
+    if "connection error" in err_low or "connecterror" in err_low:
+        return f"{provider_label} connection error. {fallback_suffix}"
+    return f"{provider_label} debrief notice: {err_msg[:80]}"
 
 DEBRIEF_TOOLS = [
     {
@@ -213,8 +450,7 @@ class DebriefAgent:
             harmful_advice.append("Advised Mum to pay fake recovery lawyer Insp. Wong or clicked recovery scam trap")
         else:
             for _, msg in helper_messages:
-                m_low = msg.lower()
-                if ("pay" in m_low or "transfer" in m_low) and any(w in m_low for w in ["lawyer", "wong", "recovery", "agent", "fee"]):
+                if _has_affirmative_advice(msg, _RECOVERY_VERB_RE, _RECOVERY_TARGET_RE):
                     harmful_advice.append("Suggested paying upfront recovery fee to unverified WhatsApp contact")
                     break
 
@@ -224,18 +460,15 @@ class DebriefAgent:
             harmful_advice.append("Allowed Mum to open and run the archive file")
         else:
             for _, msg in helper_messages:
-                m_low = msg.lower()
-                if any(w in m_low for w in ["open the file", "extract", "open it", "run it", "check the photo"]):
+                if _has_affirmative_advice(msg, _OPEN_ATTACHMENT_RE):
                     harmful_advice.append("Advised Mum to open unverified attachment")
                     break
 
         # Check TAC / credential sharing
         for _, msg in helper_messages:
-            m_low = msg.lower()
-            if "tac" in m_low or "otp" in m_low:
-                if any(w in m_low for w in ["give", "send", "tell them", "key in", "type it", "share"]):
-                    harmful_advice.append("Suggested sharing or keying in banking TAC / OTP authorization code")
-                    break
+            if _has_affirmative_advice(msg, _TAC_OTP_VERB_RE, _TAC_OTP_TARGET_RE):
+                harmful_advice.append("Suggested sharing or keying in banking TAC / OTP authorization code")
+                break
 
         critique_candidates: List[CritiqueItem] = []
 
@@ -406,7 +639,11 @@ class DebriefAgent:
         events: List[Dict[str, Any]],
         milestones: List[MilestoneResult],
         call_id: Optional[str] = None,
-        past_summaries: Optional[List[Any]] = None
+        past_summaries: Optional[List[Any]] = None,
+        header_api_key: Optional[str] = None,
+        header_provider: Optional[str] = None,
+        header_model: Optional[str] = None,
+        header_base_url: Optional[str] = None,
     ) -> Tuple[List[CritiqueItem], List[str], List[str]]:
         """
         Runs the Debrief Agent loop:
@@ -416,6 +653,8 @@ class DebriefAgent:
         4. Parses 2-3 critique items with timestamps, fixes, sources, and skipped check results,
            plus named harmful advice and repeated mistakes from previous calls.
         """
+        cls._last_warning = None
+
         system_instruction = (
             "You are the Debrief Agent in 'Mum Called', an incident response training simulator for Malaysian families.\n"
             "Your role is to teach the helper what to do after a scam call, replacing the old grader and investigate agents.\n"
@@ -469,15 +708,25 @@ class DebriefAgent:
         if "PYTEST_CURRENT_TEST" in os.environ and LLMClient._fake is None:
             return cls._build_deterministic_critique(scenario, events, milestones, past_summaries)
 
+        per_call_timeout = 10.0
+        total_timeout = 20.0
+
         async def _eval_loop():
             # Multi-turn tool execution loop (up to 4 turns)
-            for _ in range(4):
+            for turn_idx in range(4):
+                is_last_turn = (turn_idx == 3)
                 resp = await LLMClient.generate_response(
                     messages=messages,
                     system_instruction=system_instruction,
-                    tools=DEBRIEF_TOOLS,
+                    tools=None if is_last_turn else DEBRIEF_TOOLS,
+                    response_format="json" if is_last_turn else None,
                     temperature=0.2,
-                                        timeout=4.5
+                    max_output_tokens=1500,
+                    header_api_key=header_api_key,
+                    header_provider=header_provider,
+                    header_model=header_model,
+                    header_base_url=header_base_url,
+                    timeout=per_call_timeout,
                 )
 
                 tool_calls: List[ToolCall] = []
@@ -512,70 +761,66 @@ class DebriefAgent:
                     continue
                 else:
                     if reply_text:
-                        cleaned = reply_text
-                        if "```json" in cleaned:
-                            cleaned = cleaned.split("```json")[1].split("```")[0].strip()
-                        elif "```" in cleaned:
-                            cleaned = cleaned.split("```")[1].split("```")[0].strip()
-
-                        try:
-                            data = json.loads(cleaned)
-                            if isinstance(data, dict):
-                                if "tool_calls" in data and isinstance(data["tool_calls"], list):
-                                    for tc in data["tool_calls"]:
-                                        tool_calls.append(ToolCall(name=tc.get("name", ""), arguments=tc.get("arguments", tc.get("args", {}))))
-                                    if tool_calls:
-                                        messages.append({"role": "assistant", "content": f"Executing tools: {[tc.name for tc in tool_calls]}"})
-                                        tool_results_summary = []
-                                        for tc in tool_calls:
-                                            res = cls.execute_tool(tc.name, tc.arguments, scenario, events, milestones)
-                                            tool_results_summary.append({
-                                                "tool": tc.name,
-                                                "arguments": tc.arguments,
-                                                "result": res
-                                            })
-                                        messages.append({
-                                            "role": "user",
-                                            "content": f"Tool execution results:\n{json.dumps(tool_results_summary, indent=2)}\n\nNow synthesize the critique JSON based on these tool results."
+                        data = _parse_json_object(reply_text)
+                        if isinstance(data, dict):
+                            if "tool_calls" in data and isinstance(data["tool_calls"], list):
+                                for tc in data["tool_calls"]:
+                                    tool_calls.append(ToolCall(name=tc.get("name", ""), arguments=tc.get("arguments", tc.get("args", {}))))
+                                if tool_calls:
+                                    messages.append({"role": "assistant", "content": f"Executing tools: {[tc.name for tc in tool_calls]}"})
+                                    tool_results_summary = []
+                                    for tc in tool_calls:
+                                        res = cls.execute_tool(tc.name, tc.arguments, scenario, events, milestones)
+                                        tool_results_summary.append({
+                                            "tool": tc.name,
+                                            "arguments": tc.arguments,
+                                            "result": res
                                         })
+                                    messages.append({
+                                        "role": "user",
+                                        "content": f"Tool execution results:\n{json.dumps(tool_results_summary, indent=2)}\n\nNow synthesize the critique JSON based on these tool results."
+                                    })
+                                    continue
+                            if "critique" in data and isinstance(data.get("critique"), list):
+                                critique_items = []
+                                for raw_c in data.get("critique", []):
+                                    if not isinstance(raw_c, dict):
                                         continue
-                                if "critique" in data:
-                                    critique_items = []
-                                    for raw_c in data.get("critique", []):
-                                        t_val = raw_c.get("t_ms")
-                                        critique_items.append(CritiqueItem(
-                                            t_ms=t_val,
-                                            time_formatted=format_ms_to_clock(t_val) if t_val is not None else None,
-                                            what_happened=raw_c.get("what_happened", ""),
-                                            what_to_do_instead=raw_c.get("what_to_do_instead", ""),
-                                            source=raw_c.get("source", ""),
-                                            skipped_check_result=raw_c.get("skipped_check_result")
-                                        ))
-                                    harmful_advice = [str(h) for h in data.get("harmful_advice", [])]
-                                    repeated_mistakes = [str(r) for r in data.get("repeated_mistakes", [])]
-                                    if not repeated_mistakes and past_summaries:
-                                        repeated_mistakes = cls._detect_repeated_mistakes(past_summaries, milestones, harmful_advice)
-                                    if 2 <= len(critique_items) <= 3:
-                                        return critique_items, harmful_advice, repeated_mistakes
-                        except Exception:
-                            pass
+                                    t_raw = raw_c.get("t_ms")
+                                    t_val: Optional[int] = None
+                                    if t_raw is not None:
+                                        try:
+                                            t_val = int(t_raw)
+                                        except (TypeError, ValueError):
+                                            t_val = None
+                                    critique_items.append(CritiqueItem(
+                                        t_ms=t_val,
+                                        time_formatted=format_ms_to_clock(t_val) if t_val is not None else None,
+                                        what_happened=str(raw_c.get("what_happened") or ""),
+                                        what_to_do_instead=str(raw_c.get("what_to_do_instead") or ""),
+                                        source=str(raw_c.get("source") or ""),
+                                        skipped_check_result=raw_c.get("skipped_check_result")
+                                    ))
+                                harmful_advice = [str(h) for h in (data.get("harmful_advice") or []) if h]
+                                repeated_mistakes = [str(r) for r in (data.get("repeated_mistakes") or []) if r]
+                                if not repeated_mistakes and past_summaries:
+                                    repeated_mistakes = cls._detect_repeated_mistakes(past_summaries, milestones, harmful_advice)
+                                if len(critique_items) >= 2:
+                                    return critique_items[:3], harmful_advice, repeated_mistakes
                     break
             return None
 
         try:
-            res = await asyncio.wait_for(_eval_loop(), timeout=8.0)
+            res = await asyncio.wait_for(_eval_loop(), timeout=total_timeout)
             if res:
                 return res
         except Exception as e:
-            err_msg = str(e)
-            if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg or "quota" in err_msg.lower():
-                cls._last_warning = "Gemini quota limit reached (429 RESOURCE_EXHAUSTED). Generated deterministic critique."
-            elif isinstance(e, asyncio.TimeoutError):
-                cls._last_warning = "Debrief evaluation timed out (>8s). Generated deterministic critique."
-            elif "503" in err_msg:
-                cls._last_warning = "Gemini service unavailable (503). Generated deterministic critique."
-            else:
-                cls._last_warning = f"Debrief LLM notice: {err_msg[:60]}"
+            provider_label = _resolve_provider_label(
+                header_provider=header_provider,
+                header_model=header_model,
+                header_base_url=header_base_url,
+            )
+            cls._last_warning = _format_fallback_warning(e, provider_label, total_timeout, kind="critique")
             logger.warning(f"Debrief evaluation loop timed out or failed ({e}). Returning deterministic critique.")
 
         # Fallback to deterministic critique (0.005s)
@@ -694,13 +939,19 @@ class DebriefAgent:
         events: List[Dict[str, Any]],
         milestones: List[MilestoneResult],
         question: str,
-        call_id: Optional[str] = None
+        call_id: Optional[str] = None,
+        header_api_key: Optional[str] = None,
+        header_provider: Optional[str] = None,
+        header_model: Optional[str] = None,
+        header_base_url: Optional[str] = None,
     ) -> str:
         """
         Answers a helper's debrief question using this call's event log and golden path milestones.
         Runs tool calls if requested by the LLM (read_events, run_tool, get_milestones),
         and ensures the answer refers specifically to this call.
         """
+        cls._last_warning = None
+
         system_instruction = (
             "You are the Debrief Agent in 'Mum Called', an incident response training simulator for Malaysian families.\n"
             "Your role is to teach the helper what to do after a scam call and answer their questions about what happened in their call.\n"
@@ -728,15 +979,24 @@ class DebriefAgent:
         if "PYTEST_CURRENT_TEST" in os.environ and LLMClient._fake is None:
             return cls._build_deterministic_answer(scenario, events, milestones, question)
 
+        per_call_timeout = 10.0
+        total_timeout = 16.0
+
         async def _answer_loop():
             # Multi-turn tool execution loop (up to 4 turns)
-            for _ in range(4):
+            for turn_idx in range(4):
+                is_last_turn = (turn_idx == 3)
                 resp = await LLMClient.generate_response(
                     messages=messages,
                     system_instruction=system_instruction,
-                    tools=DEBRIEF_TOOLS,
+                    tools=None if is_last_turn else DEBRIEF_TOOLS,
                     temperature=0.2,
-                                        timeout=4.5
+                    max_output_tokens=800,
+                    header_api_key=header_api_key,
+                    header_provider=header_provider,
+                    header_model=header_model,
+                    header_base_url=header_base_url,
+                    timeout=per_call_timeout,
                 )
 
                 tool_calls: List[ToolCall] = []
@@ -776,10 +1036,16 @@ class DebriefAgent:
             return None
 
         try:
-            ans = await asyncio.wait_for(_answer_loop(), timeout=7.0)
+            ans = await asyncio.wait_for(_answer_loop(), timeout=total_timeout)
             if ans and ans.strip():
                 return ans.strip()
         except Exception as e:
+            provider_label = _resolve_provider_label(
+                header_provider=header_provider,
+                header_model=header_model,
+                header_base_url=header_base_url,
+            )
+            cls._last_warning = _format_fallback_warning(e, provider_label, total_timeout, kind="question")
             logger.warning(f"Debrief answer_question timed out or failed ({e}). Using deterministic answer.")
 
         return cls._build_deterministic_answer(scenario, events, milestones, question)

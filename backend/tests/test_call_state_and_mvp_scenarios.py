@@ -137,3 +137,50 @@ def test_clean_state_isolation_between_calls():
     assert c1_state["money_lost"] == 5350.0
     assert c1_state["frozen"] is True
     assert c1_state["ended"] is True
+
+
+# --- Medium #7 backend: opening event deduplication ---
+
+def test_duplicate_opening_event_is_deduplicated_in_call_state():
+    start = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    assert start.status_code == 200
+    call_id = start.json()["call_id"]
+    opening = start.json()["opening_line"]
+
+    payload = {"type": "message", "actor": "mum", "payload": {"text": opening}, "t_ms": 0}
+    r1 = client.post(f"/api/calls/{call_id}/events", json=payload)
+    r2 = client.post(f"/api/calls/{call_id}/events", json=payload)
+    # Even with trailing whitespace or an intermediate event, opening line stays unique at t_ms=0
+    client.post(
+        f"/api/calls/{call_id}/events",
+        json={"type": "tool_opened", "actor": "helper", "payload": {"tool": "domain_lookup"}, "t_ms": 1200},
+    )
+    r3 = client.post(
+        f"/api/calls/{call_id}/events",
+        json={"type": "message", "actor": "mum", "payload": {"text": f"  {opening}  "}, "t_ms": 0},
+    )
+
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    assert r3.status_code == 200
+
+    events = client.get(f"/api/calls/{call_id}").json()["events"]
+    opening_events = [e for e in events if e["type"] == "message" and e["actor"] == "mum" and e["t_ms"] == 0]
+    assert len(opening_events) == 1
+    assert len(events) == 2
+
+
+def test_distinct_messages_and_later_repeats_are_preserved():
+    start = client.post("/api/calls/start", json={"scenario_id": "pos_laju_fpx"})
+    call_id = start.json()["call_id"]
+
+    # Same text at different timestamps must both be kept
+    client.post(f"/api/calls/{call_id}/events", json={"type": "message", "actor": "helper", "payload": {"text": "Hello"}, "t_ms": 1000})
+    client.post(f"/api/calls/{call_id}/events", json={"type": "message", "actor": "helper", "payload": {"text": "Hello"}, "t_ms": 5000})
+    # Different texts at t_ms=0 must both be kept
+    client.post(f"/api/calls/{call_id}/events", json={"type": "message", "actor": "mum", "payload": {"text": "Line A"}, "t_ms": 0})
+    client.post(f"/api/calls/{call_id}/events", json={"type": "message", "actor": "mum", "payload": {"text": "Line B"}, "t_ms": 0})
+
+    events = client.get(f"/api/calls/{call_id}").json()["events"]
+    assert len(events) == 4
+

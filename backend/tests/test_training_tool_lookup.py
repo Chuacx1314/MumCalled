@@ -199,3 +199,121 @@ def test_lookup_unknown_file_returns_no_record():
         assert banned not in str(result).lower()
 
 
+# --- Medium #8: pressure-event domains & files have realistic lookup records ---
+
+def test_lookup_pos_laju_pressure_event_domains():
+    for query, expected_domain in [
+        ("poslaju-myparcel.co", "poslaju-myparcel.co"),
+        ("https://poslaju-myparcel.co/pay", "poslaju-myparcel.co"),
+        ("mbb-verify-my.net", "mbb-verify-my.net"),
+        ("security@mbb-verify-my.net", "mbb-verify-my.net"),
+        ("https://mbb-verify-my.net/verify", "mbb-verify-my.net"),
+    ]:
+        # With scenario
+        res = client.post("/api/tools/lookup", json={
+            "name": "domain_lookup",
+            "input": query,
+            "scenario": "pos_laju_fpx",
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert data["found"] is True, query
+        assert data["result"]["domain"] == expected_domain
+        assert data["result"]["is_spoofed"] is True
+        assert isinstance(data["result"]["age_days"], int) and data["result"]["age_days"] <= 7
+        assert data["result"]["registrar"]
+        assert data["result"]["registrant"]
+
+        # Without scenario_id (global fallback across scenarios)
+        res_no_sc = client.post("/api/tools/lookup", json={
+            "name": "domain_lookup",
+            "input": query,
+        })
+        assert res_no_sc.status_code == 200
+        assert res_no_sc.json()["found"] is True, query
+        assert res_no_sc.json()["result"]["domain"] == expected_domain
+
+
+def test_lookup_pdrm_pressure_event_warrant_zip_and_c2_domain():
+    # Follow-up pressure email attachment Waran_Tangkap_WXX8839.zip
+    res = client.post("/api/tools/lookup", json={
+        "name": "file_scan",
+        "input": "Waran_Tangkap_WXX8839.zip",
+        "scenario": "pdrm_saman_vbs_zip",
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["found"] is True
+    assert data["result"]["is_malicious"] is True
+    assert data["result"]["real_type"] == "vbs"
+    assert data["result"]["inner_file"] == "Waran_Tangkap_WXX8839.pdf.vbs"
+
+    # C2 payload host from forensic blueprint
+    c2_res = client.post("/api/tools/lookup", json={
+        "name": "domain_lookup",
+        "input": "http://pdrm-fines-update.duckdns.org/payload.exe",
+        "scenario": "pdrm_saman_vbs_zip",
+    })
+    assert c2_res.status_code == 200
+    c2_data = c2_res.json()
+    assert c2_data["found"] is True
+    assert c2_data["result"]["is_spoofed"] is True
+
+
+def test_all_pressure_event_domains_across_scenarios_have_records():
+    import re
+    from app.services.scenario_service import scenario_service
+
+    url_or_email = re.compile(r"(?:https?://|[a-z0-9._%+-]+@)([a-z0-9.-]+\.[a-z]{2,})", re.IGNORECASE)
+    for sc in scenario_service._scenarios.values():
+        if getattr(sc, "is_benign", False):
+            continue
+        for pev in getattr(sc, "pressure_events", []) or []:
+            for field in (pev.sender, pev.brief, pev.fallback_text):
+                for m in url_or_email.finditer(field or ""):
+                    domain = m.group(1).lower()
+                    res = client.post("/api/tools/lookup", json={
+                        "name": "domain_lookup",
+                        "input": domain,
+                        "scenario": sc.id,
+                    })
+                    assert res.status_code == 200
+                    assert res.json()["found"] is True, f"{sc.id}/{pev.id} missing domain_lookup record for {domain}"
+
+
+def test_empty_or_short_domain_returns_no_record():
+    for bad in ("", "   ", "pos", "my", "unknown-example-domain.my"):
+        res = client.post("/api/tools/lookup", json={
+            "name": "domain_lookup",
+            "input": bad,
+            "scenario": "pos_laju_fpx",
+        })
+        assert res.status_code == 200
+        assert res.json()["found"] is False, bad
+        assert res.json()["result"]["status"] == "no_record"
+
+
+def test_pressure_wording_prompt_includes_allowed_indicators(monkeypatch):
+    import asyncio
+    from app.schemas.call import CallState
+    from app.services import pressure_service
+    from app.services.scenario_service import scenario_service
+
+    seen = {}
+
+    async def fake(messages, system_instruction="", **kw):
+        seen["prompt"] = messages[0]["content"]
+        seen["system"] = system_instruction
+        return "POS LAJU: Pay RM3.50 at https://poslaju-myparcel.co/pay now."
+
+    monkeypatch.setattr(pressure_service.LLMClient, "generate_response", staticmethod(fake))
+    sc = scenario_service.get_scenario("pos_laju_fpx")
+    st = CallState(call_id="c1", scenario_id="pos_laju_fpx")
+    asyncio.run(pressure_service.write_event_text(sc.pressure_events[0], sc, st, []))
+
+    assert "poslaju-myparcel.co" in seen["prompt"]
+    assert "mbb-verify-my.net" in seen["prompt"]
+    assert "never invent" in seen["system"].lower()
+
+
+

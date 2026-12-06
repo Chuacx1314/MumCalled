@@ -30,7 +30,7 @@ describe("Sidebar header and search labels (SID-01..04)", () => {
   it("names the header buttons by their action", () => {
     renderSidebar();
     expect(screen.getByRole("button", { name: "Start call" }).getAttribute("title")).toBe("Start call");
-    expect(screen.getByRole("button", { name: "Settings" }).getAttribute("title")).toBe("Settings");
+    expect(screen.getByRole("button", { name: "Chat settings" }).getAttribute("title")).toBe("Chat settings");
   });
 
   it("uses the short placeholder and an accessible name for the search field", () => {

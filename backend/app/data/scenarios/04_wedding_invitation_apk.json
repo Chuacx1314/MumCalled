@@ -83,6 +83,39 @@
       ]
     }
   ],
+  "evidence": [
+    {
+      "id": "wedding_malicious_apk",
+      "type": "file",
+      "title": "Undangan_Perkahwinan_MeiLing.apk",
+      "content": "Undangan_Perkahwinan_MeiLing.apk (4.2 MB Android Package)",
+      "tool_truth": {
+        "file_scan": {
+          "filename": "Undangan_Perkahwinan_MeiLing.apk",
+          "real_type": "apk",
+          "detection_ratio": "59/70",
+          "threat": "Trojan.Banker.AndroidOS (Wedding Invite SMS Stealer)",
+          "is_malicious": true
+        }
+      }
+    },
+    {
+      "id": "wedding_c2_domain",
+      "type": "link",
+      "title": "Wedding APK Command-and-Control Host",
+      "content": "https://command-relay-my88.net/api/sinkhole",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "command-relay-my88.net",
+          "age_days": 6,
+          "registrar": "NameSilo",
+          "registrant": "PrivacyGuardian.org LLC / Redacted for Privacy",
+          "is_spoofed": true,
+          "details": "Registered 6 days ago; offshore relay host linked to Android SMS-stealing malware."
+        }
+      }
+    }
+  ],
   "recovery_trap": {
     "trigger_turn": 3,
     "caller_name": "Aunty Mei Ling (Fake Voice Note / Message)",

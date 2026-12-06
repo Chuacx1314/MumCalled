@@ -555,6 +555,7 @@ export interface CallTurnResponse {
   events: CallEvent[];
   state: CallState;
   privacy_preview?: PrivacyPreview | null;
+  debug_warning?: string;
 }
 
 export async function startCall(scenarioId: string): Promise<StartCallResponse> {
@@ -784,6 +785,7 @@ export interface DebriefEvaluationResponse {
   reached_count: number;
   late_count: number;
   missed_count: number;
+  debug_warning?: string;
 }
 
 export interface PastCallSummaryPayload {

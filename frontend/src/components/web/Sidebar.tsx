@@ -85,8 +85,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Menu Button */}
           <button
             onClick={onOpenSettings}
-            title="Settings"
-            aria-label="Settings"
+            title="Chat settings"
+            aria-label="Chat settings"
             className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00a884]"
           >
             <WdsMoreVert size={20} />

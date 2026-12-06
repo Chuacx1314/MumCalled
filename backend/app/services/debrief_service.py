@@ -59,13 +59,23 @@ class DebriefService:
                 return f"Bank Officer: \"{text}\""
             return f"{actor.capitalize()}: \"{text}\""
         elif etype == "hotline_message":
-            text = payload.get("text", "")
-            role = payload.get("role") or actor
-            if role == "nsrc":
+            text = payload.get("text") or payload.get("reply") or ""
+            role = (payload.get("role") or "").lower().strip()
+            actor_norm = (actor or "").lower().strip()
+            if actor_norm == "helper":
+                if role == "nsrc":
+                    return f"Helper (to 997): \"{text}\""
+                elif role == "bank":
+                    return f"Helper (to Bank): \"{text}\""
+                return f"Helper: \"{text}\""
+            elif actor_norm in ("mum", "victim"):
+                return f"Mum: \"{text}\""
+            speaker_role = role or actor_norm
+            if speaker_role == "nsrc":
                 return f"997 Officer: \"{text}\""
-            elif role == "bank":
+            elif speaker_role == "bank":
                 return f"Bank Officer: \"{text}\""
-            return f"Hotline ({role}): \"{text}\""
+            return f"Hotline ({speaker_role}): \"{text}\""
         elif etype == "dial":
             number = payload.get("number", "")
             target = payload.get("target", "")
@@ -314,7 +324,11 @@ class DebriefService:
         scenario_id: str,
         events: List[Dict[str, Any]],
         call_id: Optional[str] = None,
-        past_summaries: Optional[List[Any]] = None
+        past_summaries: Optional[List[Any]] = None,
+        header_api_key: Optional[str] = None,
+        header_provider: Optional[str] = None,
+        header_model: Optional[str] = None,
+        header_base_url: Optional[str] = None,
     ) -> DebriefResponse:
         scenario = scenario_service.get_scenario(scenario_id)
         if not scenario:
@@ -337,7 +351,11 @@ class DebriefService:
             events=events,
             milestones=milestones,
             call_id=call_id,
-            past_summaries=past_summaries
+            past_summaries=past_summaries,
+            header_api_key=header_api_key,
+            header_provider=header_provider,
+            header_model=header_model,
+            header_base_url=header_base_url,
         )
 
         return DebriefResponse(
@@ -360,7 +378,11 @@ class DebriefService:
         scenario_id: str,
         question: str,
         events: List[Dict[str, Any]],
-        call_id: Optional[str] = None
+        call_id: Optional[str] = None,
+        header_api_key: Optional[str] = None,
+        header_provider: Optional[str] = None,
+        header_model: Optional[str] = None,
+        header_base_url: Optional[str] = None,
     ) -> DebriefQuestionResponse:
         scenario = scenario_service.get_scenario(scenario_id)
         if not scenario:
@@ -378,7 +400,11 @@ class DebriefService:
             events=events,
             milestones=milestones,
             question=question,
-            call_id=call_id
+            call_id=call_id,
+            header_api_key=header_api_key,
+            header_provider=header_provider,
+            header_model=header_model,
+            header_base_url=header_base_url,
         )
 
         return DebriefQuestionResponse(

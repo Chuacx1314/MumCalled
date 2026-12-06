@@ -63,16 +63,64 @@ class CallService:
     def get_call(self, call_id: str) -> Optional[CallState]:
         return self._calls.get(call_id)
 
+    @staticmethod
+    def _is_duplicate_event(
+        existing: CallEvent,
+        incoming: CallEvent,
+        opener_texts: Optional[set] = None,
+    ) -> bool:
+        if existing.type != incoming.type or existing.actor != incoming.actor:
+            return False
+        if (existing.t_ms or 0) != (incoming.t_ms or 0):
+            return False
+        if existing.payload == incoming.payload:
+            return True
+        if (
+            incoming.type == "message"
+            and (incoming.t_ms or 0) == 0
+            and isinstance(existing.payload.get("text"), str)
+            and isinstance(incoming.payload.get("text"), str)
+        ):
+            existing_text = existing.payload["text"].strip()
+            incoming_text = incoming.payload["text"].strip()
+            if existing_text == incoming_text:
+                return True
+            if (
+                incoming.actor == "mum"
+                and opener_texts
+                and existing_text in opener_texts
+                and incoming_text in opener_texts
+            ):
+                return True
+        return False
+
     def record_event(self, call_id: str, event: CallEvent) -> CallEvent:
         state = self.get_call(call_id)
         if not state:
             raise ValueError(f"Call '{call_id}' not found")
-        state.events.append(event)
+
+        opener_texts: Optional[set] = None
+        if event.type == "message" and event.actor == "mum" and (event.t_ms or 0) == 0:
+            scenario = scenario_service.get_scenario(state.scenario_id)
+            if scenario:
+                opener_texts = {
+                    t.strip()
+                    for t in (scenario.initial_call_opener, scenario.initial_call_opener_en)
+                    if isinstance(t, str) and t.strip()
+                }
+
+        duplicate = next(
+            (ev for ev in state.events if self._is_duplicate_event(ev, event, opener_texts)),
+            None,
+        )
+        if duplicate is None:
+            state.events.append(event)
+
         if event.type == "call_ended":
             lock = self._locks.get(call_id)
             if lock is None or not lock.locked():
                 self._locks.pop(call_id, None)
-        return event
+        return duplicate or event
 
     async def process_turn(
         self,

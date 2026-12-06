@@ -77,6 +77,56 @@
       ]
     }
   ],
+  "evidence": [
+    {
+      "id": "lhdn_spoofed_domain",
+      "type": "email",
+      "title": "Spoofed LHDN Audit Sender & Link",
+      "content": "audit@lhdn-cukai-semak.my (https://lhdn-cukai-semak.my/e-invois/verify)",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "lhdn-cukai-semak.my",
+          "age_days": 3,
+          "registrar": "PublicDomainRegistry",
+          "registrant": "Domains By Proxy LLC / Redacted for Privacy",
+          "is_spoofed": true,
+          "details": "Registered 3 days ago; spoofed domain impersonating LHDN (official domain is hasil.gov.my)."
+        }
+      }
+    },
+    {
+      "id": "lhdn_spoofed_einvoice_domain",
+      "type": "link",
+      "title": "Spoofed LHDN MyInvois Portal",
+      "content": "https://hasil-einvoice-gov.my/login",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "hasil-einvoice-gov.my",
+          "age_days": 3,
+          "registrar": "NameCheap",
+          "registrant": "Privacy Protection Service Inc. / Redacted for Privacy",
+          "is_spoofed": true,
+          "details": "Registered 3 days ago; lookalike tax portal impersonating hasil.gov.my."
+        }
+      }
+    },
+    {
+      "id": "lhdn_collector_domain",
+      "type": "link",
+      "title": "Credential Exfiltration Endpoint",
+      "content": "https://mytax-secure-gateway.xyz/api/collect",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "mytax-secure-gateway.xyz",
+          "age_days": 2,
+          "registrar": "NameSilo",
+          "registrant": "PrivacyGuardian.org LLC / Redacted for Privacy",
+          "is_spoofed": true,
+          "details": "Registered 2 days ago; credential-harvesting endpoint impersonating MyTax."
+        }
+      }
+    }
+  ],
   "recovery_trap": {
     "trigger_turn": 3,
     "caller_name": "LHDN Tax Officer Reminder",

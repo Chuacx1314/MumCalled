@@ -635,3 +635,129 @@ def test_bank_freeze_without_victim_bank_gets_neutral_reference_id(client, fake_
     data = response.json()
     assert data["freeze_confirmed"] is True
     assert data["reference_id"] == "BNK-FRD-992811"
+
+
+# --- Medium #6: distinguish victim/source bank ("from Maybank") vs recipient/mule bank ("to CIMB") ---
+
+def test_nsrc_from_victim_bank_to_mule_bank_extracts_mule_bank_not_victim(client, fake_llm):
+    """Exact live-testing repro: 'from Maybank to CIMB (Mohd Ridzuan)' must extract CIMB Bank, never Maybank."""
+    fake_llm.set_responses([
+        '{"reply": "Please provide the CIMB recipient account number to dispatch the stop-payment order.", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "victim_bank": "Maybank",
+            "user_message": "RM 4,850 transferred from Maybank to CIMB (Mohd Ridzuan)",
+            "conversation_history": [],
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["mule_bank"] == "CIMB Bank"
+    assert data["loss_amount"] == "RM 4,850"
+    assert data["freeze_confirmed"] is False
+    assert data["required_details_missing"] == ["recipient account number"]
+    prompt = _prompt_text(fake_llm)
+    assert "Recipient Bank: CIMB Bank" in prompt
+
+
+def test_nsrc_from_maybank_to_cimb_with_account_confirms_freeze_with_cimb(client, fake_llm):
+    fake_llm.set_responses([
+        '{"reply": "Stop-payment dispatched to CIMB Bank.", "freeze_confirmed": true, "reference_id": "NSRC-2026-997812"}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "victim_bank": "Maybank",
+            "user_message": "RM 4,850 transferred from Maybank account 114012345678 to CIMB account 7012984123 (Mohd Ridzuan)",
+            "conversation_history": [],
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is True
+    assert data["mule_bank"] == "CIMB Bank"
+    assert data["mule_account"] == "7012984123"
+    assert data["loss_amount"] == "RM 4,850"
+
+
+def test_nsrc_reversed_order_to_cimb_from_maybank_extracts_cimb():
+    from app.agents.hotline_agent import HotlineAgent
+
+    extracted = HotlineAgent.extract_details(
+        "Sent RM 4,850 to Mohd Ridzuan's CIMB account 7012984123 from Mum's Maybank"
+    )
+    assert extracted["mule_bank"] == "CIMB Bank"
+    assert extracted["victim_bank"] == "Maybank"
+    assert extracted["mule_account"] == "7012984123"
+
+
+def test_nsrc_same_bank_transfer_from_maybank_to_maybank():
+    from app.agents.hotline_agent import HotlineAgent
+
+    extracted = HotlineAgent.extract_details(
+        "Transferred RM 4,850 from Maybank to Maybank account 114012345678"
+    )
+    assert extracted["victim_bank"] == "Maybank"
+    assert extracted["mule_bank"] == "Maybank"
+    assert extracted["mule_account"] == "114012345678"
+
+
+def test_nsrc_source_only_bank_does_not_count_as_mule_bank(client, fake_llm):
+    fake_llm.set_responses([
+        '{"reply": "Which recipient bank received the funds?", "freeze_confirmed": false, "reference_id": null}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "victim_bank": "Maybank",
+            "user_message": "RM 4,850 was stolen from Mum's Maybank account to 7012984123!",
+            "conversation_history": [],
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["mule_bank"] is None
+    assert data["freeze_confirmed"] is False
+    assert "recipient bank" in data["required_details_missing"]
+
+
+def test_nsrc_multi_turn_victim_bank_in_history_then_recipient_bank(client, fake_llm):
+    fake_llm.set_responses([
+        '{"reply": "Stop-payment dispatched to CIMB Bank.", "freeze_confirmed": true, "reference_id": "NSRC-2026-997812"}'
+    ])
+    response = client.post(
+        "/api/hotline/turn",
+        json={
+            "role": "nsrc",
+            "victim_bank": "Maybank",
+            "user_message": "CIMB 7012984123",
+            "conversation_history": [
+                {"role": "user", "content": "Officer, RM 4,850 was taken from Mum's Maybank!"},
+                {"role": "assistant", "content": "Please provide the recipient bank and account number."},
+            ],
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freeze_confirmed"] is True
+    assert data["mule_bank"] == "CIMB Bank"
+    assert data["mule_account"] == "7012984123"
+
+
+def test_nsrc_arrow_and_infinitive_bank_extraction():
+    from app.agents.hotline_agent import HotlineAgent
+
+    arrow = HotlineAgent.extract_details("Maybank -> Public Bank 3123456789 RM 2,000")
+    assert arrow["victim_bank"] == "Maybank"
+    assert arrow["mule_bank"] == "Public Bank"
+
+    infinitive = HotlineAgent.extract_details(
+        "Please help to freeze Maybank! RM 4,850 went to RHB 2140123456"
+    )
+    assert infinitive["mule_bank"] == "RHB Bank"
+

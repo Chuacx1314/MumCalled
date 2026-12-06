@@ -39,6 +39,11 @@ const VOICE_PRESETS = [
 const maskTypeCountLabel = (n: number): string =>
   n === 1 ? "1 type masked" : `${n} types masked`;
 
+const isRedactedApiKey = (value: string | null | undefined): boolean => {
+  if (!value) return false;
+  return /^\[?\s*redacted\s*\]?$/i.test(value.trim());
+};
+
 const maskedByLabel = (r: PrivacyMaskResponse): string => {
   if (r.masked_by === "gateway") {
     return "Masked by: DLP gateway";
@@ -60,10 +65,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [backendStatus, setBackendStatus] = React.useState<BackendHealthResponse | null>(null);
   const [testingLLM, setTestingLLM] = React.useState(false);
+  const testingLLMRef = React.useRef(false);
+  const isMountedRef = React.useRef(true);
   const [llmTestResult, setLlmTestResult] = React.useState<LLMTestResponse | null>(null);
 
   // ElevenLabs Voice Engine State
   const [elevenLabsKey, setElevenLabsKey] = React.useState("");
+  const [hasStoredElevenKey, setHasStoredElevenKey] = React.useState(false);
   const [elevenLabsVoiceId, setElevenLabsVoiceId] = React.useState(DEFAULT_VOICE_ID);
   // The Voice ID last written to storage; the field may differ until Save.
   const [savedVoiceId, setSavedVoiceId] = React.useState(DEFAULT_VOICE_ID);
@@ -81,6 +89,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [maskFailed, setMaskFailed] = React.useState(false);
 
   React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
     if (isOpen) {
       // Clear legacy browser overrides to ensure backend/.env is 100% single source of truth
       localStorage.removeItem("mum_called_api_key");
@@ -92,6 +107,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
       // Fetch live backend health and hot-reloaded AI status
       checkBackendHealth().then((res) => {
+        if (!isMountedRef.current) return;
         if (res && res.status === "healthy") {
           setBackendStatus(res);
         } else {
@@ -99,20 +115,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
       });
 
-      const storedElevenKey = localStorage.getItem("elevenlabs_api_key") || "";
+      const rawStoredElevenKey = localStorage.getItem("elevenlabs_api_key");
+      if (isRedactedApiKey(rawStoredElevenKey)) {
+        localStorage.removeItem("elevenlabs_api_key");
+        setHasStoredElevenKey(false);
+      } else {
+        setHasStoredElevenKey(Boolean(rawStoredElevenKey?.trim()));
+      }
+      setElevenLabsKey("");
       const storedVoiceId = localStorage.getItem("elevenlabs_voice_id") || DEFAULT_VOICE_ID;
-      setElevenLabsKey(storedElevenKey);
       setElevenLabsVoiceId(storedVoiceId);
       setSavedVoiceId(storedVoiceId);
     }
   }, [isOpen]);
 
   const handleTestLLM = async () => {
+    if (testingLLMRef.current) return;
+    testingLLMRef.current = true;
     setTestingLLM(true);
     setLlmTestResult(null);
-    const res = await testLLMConnection();
-    setLlmTestResult(res);
-    setTestingLLM(false);
+    try {
+      const res = await testLLMConnection();
+      if (isMountedRef.current) {
+        setLlmTestResult(res);
+      }
+    } catch (err: any) {
+      if (isMountedRef.current) {
+        setLlmTestResult({
+          success: false,
+          provider: "unknown",
+          model: "unknown",
+          error: err?.message || "Failed to reach backend",
+        });
+      }
+    } finally {
+      testingLLMRef.current = false;
+      if (isMountedRef.current) {
+        setTestingLLM(false);
+      }
+    }
   };
 
   const handleLoadDemoSample = async () => {
@@ -155,9 +196,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [maskResponse]);
 
   const handleSaveElevenLabs = () => {
-    if (elevenLabsKey.trim()) {
-      localStorage.setItem("elevenlabs_api_key", elevenLabsKey.trim());
-    } else {
+    const trimmedKey = elevenLabsKey.trim();
+    if (isRedactedApiKey(trimmedKey)) {
+      setElevenLabsKey("");
+      if (isRedactedApiKey(localStorage.getItem("elevenlabs_api_key"))) {
+        localStorage.removeItem("elevenlabs_api_key");
+        setHasStoredElevenKey(false);
+      }
+    } else if (trimmedKey) {
+      localStorage.setItem("elevenlabs_api_key", trimmedKey);
+      setHasStoredElevenKey(true);
+      setElevenLabsKey("");
+    } else if (!hasStoredElevenKey) {
       localStorage.removeItem("elevenlabs_api_key");
     }
     if (elevenLabsVoiceId.trim()) {
@@ -166,6 +216,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
     setSavedVoiceSuccess(true);
     setTimeout(() => setSavedVoiceSuccess(false), 2000);
+  };
+
+  const handleClearElevenLabsKey = () => {
+    localStorage.removeItem("elevenlabs_api_key");
+    setHasStoredElevenKey(false);
+    setElevenLabsKey("");
   };
 
   const handleTestVoice = () => {
@@ -196,6 +252,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const authoringModel = backendStatus?.llm?.authoring_model || "gemini-3.5-flash";
   const activeBaseUrl = backendStatus?.llm?.base_url;
   const hasValidKey = backendStatus?.llm?.has_key;
+  const hasValidElevenLabsKey = Boolean(
+    (elevenLabsKey.trim() && !isRedactedApiKey(elevenLabsKey)) ||
+      hasStoredElevenKey ||
+      backendStatus?.has_elevenlabs_key
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
@@ -435,7 +496,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-gray-100">Speech Engine Mode (TTS)</h3>
-              {enginePreference === "elevenlabs" && (elevenLabsKey.trim() || backendStatus?.has_elevenlabs_key) ? (
+              {enginePreference === "elevenlabs" && hasValidElevenLabsKey ? (
                 <span className="inline-flex items-center space-x-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#a8bccb] border border-white/10">
                   <Sparkles className="h-3 w-3" />
                   <span>ElevenLabs Active</span>
@@ -449,7 +510,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <p className="text-[11px] text-gray-400 leading-relaxed">
-              {enginePreference === "elevenlabs" && (elevenLabsKey.trim() || backendStatus?.has_elevenlabs_key) ? (
+              {enginePreference === "elevenlabs" && hasValidElevenLabsKey ? (
                 <span className="text-[#a8bccb]">
                   ElevenLabs Multilingual neural voice is active. Mum features lifelike breath pauses and anxious tremor inflections.
                 </span>
@@ -512,18 +573,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="space-y-3 pt-2">
               <div>
-                <label className="text-[11px] font-medium text-gray-300">
+                <label htmlFor="elevenlabs-api-key" className="text-[11px] font-medium text-gray-300">
                   ElevenLabs API Key (xi-...)
                 </label>
                 <div className="flex space-x-2 mt-1">
                   <input
+                    id="elevenlabs-api-key"
                     type="password"
+                    autoComplete="off"
                     value={elevenLabsKey}
                     onChange={(e) => setElevenLabsKey(e.target.value)}
-                    placeholder="Blank uses the backend key"
+                    placeholder={
+                      hasStoredElevenKey
+                        ? "Saved in browser (leave blank to keep)"
+                        : "Blank uses the backend key"
+                    }
                     className="flex-1 rounded-lg border border-white/10 bg-[#202c33] px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-[#00a884]"
                   />
+                  {hasStoredElevenKey && (
+                    <button
+                      type="button"
+                      onClick={handleClearElevenLabsKey}
+                      className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white transition shrink-0 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
                   <button
+                    type="button"
                     onClick={handleSaveElevenLabs}
                     className="rounded-lg bg-[#00a884] px-3 py-1.5 text-xs font-medium text-black hover:bg-[#06cf9c] transition shrink-0 cursor-pointer"
                   >

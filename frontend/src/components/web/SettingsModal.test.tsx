@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { SettingsModal } from "./SettingsModal";
-import { maskPrivacyText, fetchPrivacyDemo, type PrivacyMaskResponse } from "../../services/api";
+import { maskPrivacyText, fetchPrivacyDemo, testLLMConnection, type PrivacyMaskResponse } from "../../services/api";
 
 vi.mock("../../services/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../services/api")>();
   return {
     ...actual,
     checkBackendHealth: vi.fn().mockResolvedValue(null),
+    testLLMConnection: vi.fn(),
     maskPrivacyText: vi.fn(),
     fetchPrivacyDemo: vi.fn(),
   };
@@ -163,5 +164,74 @@ describe("SettingsModal voice preset chips (SET-16..19)", () => {
     fireEvent.click(screen.getByText("Save"));
     expect(screen.queryByText("Voice ID not saved")).toBeNull();
     expect(localStorage.getItem("elevenlabs_voice_id")).toBe("XrExE9yKIg1WjnnlVkGX");
+  });
+});
+
+describe("SettingsModal connection test and ElevenLabs key guards (Medium #11)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(testLLMConnection).mockReset();
+  });
+
+  it("fires only one /api/llm/test request when Test connection is clicked rapidly while in-flight", async () => {
+    let resolveTest!: (val: any) => void;
+    vi.mocked(testLLMConnection).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveTest = resolve;
+        })
+    );
+
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    const testBtn = screen.getByRole("button", { name: "Test connection" });
+    fireEvent.click(testBtn);
+    fireEvent.click(testBtn);
+
+    expect(testLLMConnection).toHaveBeenCalledTimes(1);
+
+    resolveTest({
+      success: true,
+      provider: "openai",
+      model: "deepseek-chat",
+      reply: "PONG",
+      latency_ms: 120,
+    });
+
+    expect(await screen.findByText("Connected to live model")).toBeTruthy();
+    expect(testLLMConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears and refuses to display or persist literal [REDACTED] in the ElevenLabs API key input", () => {
+    localStorage.setItem("elevenlabs_api_key", "[REDACTED]");
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+
+    const keyInput = screen.getByLabelText(/ElevenLabs API Key/i) as HTMLInputElement;
+    expect(keyInput.value).toBe("");
+    expect(keyInput.placeholder).toBe("Blank uses the backend key");
+    expect(localStorage.getItem("elevenlabs_api_key")).toBeNull();
+
+    // Typing literal [REDACTED] and clicking Save must not persist it
+    fireEvent.change(keyInput, { target: { value: "[REDACTED]" } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(keyInput.value).toBe("");
+    expect(localStorage.getItem("elevenlabs_api_key")).toBeNull();
+  });
+
+  it("shows placeholder instead of prefilling stored key and preserves saved key when updating voice preset", () => {
+    localStorage.setItem("elevenlabs_api_key", "xi-real-secret-key");
+    render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+
+    const keyInput = screen.getByLabelText(/ElevenLabs API Key/i) as HTMLInputElement;
+    expect(keyInput.value).toBe("");
+    expect(keyInput.placeholder).toContain("Saved in browser");
+
+    fireEvent.click(screen.getByRole("button", { name: /Matilda/ }));
+    fireEvent.click(screen.getByText("Save"));
+
+    expect(localStorage.getItem("elevenlabs_api_key")).toBe("xi-real-secret-key");
+    expect(localStorage.getItem("elevenlabs_voice_id")).toBe("XrExE9yKIg1WjnnlVkGX");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(localStorage.getItem("elevenlabs_api_key")).toBeNull();
   });
 });

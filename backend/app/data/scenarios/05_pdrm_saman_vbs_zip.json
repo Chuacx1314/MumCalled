@@ -133,6 +133,38 @@
           "details": "Registered 5 days ago"
         }
       }
+    },
+    {
+      "id": "pressure_email_warrant_zip",
+      "type": "file",
+      "title": "Waran_Tangkap_WXX8839.zip",
+      "content": "Waran_Tangkap_WXX8839.zip (Password: pdrm2026)",
+      "tool_truth": {
+        "file_scan": {
+          "filename": "Waran_Tangkap_WXX8839.zip",
+          "inner_file": "Waran_Tangkap_WXX8839.pdf.vbs",
+          "real_type": "vbs",
+          "detection_ratio": "61/70",
+          "threat": "VBScript Dropper Trojan (Warrant Lure)",
+          "is_malicious": true
+        }
+      }
+    },
+    {
+      "id": "summons_c2_domain",
+      "type": "link",
+      "title": "PDRM Summons Dropper Payload Host",
+      "content": "http://pdrm-fines-update.duckdns.org/payload.exe",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "pdrm-fines-update.duckdns.org",
+          "age_days": 4,
+          "registrar": "DuckDNS Dynamic DNS",
+          "registrant": "Anonymous Dynamic DNS Subdomain",
+          "is_spoofed": true,
+          "details": "Dynamic DNS subdomain created 4 days ago; not an official PDRM or Malaysian government .gov.my domain."
+        }
+      }
     }
   ],
   "actions": [
@@ -171,8 +203,8 @@
       "at_s": 40,
       "kind": "sms",
       "sender": "PDRM-NOTIS",
-      "brief": "Final notice: the summons must be settled within 1 hour or a warrant is issued. Push Mum to pay the RM300 fine now through the link, before the deadline.",
-      "fallback_text": "PDRM FINAL NOTICE: Saman WXX 8839 still unpaid. Settle within 1 HOUR or warrant will be issued. Ref Saman_PDRM_WXX8839.zip",
+      "brief": "Final notice: the summons must be settled within 1 hour or a warrant is issued. Push Mum to pay the RM300 fine now through https://pdrm-saman-gov.my/pay, before the deadline.",
+      "fallback_text": "PDRM FINAL NOTICE: Saman WXX 8839 still unpaid. Settle within 1 HOUR at https://pdrm-saman-gov.my/pay or warrant will be issued. Ref Saman_PDRM_WXX8839.zip",
       "risk_action_id": "pay_saman_fee_sms"
     },
     {

@@ -186,3 +186,161 @@ async def test_call_openai_returns_text_when_no_tool_called():
 
         assert isinstance(res, str)
         assert res == "Plain text response from OpenAI."
+
+
+@pytest.mark.asyncio
+async def test_call_openai_forwards_timeout_and_closes_client():
+    mock_async_client = MagicMock()
+    mock_msg = MagicMock(tool_calls=None, content="Timed response")
+    mock_resp = MagicMock(choices=[MagicMock(message=mock_msg)])
+    mock_async_client.chat.completions.create = AsyncMock(return_value=mock_resp)
+    mock_async_client.close = AsyncMock()
+
+    with patch("openai.AsyncOpenAI", return_value=mock_async_client) as mock_ctor:
+        res = await LLMClient._call_openai(
+            api_key="fake-openai-key",
+            model_name="deepseek-chat",
+            system_instruction="Test system",
+            messages=[{"role": "user", "content": "hi"}],
+            temperature=0.2,
+            max_output_tokens=1500,
+            timeout=12.5,
+        )
+
+    assert res == "Timed response"
+    assert mock_ctor.call_args.kwargs["timeout"] == 12.5
+    assert mock_ctor.call_args.kwargs["max_retries"] == 0
+    create_kwargs = mock_async_client.chat.completions.create.call_args.kwargs
+    assert create_kwargs["timeout"] == 12.5
+    assert create_kwargs["max_tokens"] == 1500
+    mock_async_client.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_call_openai_retries_once_on_transient_connection_error():
+    import httpx
+    from openai import APIConnectionError
+
+    req = httpx.Request("POST", "https://api.deepseek.com/chat/completions")
+    conn_err = APIConnectionError(request=req)
+
+    mock_msg = MagicMock(tool_calls=None, content="Recovered on retry")
+    mock_resp = MagicMock(choices=[MagicMock(message=mock_msg)])
+
+    client1 = MagicMock()
+    client1.chat.completions.create = AsyncMock(side_effect=conn_err)
+    client1.close = AsyncMock()
+
+    client2 = MagicMock()
+    client2.chat.completions.create = AsyncMock(return_value=mock_resp)
+    client2.close = AsyncMock()
+
+    with patch("openai.AsyncOpenAI", side_effect=[client1, client2]) as mock_ctor, \
+         patch("app.services.llm_client.asyncio.sleep", new=AsyncMock()) as mock_sleep:
+        res = await LLMClient._call_openai(
+            api_key="fake-key",
+            model_name="deepseek-chat",
+            system_instruction="Test",
+            messages=[{"role": "user", "content": "hi"}],
+            temperature=0.2,
+            timeout=10.0,
+        )
+
+    assert res == "Recovered on retry"
+    assert mock_ctor.call_count == 2
+    mock_sleep.assert_awaited_once()
+    client1.close.assert_awaited_once()
+    client2.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_call_openai_retries_at_most_once_on_persistent_connect_error():
+    import httpx
+
+    connect_err = httpx.ConnectError("TLS handshake hiccup")
+    client1 = MagicMock()
+    client1.chat.completions.create = AsyncMock(side_effect=connect_err)
+    client1.close = AsyncMock()
+
+    client2 = MagicMock()
+    client2.chat.completions.create = AsyncMock(side_effect=connect_err)
+    client2.close = AsyncMock()
+
+    with patch("openai.AsyncOpenAI", side_effect=[client1, client2]) as mock_ctor, \
+         patch("app.services.llm_client.asyncio.sleep", new=AsyncMock()):
+        with pytest.raises(RuntimeError, match="OPENAI API Error"):
+            await LLMClient._call_openai(
+                api_key="fake-key",
+                model_name="deepseek-chat",
+                system_instruction="Test",
+                messages=[{"role": "user", "content": "hi"}],
+                temperature=0.2,
+                timeout=10.0,
+            )
+
+    assert mock_ctor.call_count == 2
+    client1.close.assert_awaited_once()
+    client2.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_call_openai_does_not_retry_on_timeout_error():
+    import httpx
+    from openai import APITimeoutError
+
+    req = httpx.Request("POST", "https://api.deepseek.com/chat/completions")
+    timeout_err = APITimeoutError(request=req)
+
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = AsyncMock(side_effect=timeout_err)
+    mock_client.close = AsyncMock()
+
+    with patch("openai.AsyncOpenAI", return_value=mock_client) as mock_ctor, \
+         patch("app.services.llm_client.asyncio.sleep", new=AsyncMock()) as mock_sleep:
+        with pytest.raises(RuntimeError, match="OPENAI API Error"):
+            await LLMClient._call_openai(
+                api_key="fake-key",
+                model_name="deepseek-chat",
+                system_instruction="Test",
+                messages=[{"role": "user", "content": "hi"}],
+                temperature=0.2,
+                timeout=5.0,
+            )
+
+    assert mock_ctor.call_count == 1
+    mock_sleep.assert_not_awaited()
+    mock_client.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_call_openai_uses_verified_system_ca_http_client():
+    import ssl
+    import httpx
+
+    mock_async_client = MagicMock()
+    mock_msg = MagicMock(tool_calls=None, content="Verified TLS reply")
+    mock_resp = MagicMock(choices=[MagicMock(message=mock_msg)])
+    mock_async_client.chat.completions.create = AsyncMock(return_value=mock_resp)
+    mock_async_client.close = AsyncMock()
+
+    with patch("openai.AsyncOpenAI", return_value=mock_async_client) as mock_ctor:
+        res = await LLMClient._call_openai(
+            api_key="fake-openai-key",
+            model_name="deepseek-chat",
+            system_instruction="Test system",
+            messages=[{"role": "user", "content": "hi"}],
+            temperature=0.2,
+            timeout=10.0,
+        )
+
+    assert res == "Verified TLS reply"
+    http_client = mock_ctor.call_args.kwargs.get("http_client")
+    assert isinstance(http_client, httpx.AsyncClient)
+    # Cleaned up in finally even when AsyncOpenAI is mocked
+    assert http_client.is_closed is True
+
+    ssl_ctx = http_client._transport._pool._ssl_context
+    assert isinstance(ssl_ctx, ssl.SSLContext)
+    assert ssl_ctx.verify_mode == ssl.CERT_REQUIRED
+    assert ssl_ctx.check_hostname is True
+    assert ssl_ctx is LLMClient._get_ssl_context()

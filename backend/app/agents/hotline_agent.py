@@ -44,38 +44,239 @@ class HotlineAgent:
     DEFAULT_NSRC_REFERENCE = "NSRC-2026-997812"
     DEFAULT_BANK_REFERENCE = "MBB-FRD-992811"
 
+    BANK_PATTERN = re.compile(
+        r"\b("
+        r"cimb(?:\s*bank)?"
+        r"|maybank(?:2u)?"
+        r"|mbb"
+        r"|public\s*bank|pbb"
+        r"|rhb(?:\s*bank)?"
+        r"|hong\s*leong(?:\s*bank)?|hlb"
+        r"|ambank"
+        r"|bank\s*islam"
+        r"|bsn"
+        r"|touch\s*'n\s*go|tng"
+        r"|affin(?:\s*bank)?"
+        r"|alliance(?:\s*bank)?"
+        r"|bank\s*rakyat"
+        r"|ocbc|uob|hsbc"
+        r")\b",
+        re.IGNORECASE,
+    )
+
+    _RECIPIENT_PREFIX_PATTERNS = [
+        re.compile(
+            r"\b(?:recipient|beneficiary|mule|scammer(?:'s)?|suspect(?:'s)?|destination|receiving|payee)"
+            r"(?:\s+(?:bank|account|acc))?\s*(?:is|was|:|-)?\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:transferred|transfer|sent|send|paid|pay|moved|move|wired|wire|credited|credit|deposited|deposit|went|goes|going|routed|forwarded)"
+            r"\s+(?:to|into)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(r"(?:->|=>|→)"),
+        re.compile(r"\binto\b", re.IGNORECASE),
+        # Destination "to" (excludes infinitives such as "to freeze", "to stop", "to report")
+        re.compile(
+            r"\bto\b(?!\s+(?:freeze|stop|block|lock|report|call|contact|help|save|secure|protect|check|verify|confirm|activate|cancel|reverse|recover|retrieve|trace|get|speak|talk|reach|tell|ask|explain|inform|warn)\b)",
+            re.IGNORECASE,
+        ),
+    ]
+
+    _SOURCE_PREFIX_PATTERNS = [
+        re.compile(
+            r"\b(?:victim|source|sender|origin|originating|compromised|hacked|affected|drained)"
+            r"(?:'s)?(?:\s+(?:bank|account|acc))?\s*(?:is|was|:|-)?\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:debited\s+from|deducted\s+from|withdrawn\s+from|drained\s+from|taken\s+from|stolen\s+from|out\s+of|from)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:via|using|through)\s+(?:(?:my\s+)?(?:mum|mom|mother|mummy)'s\s+|her\s+|my\s+|our\s+)?$",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:(?:my\s+)?(?:mum|mom|mother|mummy)'s|her|my|our)\s+(?:own\s+)?$",
+            re.IGNORECASE,
+        ),
+    ]
+
+    _SOURCE_SUFFIX_PATTERNS = [
+        re.compile(r"^\s*(?:account\s*)?(?:->|=>|→)", re.IGNORECASE),
+        re.compile(r"^\s*\(\s*(?:victim|source|sender|mum|mom|mother)\b", re.IGNORECASE),
+        re.compile(
+            r"^\s*(?:account\s*)?(?:was|is|got|has\s+been)\s+(?:hacked|compromised|drained|debited|breached|scammed)\b",
+            re.IGNORECASE,
+        ),
+    ]
+
+    _RECIPIENT_SUFFIX_PATTERNS = [
+        re.compile(r"^\s*\(\s*(?:mule|recipient|beneficiary|scammer|suspect)\b", re.IGNORECASE),
+        re.compile(r"^\s*(?:mule|recipient|beneficiary)\b", re.IGNORECASE),
+    ]
+
+    @staticmethod
+    def _normalize_bank(raw: str) -> str:
+        b = raw.strip().upper()
+        if "CIMB" in b:
+            return "CIMB Bank"
+        if "MAYBANK" in b or b == "MBB":
+            return "Maybank"
+        if "PUBLIC" in b or b == "PBB":
+            return "Public Bank"
+        if "RHB" in b:
+            return "RHB Bank"
+        if "HONG LEONG" in b or b == "HLB":
+            return "Hong Leong Bank"
+        if "AMBANK" in b:
+            return "AmBank"
+        if "BANK ISLAM" in b:
+            return "Bank Islam"
+        if "BSN" in b:
+            return "BSN"
+        if "TOUCH" in b or b == "TNG":
+            return "Touch 'n Go"
+        if "AFFIN" in b:
+            return "Affin Bank"
+        if "ALLIANCE" in b:
+            return "Alliance Bank"
+        if "BANK RAKYAT" in b:
+            return "Bank Rakyat"
+        if b in {"OCBC", "UOB", "HSBC"}:
+            return b
+        return raw.strip().title()
+
     @classmethod
-    def extract_details(cls, text: str) -> Dict[str, Optional[str]]:
-        """Extracts candidate mule bank, mule account, and loss amount from text."""
-        lower = text.lower()
+    def _last_match_end(cls, patterns: List[re.Pattern], text: str) -> int:
+        best = -1
+        for pat in patterns:
+            for m in pat.finditer(text):
+                if m.end() > best:
+                    best = m.end()
+        return best
+
+    @classmethod
+    def _classify_span(
+        cls,
+        clause_prefix: str,
+        clause_suffix: str,
+        followed_by_peer_transfer: bool = False,
+    ) -> str:
+        """Classifies a bank or account mention as 'recipient', 'source', or 'neutral'."""
+        rec_end = cls._last_match_end(cls._RECIPIENT_PREFIX_PATTERNS, clause_prefix)
+        src_end = cls._last_match_end(cls._SOURCE_PREFIX_PATTERNS, clause_prefix)
+
+        if rec_end > src_end:
+            return "recipient"
+        if src_end > rec_end:
+            return "source"
+
+        if any(p.search(clause_suffix) for p in cls._RECIPIENT_SUFFIX_PATTERNS):
+            return "recipient"
+        if any(p.search(clause_suffix) for p in cls._SOURCE_SUFFIX_PATTERNS):
+            return "source"
+        if followed_by_peer_transfer:
+            return "source"
+
+        return "neutral"
+
+    @classmethod
+    def extract_details(cls, text: str, victim_bank: Optional[str] = None) -> Dict[str, Optional[str]]:
+        """
+        Extracts candidate mule/recipient bank, victim/source bank, mule account,
+        victim account, and loss amount from text, distinguishing source ('from Maybank')
+        from recipient ('to CIMB').
+        """
         extracted: Dict[str, Optional[str]] = {
             "mule_bank": None,
+            "victim_bank": None,
             "mule_account": None,
-            "loss_amount": None
+            "victim_account": None,
+            "loss_amount": None,
         }
 
-        # Banks
-        bank_matches = re.findall(
-            r"\b(cimb(?:\s*bank)?|maybank(?:2u)?|public\s*bank|rhb(?:\s*bank)?|hong\s*leong(?:\s*bank)?|ambank|bank\s*islam|bsn|touch\s*'n\s*go|tng)\b",
-            lower
-        )
-        if bank_matches:
-            b = bank_matches[0].upper()
-            if "CIMB" in b:
-                extracted["mule_bank"] = "CIMB Bank"
-            elif "MAYBANK" in b:
-                extracted["mule_bank"] = "Maybank"
-            elif "PUBLIC" in b:
-                extracted["mule_bank"] = "Public Bank"
-            elif "RHB" in b:
-                extracted["mule_bank"] = "RHB Bank"
-            else:
-                extracted["mule_bank"] = bank_matches[0].title()
+        # Banks: classify every mention by its directional clause context
+        bank_matches = list(cls.BANK_PATTERN.finditer(text))
+        recipient_banks: List[str] = []
+        source_banks: List[str] = []
+        neutral_banks: List[str] = []
 
-        # Account number
-        acc_match = re.search(r"\b(?:\d[\d-]{6,}\d|\d{7,16})\b", text)
-        if acc_match:
-            extracted["mule_account"] = acc_match.group(0)
+        for idx, m in enumerate(bank_matches):
+            prev_end = bank_matches[idx - 1].end() if idx > 0 else 0
+            next_start = bank_matches[idx + 1].start() if idx + 1 < len(bank_matches) else len(text)
+
+            raw_prefix = text[prev_end:m.start()]
+            clause_prefix = re.split(r"[\n.!?;]", raw_prefix)[-1]
+            raw_suffix = text[m.end():next_start]
+            clause_suffix = re.split(r"[\n.!?;]", raw_suffix)[0]
+
+            # e.g. "Maybank to CIMB" without an explicit leading "from"
+            followed_by_peer_transfer = bool(
+                idx + 1 < len(bank_matches)
+                and not re.search(r"[\n.!?;]", raw_suffix)
+                and re.match(
+                    r"^\s*(?:account\s*)?(?:\d[\d-]{6,}\d\s*)?(?:->|=>|→|\bto\b|\binto\b)\s*$",
+                    clause_suffix,
+                    re.IGNORECASE,
+                )
+            )
+
+            role_cls = cls._classify_span(clause_prefix, clause_suffix, followed_by_peer_transfer)
+            norm = cls._normalize_bank(m.group(0))
+            if role_cls == "recipient":
+                recipient_banks.append(norm)
+            elif role_cls == "source":
+                source_banks.append(norm)
+            else:
+                neutral_banks.append(norm)
+
+        if source_banks:
+            extracted["victim_bank"] = source_banks[-1]
+
+        if recipient_banks:
+            extracted["mule_bank"] = recipient_banks[-1]
+        elif neutral_banks:
+            norm_hint_victim = cls._normalize_bank(victim_bank) if victim_bank else None
+            non_victim_neutral = [
+                b for b in neutral_banks
+                if b != extracted["victim_bank"] and (not norm_hint_victim or b != norm_hint_victim)
+            ]
+            if non_victim_neutral:
+                extracted["mule_bank"] = non_victim_neutral[-1]
+            else:
+                extracted["mule_bank"] = neutral_banks[-1]
+
+        # Account numbers: distinguish source vs recipient when directional cues are present
+        acc_matches = list(re.finditer(r"\b(?:\d[\d-]{6,}\d|\d{7,16})\b", text))
+        recipient_accs: List[str] = []
+        source_accs: List[str] = []
+        neutral_accs: List[str] = []
+
+        for idx, m in enumerate(acc_matches):
+            prev_end = acc_matches[idx - 1].end() if idx > 0 else 0
+            next_start = acc_matches[idx + 1].start() if idx + 1 < len(acc_matches) else len(text)
+            raw_prefix = text[prev_end:m.start()]
+            clause_prefix = re.split(r"[\n.!?;]", raw_prefix)[-1]
+            raw_suffix = text[m.end():next_start]
+            clause_suffix = re.split(r"[\n.!?;]", raw_suffix)[0]
+            role_cls = cls._classify_span(clause_prefix, clause_suffix)
+            acc = m.group(0)
+            if role_cls == "recipient":
+                recipient_accs.append(acc)
+            elif role_cls == "source":
+                source_accs.append(acc)
+            else:
+                neutral_accs.append(acc)
+
+        if source_accs:
+            extracted["victim_account"] = source_accs[-1]
+        if recipient_accs:
+            extracted["mule_account"] = recipient_accs[-1]
+        elif neutral_accs:
+            extracted["mule_account"] = neutral_accs[-1]
 
         # Amount: an explicit "RM" amount, or a bare number short enough not to be an account number
         rm_match = re.search(r"(?:RM|rm)\s*[\d,]+(?:\.\d{2})?", text)
@@ -107,20 +308,24 @@ class HotlineAgent:
         2. loss_amount (unauthorized transaction amount)
         """
         role = (request.role or "nsrc").lower()
-        combined_text = request.user_message or ""
+        user_turns: List[str] = []
         for m in request.conversation_history:
-            if m.role == "user":
-                combined_text += " " + m.content
+            if m.role == "user" and m.content:
+                user_turns.append(m.content)
+        if request.user_message:
+            user_turns.append(request.user_message)
+        combined_text = "\n".join(user_turns)
 
-        extracted = cls.extract_details(combined_text)
+        extracted = cls.extract_details(combined_text, victim_bank=request.victim_bank)
 
         # Freeze must be earned by what the helper typed. Client-supplied
         # account/amount/bank fields (prefilled from scenario evidence) are
         # ignored for both roles.
         mule_bank = extracted["mule_bank"]
         mule_account = extracted["mule_account"]
+        victim_account = extracted["victim_account"]
         loss_amount = extracted["loss_amount"]
-        account_number = mule_account
+        account_number = (victim_account or mule_account) if role == "bank" else mule_account
 
         missing = []
         if role == "bank":
@@ -141,6 +346,7 @@ class HotlineAgent:
             "mule_bank": mule_bank,
             "mule_account": mule_account,
             "account_number": account_number,
+            "victim_account": victim_account,
             "loss_amount": loss_amount
         }
         return has_all, missing, resolved_details
@@ -216,7 +422,7 @@ The caller is a family member helping their mother ({request.victim_name or 'Mum
 
 Critical Policy Constraints:
 1. REQUIRED DETAILS: You CANNOT execute an emergency stop-payment freeze order unless the caller provides all 3 required transaction details:
-   - Recipient/Mule Bank Name
+   - Recipient/Mule Bank Name (where the stolen money was sent TO — do NOT confuse this with the victim's own source bank where the money came FROM)
    - Recipient/Mule Account Number
    - Exact Transferred Loss Amount
    If any of these details are missing, you MUST REFUSE TO ACT, state clearly what is missing, and demand the caller supply them. Set "freeze_confirmed": false, "reference_id": null.

@@ -121,6 +121,29 @@ def fill_mum_lines(steps: List[ExpertStep]) -> List[ExpertStep]:
     return steps
 
 
+def _parse_json_payload(raw_text: str) -> Any:
+    """Parse JSON from an LLM response, tolerating markdown fences and surrounding prose."""
+    text = raw_text.strip()
+    if "```json" in text:
+        text = text.split("```json", 1)[1].split("```", 1)[0].strip()
+    elif "```" in text:
+        text = text.split("```", 1)[1].split("```", 1)[0].strip()
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        decoder = json.JSONDecoder()
+        for start_char in ("{", "["):
+            idx = text.find(start_char)
+            if idx != -1:
+                try:
+                    parsed, _ = decoder.raw_decode(text, idx)
+                    return parsed
+                except json.JSONDecodeError:
+                    continue
+        raise
+
+
 class ExpertScriptService:
     def _get_fallback_script(self, scenario_id: str) -> ExpertScriptResponse:
         if scenario_id == "pos_laju_fpx":
@@ -232,6 +255,7 @@ class ExpertScriptService:
         header_api_key: Optional[str] = None,
         header_provider: Optional[str] = None,
         header_model: Optional[str] = None,
+        header_base_url: Optional[str] = None,
     ) -> ExpertScriptResponse:
         scenario = scenario_service.get_scenario(scenario_id)
         if not scenario:
@@ -292,19 +316,17 @@ class ExpertScriptService:
                 messages=[{"role": "user", "content": prompt_content}],
                 system_instruction=system_instruction,
                 temperature=0.2,
+                max_output_tokens=2048,
+                response_format="json",
                 header_api_key=header_api_key,
                 header_provider=header_provider,
                 header_model=header_model,
+                header_base_url=header_base_url,
+                timeout=20.0,
             )
 
             text = raw_response if isinstance(raw_response, str) else getattr(raw_response, "text", "") or str(raw_response)
-            text = text.strip()
-            if "```json" in text:
-                text = text.split("```json", 1)[1].split("```", 1)[0].strip()
-            elif "```" in text:
-                text = text.split("```", 1)[1].split("```", 1)[0].strip()
-
-            data = json.loads(text)
+            data = _parse_json_payload(text)
             steps_data = None
             if isinstance(data, list):
                 steps_data = data

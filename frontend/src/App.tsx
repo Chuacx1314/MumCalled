@@ -28,6 +28,8 @@ import {
   type ScenarioSummary,
   type ScenarioDetail,
   type ChatMessageItem,
+  type DebriefEvaluationResponse,
+  type ExpertStep,
   type NSRCTurnResponse,
   type HotlineTurnResponse,
   sendChatTurn,
@@ -126,10 +128,29 @@ export function App() {
   // Chat message stream with Mum
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
 
-  // In-place expert takeover state
+  // In-place expert takeover & cached debrief/script state
   const [isTakeoverActive, setIsTakeoverActive] = React.useState(false);
   const [takeoverHelperTimeline, setTakeoverHelperTimeline] = React.useState<CallEventItem[]>([]);
   const [takeoverMumMessages, setTakeoverMumMessages] = React.useState<ChatMessage[]>([]);
+  const [cachedDebriefEval, setCachedDebriefEval] = React.useState<DebriefEvaluationResponse | null>(null);
+  const [cachedExpertScript, setCachedExpertScript] = React.useState<{
+    key: string;
+    steps: ExpertStep[];
+  } | null>(null);
+
+  const handleExitTakeover = React.useCallback(() => {
+    setIsTakeoverActive(false);
+    setIsDebriefOpen(true);
+  }, []);
+
+  const handleDebriefLoaded = React.useCallback(
+    (evalData: DebriefEvaluationResponse) => {
+      if (!viewingPastDebrief) {
+        setCachedDebriefEval(evalData);
+      }
+    },
+    [viewingPastDebrief]
+  );
 
   const initialTakeoverMessages = React.useMemo<ChatMessage[]>(() => {
     const mumIdx = messages.findIndex((m) => m.sender === "mum");
@@ -211,6 +232,9 @@ export function App() {
     setMessages([]);
     setReadMessageCount(0);
     setDebriefHistory([]);
+    setCachedDebriefEval(null);
+    setCachedExpertScript(null);
+    setIsTakeoverActive(false);
     setHasForwardedFile(false);
     setLastCallEventLog([]);
     setIsMissionHubOpen(false);
@@ -325,6 +349,8 @@ export function App() {
     const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
     const userMsg = { id: Date.now().toString(), sender: "user" as const, text, time: timeStr };
     setMessages((prev) => [...prev, userMsg]);
+    setCachedDebriefEval(null);
+    setCachedExpertScript(null);
 
     // If active call modal is not open, trigger realistic Mum text reply with 'typing…' state
     if (callStatus === "hidden" || callStatus === "minimized") {
@@ -381,6 +407,9 @@ export function App() {
   const handleRestartScenario = () => {
     setIsAwaitingReview(false);
     setIsDebriefOpen(false);
+    setIsTakeoverActive(false);
+    setCachedDebriefEval(null);
+    setCachedExpertScript(null);
     setCallStatus("hidden");
     setMessages([]);
     setReadMessageCount(0);
@@ -529,6 +558,9 @@ export function App() {
       <NavigationRail
         activeTab={activeNavTab}
         onSelectTab={(tab) => {
+          if (isTakeoverActive) {
+            setIsTakeoverActive(false);
+          }
           setActiveNavTab(tab);
           if (tab === "scenarios") {
             setIsMissionHubOpen(true);
@@ -549,9 +581,18 @@ export function App() {
             setIsDebriefOpen(true);
           }
         }}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenJudgeTour={() => setIsJudgeTourOpen(true)}
-        onOpenDebug={() => setIsDebugOpen(true)}
+        onOpenSettings={() => {
+          if (isTakeoverActive) setIsTakeoverActive(false);
+          setIsSettingsOpen(true);
+        }}
+        onOpenJudgeTour={() => {
+          if (isTakeoverActive) setIsTakeoverActive(false);
+          setIsJudgeTourOpen(true);
+        }}
+        onOpenDebug={() => {
+          if (isTakeoverActive) setIsTakeoverActive(false);
+          setIsDebugOpen(true);
+        }}
         language={language}
         onToggleLanguage={() => setLanguage((prev) => (prev === "chinese" ? "english" : "chinese"))}
         unreadCount={mumUnreadCount}
@@ -784,6 +825,8 @@ export function App() {
           }
           const finalLog = eventLog || globalEventLogger.getLatestFinishedLog() || [];
           setLastCallEventLog(finalLog);
+          setCachedDebriefEval(null);
+          setCachedExpertScript(null);
           setCallStatus("hidden");
           setIsOutgoingMumCall(false);
           setCallMode("normal");
@@ -912,52 +955,70 @@ export function App() {
       />
 
       {/* Post-Call Debrief Scorecard Modal */}
-      <DebriefModal
-        isOpen={isDebriefOpen}
-        onClose={() => {
-          setIsDebriefOpen(false);
-          setViewingPastDebrief(null);
-          setActiveNavTab("chats");
-          setCallMode("normal");
-          setShowCallbackMumBanner(false);
-        }}
-        onRestart={handleRestartScenario}
-        onRetry={handleRetryScenario}
-        onWatchExpert={(eventLog) => {
-          setIsDebriefOpen(false);
-          setTakeoverHelperTimeline(eventLog ?? []);
-          setTakeoverMumMessages([]);
-          setHasForwardedFile(true);
-          setIsTakeoverActive(true);
-          setActiveNavTab("chats");
-          setMobileView("chat");
-        }}
-        callDuration={viewingPastDebrief?.call_duration || callDuration}
-        scenarioId={viewingPastDebrief?.scenario_id || activeScenarioId}
-        conversationHistory={debriefHistory}
-        language={language}
-        eventLog={viewingPastDebrief?.event_log || lastCallEventLog}
-        callId={viewingPastDebrief?.call_id || currentCallId}
-        preloadedDebrief={viewingPastDebrief?.debrief || null}
-        phase={
-          scenarios.find((s) => s.id === (viewingPastDebrief?.scenario_id || activeScenarioId))?.phase ??
-          (viewingPastDebrief ? undefined : activeScenario?.phase)
-        }
-        scenarioTitle={viewingPastDebrief ? viewingPastDebrief.scenario_title : activeScenario?.title}
-      />
+      {(() => {
+        const activeDebriefScenarioId = viewingPastDebrief?.scenario_id || activeScenarioId;
+        const activeDebriefScenario = scenarios.find((s) => s.id === activeDebriefScenarioId);
+        const activeDebriefPhase =
+          activeDebriefScenario?.phase ?? (viewingPastDebrief ? undefined : activeScenario?.phase);
+        const activeDebriefInitialLoss =
+          activeDebriefScenario?.initial_loss ?? (viewingPastDebrief ? undefined : activeScenario?.initial_loss);
+        const activeDebriefCallId = viewingPastDebrief?.call_id || currentCallId;
+        const expertScriptKey = `${activeDebriefScenarioId}:${activeDebriefCallId}:${takeoverHelperTimeline.length}`;
 
-      {/* In-place Expert Takeover Layer */}
-      {isTakeoverActive && (
-        <ExpertTakeoverLayer
-          scenarioId={viewingPastDebrief?.scenario_id || activeScenarioId}
-          helperTimeline={takeoverHelperTimeline}
-          onMumMessage={handleTakeoverMumMessage}
-          onExit={() => {
-            setIsTakeoverActive(false);
-            setIsDebriefOpen(true);
-          }}
-        />
-      )}
+        return (
+          <>
+            <DebriefModal
+              isOpen={isDebriefOpen}
+              onClose={() => {
+                setIsDebriefOpen(false);
+                setViewingPastDebrief(null);
+                setActiveNavTab("chats");
+                setCallMode("normal");
+                setShowCallbackMumBanner(false);
+              }}
+              onRestart={handleRestartScenario}
+              onRetry={handleRetryScenario}
+              onWatchExpert={(eventLog) => {
+                if (isTakeoverActive) return;
+                setIsDebriefOpen(false);
+                setTakeoverHelperTimeline(eventLog ?? []);
+                setTakeoverMumMessages([]);
+                setHasForwardedFile(true);
+                setIsTakeoverActive(true);
+                setActiveNavTab("chats");
+                setMobileView("chat");
+              }}
+              onDebriefLoaded={handleDebriefLoaded}
+              callDuration={viewingPastDebrief?.call_duration || callDuration}
+              scenarioId={activeDebriefScenarioId}
+              conversationHistory={debriefHistory}
+              language={language}
+              eventLog={viewingPastDebrief?.event_log || lastCallEventLog}
+              callId={activeDebriefCallId}
+              preloadedDebrief={viewingPastDebrief?.debrief || cachedDebriefEval || null}
+              phase={activeDebriefPhase}
+              initialLoss={activeDebriefInitialLoss}
+              scenarioTitle={viewingPastDebrief ? viewingPastDebrief.scenario_title : activeScenario?.title}
+            />
+
+            {/* In-place Expert Takeover Layer */}
+            {isTakeoverActive && (
+              <ExpertTakeoverLayer
+                scenarioId={activeDebriefScenarioId}
+                helperTimeline={takeoverHelperTimeline}
+                preloadedSteps={
+                  cachedExpertScript?.key === expertScriptKey ? cachedExpertScript.steps : undefined
+                }
+                onScriptLoaded={(steps) => {
+                  setCachedExpertScript({ key: expertScriptKey, steps });
+                }}
+                onMumMessage={handleTakeoverMumMessage}
+                onExit={handleExitTakeover}
+              />
+            )}
+          </>
+        );
+      })()}
 
       {/* UTAR HackAi Judge 1-Minute Quick Tour Modal */}
       <JudgeTourModal
@@ -1053,6 +1114,9 @@ export function App() {
           setShowCallbackMumBanner(false);
           setIsMissionHubOpen(false);
           setIsDebriefOpen(false);
+          setIsTakeoverActive(false);
+          setCachedDebriefEval(null);
+          setCachedExpertScript(null);
           setIsSettingsOpen(false);
           setIsJudgeTourOpen(false);
           setIsMumTyping(false);

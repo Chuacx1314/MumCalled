@@ -43,10 +43,12 @@ interface DebriefModalProps {
   callId?: string;
   preloadedDebrief?: DebriefEvaluationResponse | null;
   phase?: string;
+  initialLoss?: string | number;
   scenarioTitle?: string;
   // Retry the same scenario. Shown as the primary action when containment was not achieved.
   onRetry?: () => void;
   onWatchExpert?: (eventLog: CallEventItem[]) => void;
+  onDebriefLoaded?: (debrief: DebriefEvaluationResponse) => void;
 }
 
 // Containment wording per tier, so a low tier never shows the S-tier line.
@@ -79,6 +81,40 @@ const cleanRepeatedMistake = (text: string): string =>
 // "<tool> would have shown:" repeats in the text are removed.
 const cleanSkippedResult = (text: string): string =>
   text.replace(/^(?:\s*(?:[A-Za-z][A-Za-z ]*?\s+)?would have shown:\s*)+/i, "").trim();
+
+const parseInitialLossAmount = (val?: string | number | null): number => {
+  if (typeof val === "number") return Number.isFinite(val) && val > 0 ? val : 0;
+  if (!val) return 0;
+  // Amounts marked "(Pending)" represent at-risk funds not yet transferred before the call.
+  if (/\bpending\b/i.test(val)) return 0;
+  const match = val.match(/[\d,]+(?:\.\d+)?/);
+  if (!match) return 0;
+  const parsed = parseFloat(match[0].replace(/,/g, ""));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+};
+
+export const formatDebriefMoneyLost = (
+  totalMoneyLost: number,
+  phase?: string,
+  initialLoss?: string | number
+): string => {
+  const preCallLoss = parseInitialLossAmount(initialLoss);
+  if (phase === "post_incident") {
+    if (totalMoneyLost <= 0) {
+      return preCallLoss > 0
+        ? `No additional loss (${formatRM(preCallLoss)} lost before call)`
+        : "No additional loss";
+    }
+    if (preCallLoss > 0) {
+      if (totalMoneyLost > preCallLoss) {
+        return `${formatRM(totalMoneyLost)} lost (${formatRM(preCallLoss)} before call)`;
+      }
+      return `${formatRM(totalMoneyLost)} additional loss (${formatRM(preCallLoss)} before call)`;
+    }
+    return `${formatRM(totalMoneyLost)} lost`;
+  }
+  return totalMoneyLost > 0 ? `${formatRM(totalMoneyLost)} lost` : "No money lost";
+};
 
 const computeMoneyLost = (
   debrief: DebriefEvaluationResponse | null,
@@ -130,8 +166,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   callId,
   preloadedDebrief,
   phase,
+  initialLoss,
   scenarioTitle,
   onWatchExpert,
+  onDebriefLoaded,
 }) => {
   const prefersReducedMotion = usePrefersReducedMotion();
 
@@ -154,6 +192,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   // Used only when the parent gives no callId. Kept in a ref so every re-run of loadDebrief
   // uses the same id, which lets the call exclude itself and dedupe on save.
   const fallbackCallIdRef = React.useRef<string | null>(null);
+  const debriefEvalRef = React.useRef<DebriefEvaluationResponse | null>(null);
+  debriefEvalRef.current = debriefEval;
+  const loadedSignatureRef = React.useRef<string | null>(null);
+  const inFlightSignatureRef = React.useRef<string | null>(null);
+  const onDebriefLoadedRef = React.useRef(onDebriefLoaded);
+  onDebriefLoadedRef.current = onDebriefLoaded;
 
   const handleAskQuestion = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -178,10 +222,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     }
   };
 
-  const loadDebrief = React.useCallback(async () => {
+  const loadDebrief = React.useCallback(async (force: boolean = false) => {
     if (preloadedDebrief) {
       setDebriefEval(preloadedDebrief);
+      setError(null);
       setIsLoading(false);
+      loadedSignatureRef.current = null;
       return;
     }
 
@@ -192,9 +238,28 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
     if (!hasHistory && !hasEvents && !callId) {
       setDebriefEval(null);
       setIsLoading(false);
+      loadedSignatureRef.current = null;
       return;
     }
 
+    const requestSignature = JSON.stringify([
+      scenarioId,
+      callId || "",
+      callDuration || "",
+      eventLog?.length ?? 0,
+      conversationHistory?.length ?? 0,
+    ]);
+
+    if (!force && debriefEvalRef.current && loadedSignatureRef.current === requestSignature) {
+      setIsLoading(false);
+      return;
+    }
+
+    if (!force && inFlightSignatureRef.current === requestSignature) {
+      return;
+    }
+
+    inFlightSignatureRef.current = requestSignature;
     setIsLoading(true);
     setError(null);
 
@@ -211,7 +276,9 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
       const rawEval = await fetchDebriefEvaluation(scenarioId, eventLog || [], callId, pastSummaries);
       // No earlier calls means nothing can repeat, so drop any repeated-mistakes text.
       evalData = pastSummaries.length > 0 ? rawEval : { ...rawEval, repeated_mistakes: [] };
+      loadedSignatureRef.current = requestSignature;
       setDebriefEval(evalData);
+      onDebriefLoadedRef.current?.(evalData);
 
       // Save finished call to browser storage
       savePastCall({
@@ -219,9 +286,10 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
         date: new Date().toISOString(),
         scenario_id: scenarioId,
         scenario_title:
-          scenarioId === "pos_laju_fpx"
+          scenarioTitle ||
+          (scenarioId === "pos_laju_fpx"
             ? "Pos Laju Parcel Tax & Fake Maybank2u FPX"
-            : "PDRM Traffic Summons ZIP with Hidden VBS Script",
+            : "PDRM Traffic Summons ZIP with Hidden VBS Script"),
         // Same clock as the debrief hero: hang-up time from the timeline, else the call timer.
         call_duration: [...(evalData.timeline ?? [])].reverse().find((t) => t.type === "call_ended")?.time_formatted || callDuration || "00:00",
         score: computeCallScore(evalData),
@@ -236,9 +304,12 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
       console.warn("Failed to fetch debrief evaluation:", evalErr);
       setError("We could not review this call. Try again.");
     } finally {
+      if (inFlightSignatureRef.current === requestSignature) {
+        inFlightSignatureRef.current = null;
+      }
       setIsLoading(false);
     }
-  }, [scenarioId, conversationHistory, callDuration, eventLog, callId, preloadedDebrief]);
+  }, [scenarioId, scenarioTitle, conversationHistory, callDuration, eventLog, callId, preloadedDebrief]);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -395,7 +466,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
   const showHeroDuration = Boolean(heroDurationText) && heroDurationText !== "00:00";
 
   const totalMoneyLost = computeMoneyLost(debriefEval, eventLog);
-  const moneyLostText = totalMoneyLost > 0 ? `${formatRM(totalMoneyLost)} lost` : "No money lost";
+  const moneyLostText = formatDebriefMoneyLost(totalMoneyLost, phase, initialLoss);
 
   const beat = momentToBeat(debriefEval?.milestones);
   const beatGoal = beat?.goal;
@@ -484,7 +555,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
               <AlertTriangle className="h-6 w-6 text-[#e2a0a0] mx-auto mb-2" />
               <p role="alert" className="text-xs text-[#e2a0a0] font-semibold mb-2">{error}</p>
               <button
-                onClick={loadDebrief}
+                onClick={() => loadDebrief(true)}
                 className="inline-flex h-11 items-center space-x-1.5 rounded-lg bg-[#00a884] px-4 text-xs font-bold text-black hover:bg-[#06cf9c] transition"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -512,7 +583,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
                         <span data-testid="hero-duration" className="tabular-nums text-gray-200">{heroDurationText}</span>
                       </p>
                     )}
-                    <p className="mt-1 text-xs text-gray-400">
+                    <p data-testid="hero-money-lost" className="mt-1 text-xs text-gray-400">
                       {moneyLostText}
                     </p>
                   </div>

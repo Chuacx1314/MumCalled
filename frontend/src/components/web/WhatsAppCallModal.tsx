@@ -101,7 +101,12 @@ type TranscriptEntry = {
 // A pressure card on the call screen. Collapses to one line after PRESSURE_CARD_COLLAPSE_MS.
 type PressureCard = PressureEventItem & { key: string; collapsed: boolean };
 const PRESSURE_CARD_COLLAPSE_MS = 8000;
-const PRESSURE_POLL_MS = 5000;
+const PRESSURE_POLL_MS = 10000;
+const PRESSURE_FIRST_POLL_MS = 1000;
+// Built-in pressure events are spaced 35–40s apart (first at 35–40s, last at 140–150s).
+// Stop polling after 50s of empty ticks following the last delivered event, or 60s with zero events.
+const PRESSURE_EXHAUST_IDLE_AFTER_DELIVERY_S = 50;
+const PRESSURE_EXHAUST_NO_EVENTS_S = 60;
 // Longest wait after Mum's final reply before she hangs up, if her speech does not report ending.
 // Fallback when Mum's speech never starts. Once speech starts, it is allowed to finish.
 const MUM_HANGUP_MAX_WAIT_MS = 3000;
@@ -260,7 +265,14 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   }, [isMaximized]);
   const [sendError, setSendError] = React.useState<string | null>(null);
   const [pressureCards, setPressureCards] = React.useState<PressureCard[]>([]);
+  const [pressureExhausted, setPressureExhausted] = React.useState(false);
+  const pressureExhaustedRef = React.useRef(false);
   const pressureInFlightRef = React.useRef(false);
+  const deliveredPressureIdsRef = React.useRef<Set<string>>(new Set());
+  const lastPressureEventSecRef = React.useRef<number | null>(null);
+  const emptyPressurePollsRef = React.useRef(0);
+  const hasPolledPressureRef = React.useRef(false);
+  const lastPressurePollAtRef = React.useRef(0);
   const secondsRef = React.useRef(0);
   const [isBrowserOpen, setIsBrowserOpen] = React.useState(false);
   const [hasNewMessagePing, setHasNewMessagePing] = React.useState(false);
@@ -488,6 +500,9 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       isEndingCallRef.current = false;
       mumHungUpRef.current = false;
       actedAloneRef.current = false;
+      pressureExhaustedRef.current = false;
+      setPressureExhausted(false);
+      emptyPressurePollsRef.current = 0;
       if (mumHangUpTimerRef.current) {
         clearTimeout(mumHangUpTimerRef.current);
         mumHangUpTimerRef.current = null;
@@ -552,6 +567,15 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       internalEvidenceRef.current = null;
       setInternalEvidence(null);
       setPressureCards([]);
+      if (isCallIdChanged || isScenarioChanged || isCallInitiated || status === "ringing") {
+        pressureExhaustedRef.current = false;
+        setPressureExhausted(false);
+        deliveredPressureIdsRef.current.clear();
+        lastPressureEventSecRef.current = null;
+        emptyPressurePollsRef.current = 0;
+        hasPolledPressureRef.current = false;
+        lastPressurePollAtRef.current = 0;
+      }
       isEndingCallRef.current = false;
       mumHungUpRef.current = false;
       actedAloneRef.current = false;
@@ -860,8 +884,18 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
   const handleAcceptCall = () => {
     mumHungUpRef.current = false;
     actedAloneRef.current = false;
-    globalEventLogger.startSession(Date.now(), callId);
-    globalEventLogger.recordMessage("mum", currentOpener, 0);
+    const alreadyStartedForCall =
+      Boolean(callId) &&
+      typeof globalEventLogger.getCallId === "function" &&
+      globalEventLogger.getCallId() === callId &&
+      typeof globalEventLogger.getEvents === "function" &&
+      globalEventLogger.getEvents().some(
+        (ev) => ev.actor === "mum" && ev.type === "message" && ev.t_ms === 0
+      );
+    if (!alreadyStartedForCall) {
+      globalEventLogger.startSession(Date.now(), callId);
+      globalEventLogger.recordMessage("mum", currentOpener, 0);
+    }
     onAccept();
   };
 
@@ -1114,12 +1148,32 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     setPressureCards((prev) => prev.map((c) => (c.key === key ? { ...c, collapsed: !c.collapsed } : c)));
   };
 
+  const markPressureExhausted = React.useCallback(() => {
+    if (!pressureExhaustedRef.current) {
+      pressureExhaustedRef.current = true;
+      setPressureExhausted(true);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    pressureExhaustedRef.current = false;
+    setPressureExhausted(false);
+    deliveredPressureIdsRef.current.clear();
+    lastPressureEventSecRef.current = null;
+    emptyPressurePollsRef.current = 0;
+    hasPolledPressureRef.current = false;
+    lastPressurePollAtRef.current = 0;
+  }, [callId, scenarioId]);
+
   // Scripted scammer pressure: fetch events due now, show them, then play Mum's reaction.
-  // Best effort: a failed poll is retried on the next tick.
+  // Pauses when the call is minimized (e.g. hotline/background) and stops once ended or exhausted.
   const runPressureTick = async () => {
     const id = callId;
     if (
       !id ||
+      pressureExhaustedRef.current ||
+      callMode === "callback_mum" ||
+      isFrozen ||
       pressureInFlightRef.current ||
       isSendingRef.current ||
       isLoadingRef.current ||
@@ -1132,8 +1186,10 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     // Mum is still talking (a helper reply or an earlier pressure reply): do not start a tick
     // now, or its reply would cut hers off. The next tick picks the events up.
     if (isSpeakingRef.current) return;
-    if (statusRef.current !== "active" && statusRef.current !== "minimized") return;
+    if (statusRef.current !== "active") return;
     pressureInFlightRef.current = true;
+    hasPolledPressureRef.current = true;
+    lastPressurePollAtRef.current = Date.now();
     let resolveTick: () => void = () => {};
     pressureTickPromiseRef.current = new Promise<void>((resolve) => { resolveTick = resolve; });
     try {
@@ -1149,7 +1205,21 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
       const events = res?.events ?? [];
       const nowTime = formatTimer(secondsRef.current);
 
+      const rawDeliveredIds = (res?.state as { delivered_pressure_ids?: unknown } | undefined)?.delivered_pressure_ids;
+      const stateDeliveredIds: string[] = Array.isArray(rawDeliveredIds)
+        ? rawDeliveredIds.filter((x): x is string => typeof x === "string")
+        : [];
+      for (const deliveredId of stateDeliveredIds) {
+        deliveredPressureIdsRef.current.add(deliveredId);
+      }
+
       if (events.length > 0) {
+        for (const ev of events) {
+          deliveredPressureIdsRef.current.add(ev.id);
+        }
+        lastPressureEventSecRef.current = secondsRef.current;
+        emptyPressurePollsRef.current = 0;
+
         const cards: PressureCard[] = events.map((ev, i) => ({
           ...ev,
           key: `${ev.id}-${Date.now()}-${i}`,
@@ -1173,6 +1243,8 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
             if (ev.kind === "sms" || ev.kind === "email") onPressureItem(ev);
           }
         }
+      } else {
+        emptyPressurePollsRef.current += 1;
       }
 
       if (res?.reply) {
@@ -1190,6 +1262,23 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           lastKnownMoodRef.current = res.state.mood;
         }
       }
+
+      const backendExhausted =
+        (res as any)?.has_more === false ||
+        (res as any)?.remaining_pressure_count === 0 ||
+        Boolean(res?.state?.frozen);
+      const clientExhausted =
+        events.length === 0 &&
+        emptyPressurePollsRef.current >= 2 &&
+        (deliveredPressureIdsRef.current.size > 0
+          ? lastPressureEventSecRef.current !== null &&
+            secondsRef.current - lastPressureEventSecRef.current >= PRESSURE_EXHAUST_IDLE_AFTER_DELIVERY_S
+          : secondsRef.current >= PRESSURE_EXHAUST_NO_EVENTS_S);
+
+      if (mumEnded || backendExhausted || clientExhausted) {
+        markPressureExhausted();
+      }
+
       if (mumEnded) {
         // Same hang-up path as a helper turn: her reply plays, then the call ends.
         setSuggestHangup(true);
@@ -1219,8 +1308,12 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
           }
         );
       }
-    } catch {
-      // Best effort: the next tick retries.
+    } catch (err: any) {
+      // Stop polling if the call no longer exists on the backend; otherwise retry on next tick.
+      const msg = String(err?.message || "");
+      if (/\b404\b|not found/i.test(msg)) {
+        markPressureExhausted();
+      }
     } finally {
       pressureInFlightRef.current = false;
       resolveTick();
@@ -1236,20 +1329,37 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
     secondsRef.current = seconds;
   }, [seconds]);
 
-  const isCallLive = status === "active" || status === "minimized";
+  const shouldPollPressure = Boolean(
+    callId &&
+    status === "active" &&
+    callMode !== "callback_mum" &&
+    !isFrozen &&
+    !suggestHangup &&
+    !pressureExhausted
+  );
   React.useEffect(() => {
-    if (!callId || !isCallLive) return;
+    if (!shouldPollPressure) return;
+    const elapsedSinceLastPoll =
+      lastPressurePollAtRef.current > 0 ? Date.now() - lastPressurePollAtRef.current : Infinity;
+    const initialDelay = !hasPolledPressureRef.current
+      ? PRESSURE_FIRST_POLL_MS
+      : Math.max(PRESSURE_FIRST_POLL_MS, PRESSURE_POLL_MS - elapsedSinceLastPoll);
+
+    let interval: number | null = null;
     const first = window.setTimeout(() => {
       void runPressureTickRef.current();
-    }, 1000);
-    const interval = window.setInterval(() => {
-      void runPressureTickRef.current();
-    }, PRESSURE_POLL_MS);
+      interval = window.setInterval(() => {
+        void runPressureTickRef.current();
+      }, PRESSURE_POLL_MS);
+    }, initialDelay);
+
     return () => {
       window.clearTimeout(first);
-      window.clearInterval(interval);
+      if (interval !== null) {
+        window.clearInterval(interval);
+      }
     };
-  }, [callId, isCallLive]);
+  }, [callId, shouldPollPressure]);
 
   // Send player's spoken advice turn to Mum (Victim Agent)
   const handleSendTurn = async (overrideText?: string) => {
@@ -2397,7 +2507,7 @@ export const WhatsAppCallModal: React.FC<WhatsAppCallModalProps> = ({
                 </div>
               ) : (
                 <div className="mt-1 text-[10px] text-gray-400/80 font-medium">
-                  Gemini Voice Station • Tap to speak
+                  Voice Station • Tap to speak
                 </div>
               )}
             </div>

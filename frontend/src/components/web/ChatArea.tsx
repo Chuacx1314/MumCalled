@@ -8,6 +8,7 @@ import {
   Phone,
   PhoneCall,
   Package,
+  Link2,
   Heart,
   Maximize2,
 } from "lucide-react";
@@ -55,6 +56,73 @@ interface ChatAreaProps {
     newsCitation?: string;
     socialAnomalyZh?: string;
     socialAnomalyEn?: string;
+  };
+}
+
+function getForwardedArtifactMeta(scamCardData?: ChatAreaProps["scamCardData"]): {
+  isUrl: boolean;
+  subtitle: string;
+  uppercase: boolean;
+} {
+  const rawType = (scamCardData?.type || "").trim().toLowerCase();
+  const target = (scamCardData?.target || "").trim();
+  const looksLikeUrl = /^https?:\/\//i.test(target);
+  const isUrl = rawType === "url" || rawType === "link" || (rawType !== "apk" && looksLikeUrl);
+
+  if (isUrl) {
+    let host = "";
+    if (target) {
+      try {
+        const withScheme = /^https?:\/\//i.test(target) ? target : `https://${target}`;
+        host = new URL(withScheme).hostname;
+      } catch {
+        host = "";
+      }
+    }
+    return {
+      isUrl: true,
+      subtitle: host ? `${host} • Web link` : "Web link",
+      uppercase: false,
+    };
+  }
+
+  if (rawType === "email") {
+    const domain = target.includes("@") ? target.split("@")[1] : "";
+    return {
+      isUrl: false,
+      subtitle: domain ? `${domain} • Email` : "Email",
+      uppercase: false,
+    };
+  }
+
+  if (rawType === "sms") {
+    return {
+      isUrl: false,
+      subtitle: "SMS message",
+      uppercase: false,
+    };
+  }
+
+  if (rawType === "zip_vbs" || rawType === "zip") {
+    return {
+      isUrl: false,
+      subtitle: "ZIP archive",
+      uppercase: false,
+    };
+  }
+
+  if (rawType === "pdf") {
+    return {
+      isUrl: false,
+      subtitle: "PDF document",
+      uppercase: false,
+    };
+  }
+
+  return {
+    isUrl: false,
+    subtitle: `4.2 MB • ${scamCardData?.type || "APK"}`,
+    uppercase: true,
   };
 }
 
@@ -243,23 +311,36 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               </div>
 
               {/* Phishing Preview Card - 100% WhatsApp Native Attachment Card Style */}
-              <button
-                type="button"
-                onClick={onOpenSandbox}
-                className="mb-2.5 flex w-full items-center space-x-3 overflow-hidden rounded-xl bg-[#161717] border border-white/10 hover:border-[#25D366]/40 transition cursor-pointer p-3 text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
-              >
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ea4335]/15 border border-red-500/30 shrink-0 group-hover:scale-105 transition">
-                  <Package className="h-6 w-6 text-red-400" />
-                </span>
-                <span className="block min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-gray-100 truncate group-hover:text-emerald-300 transition">
-                    {scamCardData?.target || "Wedding_Invitation_MeiLing.apk"}
-                  </span>
-                  <span className="block text-[10px] text-gray-400 font-mono uppercase tracking-wide mt-0.5">
-                    4.2 MB • {scamCardData?.type || "APK"}
-                  </span>
-                </span>
-              </button>
+              {(() => {
+                const artifactMeta = getForwardedArtifactMeta(scamCardData);
+                return (
+                  <button
+                    type="button"
+                    onClick={onOpenSandbox}
+                    className="mb-2.5 flex w-full items-center space-x-3 overflow-hidden rounded-xl bg-[#161717] border border-white/10 hover:border-[#25D366]/40 transition cursor-pointer p-3 text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ea4335]/15 border border-red-500/30 shrink-0 group-hover:scale-105 transition">
+                      {artifactMeta.isUrl ? (
+                        <Link2 className="h-6 w-6 text-red-400" />
+                      ) : (
+                        <Package className="h-6 w-6 text-red-400" />
+                      )}
+                    </span>
+                    <span className="block min-w-0 flex-1">
+                      <span className="block text-xs font-semibold text-gray-100 truncate group-hover:text-emerald-300 transition">
+                        {scamCardData?.target || "Wedding_Invitation_MeiLing.apk"}
+                      </span>
+                      <span
+                        className={`block text-[10px] text-gray-400 font-mono tracking-wide mt-0.5 ${
+                          artifactMeta.uppercase ? "uppercase" : ""
+                        }`}
+                      >
+                        {artifactMeta.subtitle}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })()}
 
               {/* Message Body */}
               <p className="text-[14px] leading-relaxed text-[#fafafa]">

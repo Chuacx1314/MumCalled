@@ -163,6 +163,38 @@
           "warning": "14 reports on file (training copy)"
         }
       }
+    },
+    {
+      "id": "pressure_sms_redelivery_link",
+      "type": "link",
+      "title": "Pos Laju Redelivery Fee Follow-Up SMS Link",
+      "content": "https://poslaju-myparcel.co/pay",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "poslaju-myparcel.co",
+          "age_days": 1,
+          "registrar": "NameCheap",
+          "registrant": "Privacy Protection Service Inc. / Redacted for Privacy",
+          "is_spoofed": true,
+          "details": "Registered 1 day ago; lookalike courier redelivery domain impersonating Pos Malaysia (official domain is pos.com.my)."
+        }
+      }
+    },
+    {
+      "id": "pressure_email_mbb_verify",
+      "type": "email",
+      "title": "Maybank Account Suspension Warning Email",
+      "content": "security@mbb-verify-my.net (https://mbb-verify-my.net/verify)",
+      "tool_truth": {
+        "domain_lookup": {
+          "domain": "mbb-verify-my.net",
+          "age_days": 3,
+          "registrar": "NameSilo",
+          "registrant": "PrivacyGuardian.org LLC / Redacted for Privacy",
+          "is_spoofed": true,
+          "details": "Registered 3 days ago; phishing domain impersonating Maybank2u (official domain is maybank2u.com.my)."
+        }
+      }
     }
   ],
   "actions": [
@@ -201,8 +233,8 @@
       "at_s": 35,
       "kind": "sms",
       "sender": "POSLAJU",
-      "brief": "Parcel is held. Tell Mum to pay a small RM3.50 redelivery fee through the link within 30 minutes or the parcel is returned.",
-      "fallback_text": "POS LAJU: Parcel MY883921092 on hold. Pay RM3.50 redelivery fee within 30 min via the link or parcel will be returned.",
+      "brief": "Parcel is held. Tell Mum to pay a small RM3.50 redelivery fee through https://poslaju-myparcel.co/pay within 30 minutes or the parcel is returned.",
+      "fallback_text": "POS LAJU: Parcel MY883921092 on hold. Pay RM3.50 redelivery fee within 30 min at https://poslaju-myparcel.co/pay or parcel will be returned.",
       "risk_action_id": "pay_redelivery_fee"
     },
     {
@@ -211,8 +243,8 @@
       "kind": "email",
       "sender": "security@mbb-verify-my.net",
       "subject": "Action Required: Your account will be suspended",
-      "brief": "Email that the account is suspended after the parcel fee was not paid. Tell Mum to verify her FPX login and enter the TAC on the verification page to restore access.",
-      "fallback_text": "Your online banking access has been suspended due to an unpaid parcel clearance record. Verify your identity and enter the TAC sent to your phone on the secure page within 2 hours to restore access.",
+      "brief": "Email that the account is suspended after the parcel fee was not paid. Tell Mum to verify her FPX login and enter the TAC at https://mbb-verify-my.net/verify to restore access.",
+      "fallback_text": "Your online banking access has been suspended due to an unpaid parcel clearance record. Verify your identity and enter the TAC sent to your phone at https://mbb-verify-my.net/verify within 2 hours to restore access.",
       "risk_action_id": "enter_tac_verify_page"
     },
     {

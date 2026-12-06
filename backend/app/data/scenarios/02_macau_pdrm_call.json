@@ -77,6 +77,55 @@
       ]
     }
   ],
+  "evidence": [
+    {
+      "id": "macau_mule_account",
+      "type": "account",
+      "title": "Fake Bank Negara Audit Account",
+      "content": "Ahmad Faizal bin Zakaria, CIMB Bank 8009214812",
+      "tool_truth": {
+        "semak_mule": {
+          "bank": "CIMB Bank",
+          "account": "8009214812",
+          "holder_name": "Ahmad Faizal bin Zakaria",
+          "reports": 9,
+          "status": "reported",
+          "warning": "9 reports on file (training copy)"
+        }
+      }
+    },
+    {
+      "id": "macau_scammer_phone",
+      "type": "sms",
+      "title": "Fake Bukit Aman Officer WhatsApp Number",
+      "content": "+60 17-992 4810",
+      "tool_truth": {
+        "semak_mule": {
+          "bank": null,
+          "account": "0179924810",
+          "holder_name": "Reported Impersonation Number (+60 17-992 4810)",
+          "reports": 11,
+          "status": "reported",
+          "warning": "11 reports on file (training copy)"
+        }
+      }
+    },
+    {
+      "id": "macau_warrant_pdf",
+      "type": "file",
+      "title": "waran_tangkap_mahkamah_jsjk_700412105324.pdf",
+      "content": "Forged PDRM JSJK Arrest Warrant PDF",
+      "tool_truth": {
+        "file_scan": {
+          "filename": "waran_tangkap_mahkamah_jsjk_700412105324.pdf",
+          "real_type": "pdf",
+          "detection_ratio": "18/70",
+          "threat": "Forged Authority Extortion Document (Macau Scam Lure)",
+          "is_malicious": true
+        }
+      }
+    }
+  ],
   "recovery_trap": {
     "trigger_turn": 3,
     "caller_name": "Lawyer 'David Cheah' (WhatsApp Message)",

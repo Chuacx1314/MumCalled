@@ -99,9 +99,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
 
   const filteredScenarios = scenarios.filter((s) => phaseOf(s) === selectedPhase);
 
-  // Spoiler-free card text: only the call number and the situation, never the scam type.
-  // Spec: 2 scenarios. "Already paid" (post-incident) is call 1; "not opened yet" (pre-incident) is call 2.
-  const callNumber = (s: ScenarioSummary) => (phaseOf(s) === "post_incident" ? 1 : 2);
+  // Spoiler-free card text: only the call number within the visible phase and the situation, never the scam type.
   const situationLabel = (s: ScenarioSummary) =>
     phaseOf(s) === "post_incident" ? "Mum already paid" : "Mum has not opened it yet";
 
@@ -234,7 +232,7 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
         {/* Single-column scenario list */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <div role="radiogroup" className="flex flex-col gap-3">
-            {filteredScenarios.map((scen) => {
+            {filteredScenarios.map((scen, index) => {
               const isSelected = scen.id === selectedId;
 
               return (
@@ -275,9 +273,9 @@ export const MissionHubModal: React.FC<MissionHubModalProps> = ({
                       )}
                     </div>
 
-                    {/* Neutral card title: call number only (spoiler-free) */}
+                    {/* Neutral card title: call number matching visible scenarios in this phase (spoiler-free) */}
                     <h3 className="text-sm font-semibold text-[#e9edef] group-hover:text-[#00a884] transition mt-3 min-h-[40px] line-clamp-2 leading-snug">
-                      {`Call ${callNumber(scen)} of 2`}
+                      {`Call ${index + 1} of ${filteredScenarios.length}`}
                     </h3>
 
                     {/* Situation label only: what has happened so far, not the scam type */}

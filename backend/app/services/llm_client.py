@@ -1,9 +1,11 @@
 import asyncio
+import inspect
 import os
 import json
+import ssl
 import contextlib
 from dataclasses import dataclass, field
-from typing import List, Dict, Optional, Any, Union
+from typing import List, Dict, Optional, Any, Union, Tuple
 from app.config import resolve_llm_credentials
 
 @dataclass
@@ -88,6 +90,37 @@ class LLMClient:
     Supports function calling / tool use and pluggable scripted fake LLMs for testing.
     """
     _fake: Optional[ScriptedFakeLLM] = None
+    _ssl_context_cache: Optional[Tuple[Optional[str], ssl.SSLContext]] = None
+
+    @classmethod
+    def _get_ssl_context(cls) -> ssl.SSLContext:
+        """
+        Return a cached, fully verified SSLContext backed by the OS trust store
+        (Windows/macOS/Linux system CAs) supplemented with certifi's CA bundle
+        and optional SSL_CERT_FILE. Preserves CERT_REQUIRED and check_hostname=True.
+        """
+        ssl_cert_file = (os.getenv("SSL_CERT_FILE") or "").strip() or None
+        if cls._ssl_context_cache is not None and cls._ssl_context_cache[0] == ssl_cert_file:
+            return cls._ssl_context_cache[1]
+
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = True
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        try:
+            import certifi
+            cafile = certifi.where()
+            if cafile and os.path.exists(cafile):
+                ctx.load_verify_locations(cafile=cafile)
+        except Exception:
+            pass
+        if ssl_cert_file and os.path.exists(ssl_cert_file):
+            try:
+                ctx.load_verify_locations(cafile=ssl_cert_file)
+            except Exception:
+                pass
+
+        cls._ssl_context_cache = (ssl_cert_file, ctx)
+        return ctx
 
     @classmethod
     def set_fake(cls, fake: Optional[ScriptedFakeLLM]) -> None:
@@ -160,7 +193,8 @@ class LLMClient:
                 header_provider=header_provider,
                 header_model=header_model,
                 header_base_url=header_base_url,
-                for_authoring=for_authoring
+                for_authoring=for_authoring,
+                timeout=timeout,
             )
 
         provider, api_key, model_name, base_url = resolve_llm_credentials(
@@ -321,6 +355,41 @@ class LLMClient:
             raise RuntimeError(f"Gemini API Error: {str(e)}")
 
     @classmethod
+    def _is_transient_connection_error(cls, err: Exception) -> bool:
+        """
+        Return True for transient network/TLS connection errors (excluding timeouts)
+        where a single fast retry on a fresh connection is safe and helpful.
+        """
+        try:
+            from openai import APIConnectionError, APITimeoutError
+            if isinstance(err, APITimeoutError):
+                return False
+            if isinstance(err, APIConnectionError):
+                return True
+        except Exception:
+            pass
+        try:
+            import httpx
+            if isinstance(err, (httpx.ConnectError, httpx.RemoteProtocolError)):
+                return True
+        except Exception:
+            pass
+        if isinstance(err, ConnectionError):
+            return True
+        return False
+
+    @classmethod
+    async def _close_client_safely(cls, client: Any) -> None:
+        close_fn = getattr(client, "close", None)
+        if callable(close_fn):
+            try:
+                closed = close_fn()
+                if inspect.isawaitable(closed):
+                    await closed
+            except Exception:
+                pass
+
+    @classmethod
     async def _call_openai(
         cls,
         api_key: str,
@@ -339,7 +408,6 @@ class LLMClient:
             from openai import AsyncOpenAI
 
             resolved_base_url = base_url or os.getenv("OPENAI_BASE_URL")
-            client = AsyncOpenAI(api_key=api_key, base_url=resolved_base_url if resolved_base_url else None)
 
             formatted_messages = []
             if system_instruction:
@@ -360,6 +428,8 @@ class LLMClient:
                 "temperature": temperature,
                 "max_tokens": max_output_tokens or 250
             }
+            if timeout is not None:
+                kwargs["timeout"] = timeout
             if response_format == "json":
                 kwargs["response_format"] = {"type": "json_object"}
 
@@ -381,17 +451,51 @@ class LLMClient:
                 if formatted_tools:
                     kwargs["tools"] = formatted_tools
 
-            try:
-                response = await client.chat.completions.create(**kwargs)
-            except Exception as call_err:
-                # Fallback: some open-source models do not support response_format={"type": "json_object"}
-                if "response_format" in str(call_err).lower() and "response_format" in kwargs:
-                    del kwargs["response_format"]
-                    response = await client.chat.completions.create(**kwargs)
-                else:
-                    raise call_err
+            import httpx
 
-            if response.choices:
+            ssl_ctx = cls._get_ssl_context()
+            http_client_kwargs: Dict[str, Any] = {"verify": ssl_ctx}
+            if timeout is not None:
+                http_client_kwargs["timeout"] = timeout
+
+            client_kwargs: Dict[str, Any] = {
+                "api_key": api_key,
+                "base_url": resolved_base_url if resolved_base_url else None,
+                "max_retries": 0,
+            }
+            if timeout is not None:
+                client_kwargs["timeout"] = timeout
+
+            response = None
+            max_attempts = 2  # initial attempt + 1 fast retry on transient connection errors
+            for attempt in range(max_attempts):
+                http_client = httpx.AsyncClient(**http_client_kwargs)
+                client = AsyncOpenAI(**client_kwargs, http_client=http_client)
+                try:
+                    try:
+                        response = await client.chat.completions.create(**kwargs)
+                    except Exception as call_err:
+                        # Fallback: some open-source models do not support response_format={"type": "json_object"}
+                        if "response_format" in str(call_err).lower() and "response_format" in kwargs:
+                            del kwargs["response_format"]
+                            response = await client.chat.completions.create(**kwargs)
+                        else:
+                            raise call_err
+                    break
+                except Exception as attempt_err:
+                    if attempt < max_attempts - 1 and cls._is_transient_connection_error(attempt_err):
+                        await asyncio.sleep(0.25)
+                        continue
+                    raise attempt_err
+                finally:
+                    await cls._close_client_safely(client)
+                    if not getattr(http_client, "is_closed", False):
+                        try:
+                            await http_client.aclose()
+                        except Exception:
+                            pass
+
+            if response and response.choices:
                 msg = response.choices[0].message
                 if getattr(msg, "tool_calls", None):
                     parsed_calls = []
